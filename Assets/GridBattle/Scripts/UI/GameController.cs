@@ -47,6 +47,10 @@ namespace GridBattle.UI
         private Label _statRenown, _statHp, _statGold, _statAct, _statSize, _devMsg;
         private VisualElement _path, _consumables, _details;
         private Button _lootBanner, _sell, _growLeft, _growRight;
+        private VisualElement _topbar;
+        private Rect _lastSafeArea;
+        private Vector2Int _lastScreen;
+        private const float TopbarPadding = 8; // matches .topbar padding in GridBattle.uss
         private BoardView _board;
         private BattleView _battle;
 
@@ -69,6 +73,7 @@ namespace GridBattle.UI
 
         private void Update()
         {
+            ApplySafeArea();
             if (!_inBattle) return;
             _battle.Tick(Time.unscaledDeltaTime);
 #if ENABLE_INPUT_SYSTEM
@@ -169,7 +174,8 @@ namespace GridBattle.UI
             _statGold = Lbl("", "stat gold");
             _statAct = Lbl("", "stat");
             _statSize = Lbl("", "stat");
-            _app.Add(El("topbar", Lbl("Grid Battle", "brand"), El("stats", _statRenown, _statHp, _statGold, _statAct, _statSize)));
+            _topbar = El("topbar", Lbl("Grid Battle", "brand"), El("stats", _statRenown, _statHp, _statGold, _statAct, _statSize));
+            _app.Add(_topbar);
 
             var screens = El("screens");
             _app.Add(screens);
@@ -260,9 +266,34 @@ namespace GridBattle.UI
         }
 
         /// <summary>Cell sizes follow the screen: portrait phones stack everything, landscape puts the side panel right.</summary>
+        /// <summary>
+        /// Keeps the UI clear of notches, rounded corners and the home indicator. The top inset goes into the
+        /// top bar's padding so its background still fills the area behind the notch.
+        /// </summary>
+        private void ApplySafeArea()
+        {
+            var panel = Root?.panel;
+            if (panel == null) return;
+            var safe = Screen.safeArea;
+            var screen = new Vector2Int(Screen.width, Screen.height);
+            if (safe == _lastSafeArea && screen == _lastScreen) return;
+            _lastSafeArea = safe;
+            _lastScreen = screen;
+
+            // Screen space has its origin bottom-left; panel space top-left.
+            var topLeft = RuntimePanelUtils.ScreenToPanel(panel, new Vector2(safe.xMin, Screen.height - safe.yMax));
+            var bottomRight = RuntimePanelUtils.ScreenToPanel(panel, new Vector2(Screen.width - safe.xMax, safe.yMin));
+            _app.style.paddingLeft = Mathf.Max(0, topLeft.x);
+            _app.style.paddingRight = Mathf.Max(0, bottomRight.x);
+            _app.style.paddingBottom = Mathf.Max(0, bottomRight.y);
+            _topbar.style.paddingTop = TopbarPadding + Mathf.Max(0, topLeft.y);
+            _app.schedule.Execute(UpdateLayout);
+        }
+
         private void UpdateLayout()
         {
-            float w = _app.layout.width, h = _app.layout.height;
+            var content = _app.contentRect;
+            float w = content.width, h = content.height;
             if (float.IsNaN(w) || w <= 0 || h <= 0) return;
             bool portrait = w < 700 || h > w * 1.05f;
             int benchW = Math.Max(_run?.board.bench.width ?? Run.BenchWidth, Run.BenchWidth);

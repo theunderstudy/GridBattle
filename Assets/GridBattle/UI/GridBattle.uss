@@ -461,7 +461,7 @@ Label {
     -unity-text-align: upper-center;
 }
 .loot-card.last { margin-right: 0; }
-.portrait .loot-card { flex-direction: row; margin-right: 0; margin-bottom: 8px; -unity-text-align: upper-left; }
+.portrait .loot-card { flex-direction: row; flex-grow: 0; flex-shrink: 0; flex-basis: auto; margin-right: 0; margin-bottom: 8px; -unity-text-align: upper-left; }
 .loot-card.rarity-common { border-color: var(--common); }
 .loot-card.rarity-rare { border-color: var(--rare); }
 .loot-card.rarity-epic { border-color: var(--epic); }
@@ -469,7 +469,7 @@ Label {
 .loot-card .l-icon { width: 54px; height: 54px; font-size: 24px; margin: 0 0 8px 0; }
 .portrait .loot-card .l-icon { margin: 0 10px 0 0; }
 .l-body { align-items: center; flex-shrink: 1; }
-.portrait .l-body { align-items: flex-start; }
+.portrait .l-body { align-items: flex-start; flex-grow: 1; }
 .l-name { -unity-font-style: bold; font-size: var(--font-label); }
 .l-desc { font-size: var(--font-small); white-space: normal; -unity-text-align: upper-center; }
 .portrait .l-desc { -unity-text-align: upper-left; }

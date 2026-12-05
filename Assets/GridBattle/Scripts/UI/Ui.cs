@@ -100,6 +100,49 @@ namespace GridBattle.UI
             }
         }
 
+        /// <summary>
+        /// The numbers to print on a tile: what the item does each time it triggers (damage includes bonus
+        /// damage from neighbours), as (text, css kind) pairs. Passive auras print nothing.
+        /// </summary>
+        public static System.Collections.Generic.List<(string text, string kind)> StatBadges(ItemDef def, ItemPreview p)
+        {
+            var list = new System.Collections.Generic.List<(string, string)>();
+            foreach (var e in def.Effects)
+            {
+                if (e.Trigger == Trigger.Passive) continue;
+                var a = e.Action;
+                switch (a.Type)
+                {
+                    case ActionType.Damage: list.Add(((a.Amount + (p?.BonusDamage ?? 0)).ToString(), "dmg")); break;
+                    case ActionType.Shield: list.Add((a.Amount.ToString(), "shield")); break;
+                    case ActionType.Heal: list.Add((a.Amount.ToString(), "heal")); break;
+                    case ActionType.Burn: list.Add((a.Amount.ToString(), "burn")); break;
+                    case ActionType.Poison: list.Add((a.Amount.ToString(), "poison")); break;
+                    case ActionType.Haste:
+                    case ActionType.Slow:
+                    case ActionType.Freeze:
+                    case ActionType.Charge: list.Add((Ui.Seconds(a.Ms), "time")); break;
+                }
+            }
+            if (list.Count == 0)
+                foreach (var e in def.Effects)
+                {
+                    var a = e.Action;
+                    if (a.Type == ActionType.MaxHp) list.Add(("+" + a.Amount, "heal"));
+                    else if (a.Type == ActionType.BonusDamage) list.Add(("+" + a.Amount, "dmg"));
+                    else if (a.Type == ActionType.Crit) list.Add((a.Pct + "%", "dmg"));
+                    else if (a.Type == ActionType.ChargeSpeed) list.Add((a.Pct + "%", "time"));
+                    else if (a.Type == ActionType.GrantOnFire && a.Granted != null && a.Granted.Amount > 0)
+                        list.Add(("+" + a.Granted.Amount, a.Granted.Type == ActionType.Burn ? "burn" : a.Granted.Type == ActionType.Poison ? "poison" : a.Granted.Type == ActionType.Shield ? "shield" : "dmg"));
+                }
+            return list.Count > 3 ? list.GetRange(0, 3) : list;
+        }
+
+        /// <summary>True when adding this item would merge it with a level-1 copy already on the board.</summary>
+        public static bool WouldMerge(BoardState board, string defId) =>
+            board.grid.items.Exists(p => p.defId == defId && p.Level == 1) ||
+            board.bench.items.Exists(p => p.defId == defId && p.Level == 1);
+
         public static string DescribeAction(GameAction a)
         {
             switch (a.Type)

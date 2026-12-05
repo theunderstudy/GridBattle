@@ -79,7 +79,7 @@ namespace GridBattle
             for (int index = 0; index < input.Grid.items.Count; index++)
             {
                 var p = input.Grid.items[index];
-                var def = getDef(p.defId);
+                var def = ItemLevels.ForItem(p, getDef);
                 items.Add(new ItemState
                 {
                     Uid = _nextUid++,
@@ -471,7 +471,7 @@ namespace GridBattle
             var index = new Dictionary<int, ItemInfo>();
             foreach (var f in Fighters)
                 foreach (var i in f.Items)
-                    index[i.Uid] = new ItemInfo { Side = f.Side, DefId = i.Def.Id, X = i.Rect.X, Y = i.Rect.Y };
+                    index[i.Uid] = new ItemInfo { Side = f.Side, DefId = i.Def.Id, X = i.Rect.X, Y = i.Rect.Y, Index = i.Index, Def = i.Def };
             return new BattleResult
             {
                 Winner = Winner ?? Sides.Draw,

@@ -196,16 +196,72 @@ Label {
     color: #f3efe6;
 }
 .item.small .name { display: none; }
+/* cooldown: orange tab, bottom left */
 .item .cd {
     position: absolute;
-    top: 3px;
-    right: 3px;
+    bottom: 3px;
+    left: 3px;
     font-size: 10px;
-    background-color: rgba(0, 0, 0, 0.55);
+    color: #1a1206;
+    background-color: #e8892f;
+    border-width: 1px;
+    border-color: #ffc27a;
     border-radius: 6px;
     padding: 0 4px;
     -unity-font-style: bold;
 }
+
+/* stat badges: top centre, shown on hover and on the selected item */
+.item .stat-badges {
+    position: absolute;
+    top: 3px;
+    left: 0;
+    right: 0;
+    flex-direction: row;
+    justify-content: center;
+    display: none;
+}
+.item:hover .stat-badges, .item.selected .stat-badges { display: flex; }
+.stat-badge {
+    min-width: 22px;
+    height: 20px;
+    margin: 0 1px;
+    padding: 0 4px;
+    font-size: 13px;
+    -unity-font-style: bold;
+    -unity-text-align: middle-center;
+    color: #ffffff;
+    border-width: 1px;
+    border-radius: 6px;
+    -unity-text-outline-width: 0.4px;
+    -unity-text-outline-color: #000000;
+}
+.stat-badge.dmg { background-color: #b8333a; border-color: #ff8a8a; }
+.stat-badge.shield { background-color: #2f6fb8; border-color: #9cc8ff; }
+.stat-badge.heal { background-color: #2f8f55; border-color: #8fe3ae; }
+.stat-badge.burn { background-color: #c2601c; border-color: #ffb27a; }
+.stat-badge.poison { background-color: #5d8f22; border-color: #c4f08f; }
+.stat-badge.time { background-color: #4b4f66; border-color: #a9aec8; }
+.item.small .stat-badge { min-width: 18px; height: 17px; font-size: 11px; padding: 0 2px; }
+
+/* level pips: bottom right */
+.item .level-pips {
+    position: absolute;
+    bottom: 5px;
+    right: 4px;
+    flex-direction: row;
+}
+.level-pip {
+    width: 6px;
+    height: 6px;
+    margin-left: 2px;
+    border-radius: 3px;
+    background-color: rgba(0, 0, 0, 0.5);
+    border-width: 1px;
+    border-color: rgba(0, 0, 0, 0.6);
+}
+.level-pip.on { background-color: var(--accent); border-color: #ffe2a3; }
+.l-merge { font-size: var(--font-caption); color: var(--good); -unity-font-style: bold; letter-spacing: 1px; margin-top: 4px; }
 .item .charge {
     position: absolute;
     left: 0;
@@ -253,7 +309,11 @@ Label {
 .container.mini { border-width: 1px; }
 .container.mini .item .name { display: none; }
 .container.mini .item .icon { font-size: 16px; }
-.container.mini .item .cd { font-size: 8px; top: 1px; right: 1px; padding: 0 2px; }
+.container.mini .item .cd { font-size: 8px; bottom: 1px; left: 1px; padding: 0 2px; }
+.container.mini .item .stat-badges { display: none; }
+.container.mini .item .level-pip { width: 4px; height: 4px; margin-left: 1px; }
+.container.mini .item .level-pips { bottom: 2px; right: 2px; display: none; }
+.container.mini .item.leveled .level-pips { display: flex; }
 
 /* ---------- panels ---------- */
 

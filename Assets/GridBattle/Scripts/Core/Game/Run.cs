@@ -294,13 +294,12 @@ namespace GridBattle
             return next;
         }
 
-        /// <summary>Take a loot offer: bench first, then the grid. Null if there is no room anywhere.</summary>
+        /// <summary>Take a loot offer: bench first, then the grid, merging with an identical item. Null if there is no room anywhere.</summary>
         public static (RunState run, ItemRef where)? TakeLoot(RunState run, int index, DefLookup getDef)
         {
             if (run.phase != RunPhase.Loot || index < 0 || index >= run.loot.Count) return null;
             var offer = run.loot[index];
-            var placed = Board.AddItem(run.board, ContainerId.Bench, offer.defId, getDef)
-                         ?? Board.AddItem(run.board, ContainerId.Grid, offer.defId, getDef);
+            var placed = Board.AddAndMerge(run.board, offer.defId, getDef);
             if (placed == null) return null;
             var next = run.Clone();
             next.board = placed.State;
@@ -336,6 +335,7 @@ namespace GridBattle
 
         public static int GoldForWin(EnemyTier tier, int act) => GoldPerWin(tier) + GoldPerAct * (act - 1);
 
+        /// <summary>Half the item's value; pass the levelled definition (ItemLevels.ForItem) for merged items.</summary>
         public static int SellPrice(ItemDef def) => Math.Max(1, def.Price / 2);
 
         /// <summary>Selling works between fights (map, loot, shop).</summary>
@@ -345,7 +345,7 @@ namespace GridBattle
             var item = Board.GetItem(run.board, r);
             if (item == null) return run;
             var next = SetBoard(run, Board.RemoveItem(run.board, r), getDef);
-            next.gold += SellPrice(getDef(item.defId));
+            next.gold += SellPrice(ItemLevels.ForItem(item, getDef));
             return next;
         }
 
@@ -401,8 +401,7 @@ namespace GridBattle
             if (!run.HasShop || index < 0 || index >= run.shop.items.Count || run.shop.items[index].sold) return ShopResult.Fail(ShopFailure.Sold);
             var offer = run.shop.items[index];
             if (run.gold < offer.price) return ShopResult.Fail(ShopFailure.Gold);
-            var placed = Board.AddItem(run.board, ContainerId.Bench, offer.defId, getDef)
-                         ?? Board.AddItem(run.board, ContainerId.Grid, offer.defId, getDef);
+            var placed = Board.AddAndMerge(run.board, offer.defId, getDef);
             if (placed == null) return ShopResult.Fail(ShopFailure.Room);
             var next = run.Clone();
             next.gold -= offer.price;

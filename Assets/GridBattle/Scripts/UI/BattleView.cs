@@ -148,12 +148,14 @@ namespace GridBattle.UI
                 GridDraw.Cells(v.Grid, fighters[side].Grid.width, fighters[side].Grid.height, cell);
             }
             var first = result.Frames[0];
+            var previews = new[] { Battle.Preview(fighters[0], _getDef), Battle.Preview(fighters[1], _getDef) };
             foreach (var kv in result.ItemIndex)
             {
                 var info = kv.Value;
                 int cd = 0;
                 foreach (var s in first.Fighters[info.Side].Items) if (s.Uid == kv.Key) cd = s.Cooldown;
-                var tile = new Tile(_getDef(info.DefId), info.X, info.Y, cell, cd);
+                var level = fighters[info.Side].Grid.items[info.Index].Level;
+                var tile = new Tile(info.Def ?? _getDef(info.DefId), info.X, info.Y, cell, cd, level, previews[info.Side].Items[info.Index]);
                 _views[info.Side].Grid.Add(tile.Root);
                 _tiles[kv.Key] = tile;
             }

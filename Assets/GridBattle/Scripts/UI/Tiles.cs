@@ -9,7 +9,9 @@ namespace GridBattle.UI
         /// <summary>Charge overlay; null for items without a cooldown.</summary>
         public readonly VisualElement Fill;
 
-        public Tile(ItemDef def, int x, int y, float cell, int cooldownMs = -1)
+        /// <param name="def">The item's definition at its level (ItemLevels.ForItem).</param>
+        /// <param name="preview">Effective stats in a loadout, for bonus damage; null shows base numbers.</param>
+        public Tile(ItemDef def, int x, int y, float cell, int cooldownMs = -1, int level = 1, ItemPreview preview = null)
         {
             if (cooldownMs < 0) cooldownMs = def.Cooldown;
             Root = Ui.El($"item {Visuals.CatClass(def)} {Visuals.RarityClass(def.Rarity)}");
@@ -35,6 +37,30 @@ namespace GridBattle.UI
                 cd.pickingMode = PickingMode.Ignore;
                 Root.Add(cd);
             }
+
+            // Stat badges along the top edge: shown on hover, and on the selected item for touch screens.
+            var badges = Ui.El("stat-badges");
+            badges.pickingMode = PickingMode.Ignore;
+            foreach (var (text, kind) in Visuals.StatBadges(def, preview))
+            {
+                var badge = Ui.Lbl(text, "stat-badge " + kind);
+                badge.pickingMode = PickingMode.Ignore;
+                badges.Add(badge);
+            }
+            if (badges.childCount > 0) Root.Add(badges);
+
+            // Level pips, bottom right.
+            var pips = Ui.El("level-pips");
+            pips.pickingMode = PickingMode.Ignore;
+            for (int i = 0; i < ItemLevels.MaxLevel; i++)
+            {
+                var pip = Ui.El(i < level ? "level-pip on" : "level-pip");
+                pip.pickingMode = PickingMode.Ignore;
+                pips.Add(pip);
+            }
+            Root.Add(pips);
+            if (level > 1) Root.AddToClassList("leveled");
+            Root.tooltip = level > 1 ? $"{def.Name} (level {level})" : def.Name;
         }
 
         /// <summary>0..1 charge fraction.</summary>
@@ -70,7 +96,7 @@ namespace GridBattle.UI
             for (int i = 0; i < grid.items.Count; i++)
             {
                 var p = grid.items[i];
-                var t = new Tile(getDef(p.defId), p.x, p.y, cell);
+                var t = new Tile(ItemLevels.ForItem(p, getDef), p.x, p.y, cell, -1, p.Level);
                 int index = i;
                 if (onTap != null) t.Root.RegisterCallback<ClickEvent>(_ => onTap(index));
                 c.Add(t.Root);

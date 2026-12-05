@@ -127,7 +127,8 @@ namespace GridBattle.UI
                 var card = El("shop-item " + Visuals.RarityClass(def.Rarity) + (o.sold ? " sold" : "") + (inspected == i ? " inspected" : ""));
                 var info = Btn("", "si-info", () => h.Inspect(index));
                 info.Add(Lbl(Visuals.Glyph(def), "l-icon " + Visuals.CatClass(def)));
-                info.Add(El("sc-text", Lbl(def.Name, "si-name"), Lbl($"{def.Rarity} · {def.W}×{def.H}", "si-meta rarity-label " + Visuals.RarityClass(def.Rarity))));
+                var meta = $"{def.Rarity} · {def.W}×{def.H}" + (Visuals.WouldMerge(run.board, o.defId) ? " · merges" : "");
+                info.Add(El("sc-text", Lbl(def.Name, "si-name"), Lbl(meta, "si-meta rarity-label " + Visuals.RarityClass(def.Rarity))));
                 var buy = Btn(o.sold ? "Sold" : $"{o.price} g", "si-buy", () => h.BuyItem(index));
                 buy.SetEnabled(!o.sold && run.gold >= o.price);
                 card.Add(info);
@@ -199,10 +200,11 @@ namespace GridBattle.UI
         }
 
         /// <summary>Inspector for any item. p gives effective stats when the item sits in a grid.</summary>
-        public static void ItemDetails(VisualElement root, ItemDef def, ItemPreview p, string note = null)
+        public static void ItemDetails(VisualElement root, ItemDef def, ItemPreview p, string note = null, int level = 1)
         {
             root.Clear();
-            var title = El(null, Lbl(def.Name, "d-name"), Lbl(def.Rarity.ToString(), "rarity-label " + Visuals.RarityClass(def.Rarity)));
+            string rarity = level > 1 ? $"{def.Rarity} · Level {level}" : def.Rarity.ToString();
+            var title = El(null, Lbl(def.Name, "d-name"), Lbl(rarity, "rarity-label " + Visuals.RarityClass(def.Rarity)));
             root.Add(El("d-head", Lbl(Visuals.Glyph(def), "d-icon " + Visuals.CatClass(def)), title));
 
             var chips = El("chips");
@@ -217,7 +219,10 @@ namespace GridBattle.UI
             }
             if (def.UsesPerBattle > 0) chips.Add(Lbl($"{def.UsesPerBattle}× per battle", "chip"));
             root.Add(chips);
-            root.Add(Lbl(def.Description, "wrap"));
+            if (!string.IsNullOrEmpty(def.Description)) root.Add(Lbl(def.Description, "wrap"));
+            if (level < ItemLevels.MaxLevel)
+                root.Add(Lbl(level > 1 ? $"Merge with another level {level} {def.Name} for level {level + 1}: double stats."
+                                       : $"Get another {def.Name} to merge them into level 2: double stats.", "d-note"));
 
             var list = El();
             foreach (var e in def.Effects)
@@ -309,6 +314,7 @@ namespace GridBattle.UI
                 body.Add(Lbl(def.Name, "l-name"));
                 body.Add(Lbl($"{def.Rarity} · {def.W}×{def.H}", "rarity-label " + Visuals.RarityClass(def.Rarity)));
                 body.Add(Lbl(def.Description, "l-desc"));
+                if (Visuals.WouldMerge(run.board, o.defId)) body.Add(Lbl("MERGES WITH YOURS: LEVEL 2", "l-merge"));
                 if (o.IsDrop) body.Add(Lbl($"DROPPED BY {o.droppedBy.ToUpperInvariant()}", "l-drop"));
                 c.Add(body);
                 list.Add(c);

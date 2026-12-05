@@ -53,12 +53,14 @@ namespace GridBattle.Tests
         [TestCase(5u, "5:dead:1:4:0:17:3:3:iron_sword@0,0;buckler@1,0;whetstone@1,2|blood_blade;tar_flask;ring_of_haste")]
         [TestCase(6u, "6:dead:1:4:0:17:3:3:iron_sword@0,0;buckler@1,0;whetstone@1,2|quiver;fire_staff;shortbow")]
         [TestCase(7u, "7:dead:1:6:0:24:4:4:iron_sword@0,0;buckler@1,0;whetstone@1,2|battle_standard;quiver;holy_water;shortbow")]
-        [TestCase(8u, "8:dead:1:6:0:24:4:4:iron_sword@0,0;buckler@1,0;whetstone@1,2|ember_gem;mend_ring;iron_sword;fire_staff")]
+        // Seed 8 picks up a second Iron Sword. The web build (no merging) kept it on the bench; here it merges
+        // into the grid sword (^2 = level 2). Everything else about the run is unchanged.
+        [TestCase(8u, "8:dead:1:6:0:24:4:4:iron_sword@0,0^2;buckler@1,0;whetstone@1,2|ember_gem;mend_ring;fire_staff")]
         public void WholeBotRunMatches(uint seed, string expected)
         {
             var r = H.PlayBot(seed);
             string actual = $"{seed}:{r.phase.ToString().ToLowerInvariant()}:{r.act}:{r.step}:{r.hp}:{r.gold}:{r.stats.fightsWon}:{r.board.grid.width}:" +
-                string.Join(";", r.board.grid.items.Select(i => $"{i.defId}@{i.x},{i.y}")) + "|" +
+                string.Join(";", r.board.grid.items.Select(i => $"{i.defId}@{i.x},{i.y}" + (i.Level > 1 ? "^" + i.Level : ""))) + "|" +
                 string.Join(";", r.board.bench.items.Select(i => i.defId));
             Assert.AreEqual(expected, actual);
         }

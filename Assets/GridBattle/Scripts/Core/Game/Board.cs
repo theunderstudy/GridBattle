@@ -33,6 +33,14 @@ namespace GridBattle
         public ItemRef Ref;
     }
 
+    public sealed class MergeResult
+    {
+        public BoardState State;
+        /// <summary>Where the focus item ended up (the merged item if it was absorbed).</summary>
+        public ItemRef? Ref;
+        public int Merges;
+    }
+
     /// <summary>Pure board operations: every function returns a new state and never mutates its input.</summary>
     public static class Board
     {
@@ -107,6 +115,76 @@ namespace GridBattle
             var items = next.Get(c).items;
             items.Add(new PlacedItem(defId, spot.Value.x, spot.Value.y));
             return new MoveResult { State = next, Ref = new ItemRef(c, items.Count - 1) };
+        }
+
+        /// <summary>
+        /// Merge every pair of identical items (same id, same level, below the max level) into one item a level
+        /// higher, repeating until no pair is left, so merges chain (two level 1s that make a level 2 next to an
+        /// existing level 2 become a level 3). The survivor keeps its place: a grid item beats a bench item,
+        /// otherwise the one that isn't <paramref name="focus"/> (the item just added or moved) stays.
+        /// Returns where <paramref name="focus"/> ended up: the merged item if it was absorbed.
+        /// </summary>
+        public static MergeResult AutoMerge(BoardState state, ItemRef? focus = null)
+        {
+            var next = state.Clone();
+            var focusItem = focus.HasValue ? GetItem(next, focus.Value) : null;
+            int merges = 0;
+            while (true)
+            {
+                var all = new List<(ContainerId c, PlacedItem item)>();
+                foreach (var p in next.grid.items) all.Add((ContainerId.Grid, p));
+                foreach (var p in next.bench.items) all.Add((ContainerId.Bench, p));
+                (ContainerId c, PlacedItem item) keep = default, drop = default;
+                bool found = false;
+                for (int i = 0; i < all.Count && !found; i++)
+                    for (int j = i + 1; j < all.Count && !found; j++)
+                    {
+                        var a = all[i];
+                        var b = all[j];
+                        if (a.item.defId != b.item.defId || a.item.Level != b.item.Level || a.item.Level >= ItemLevels.MaxLevel) continue;
+                        found = true;
+                        bool keepA = a.c != b.c ? a.c == ContainerId.Grid : !ReferenceEquals(a.item, focusItem);
+                        keep = keepA ? a : b;
+                        drop = keepA ? b : a;
+                    }
+                if (!found) break;
+                next.Get(drop.c).items.Remove(drop.item);
+                keep.item.level = keep.item.Level + 1;
+                if (ReferenceEquals(drop.item, focusItem)) focusItem = keep.item;
+                merges++;
+            }
+            ItemRef? where = null;
+            if (focusItem != null)
+            {
+                int gi = next.grid.items.IndexOf(focusItem);
+                where = gi >= 0 ? new ItemRef(ContainerId.Grid, gi) : new ItemRef(ContainerId.Bench, next.bench.items.IndexOf(focusItem));
+            }
+            return new MergeResult { State = merges > 0 ? next : state, Ref = merges > 0 ? where : focus, Merges = merges };
+        }
+
+        /// <summary>
+        /// Add a new level-1 item (bench first, then grid) and merge. With no free space it can still go in if it
+        /// merges straight into an identical level-1 item. Null if it fits nowhere.
+        /// </summary>
+        public static MoveResult AddAndMerge(BoardState state, string defId, DefLookup getDef)
+        {
+            var placed = AddItem(state, ContainerId.Bench, defId, getDef) ?? AddItem(state, ContainerId.Grid, defId, getDef);
+            if (placed != null)
+            {
+                var m = AutoMerge(placed.State, placed.Ref);
+                return new MoveResult { State = m.State, Ref = m.Ref ?? placed.Ref };
+            }
+            foreach (var c in new[] { ContainerId.Grid, ContainerId.Bench })
+            {
+                var items = state.Get(c).items;
+                int i = items.FindIndex(p => p.defId == defId && p.Level == 1);
+                if (i < 0) continue;
+                var next = state.Clone();
+                next.Get(c).items[i].level = 2;
+                var m = AutoMerge(next, new ItemRef(c, i));
+                return new MoveResult { State = m.State, Ref = m.Ref ?? new ItemRef(c, i) };
+            }
+            return null;
         }
 
         public static BoardState RemoveItem(BoardState state, ItemRef r)

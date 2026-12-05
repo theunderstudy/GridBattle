@@ -224,8 +224,10 @@ namespace GridBattle.UI
             _board = new BoardView(gridEl, benchEl, _dragLayer, GetDef);
             _board.Moved += result =>
             {
-                Commit(Run.SetBoard(_run, result.State, GetDef));
-                _selected = result.Ref;
+                // Dropping an item onto its twin (or anything that leaves two twins) merges them.
+                var merged = Board.AutoMerge(result.State, result.Ref);
+                Commit(Run.SetBoard(_run, merged.State, GetDef));
+                _selected = merged.Ref ?? result.Ref;
                 _inspectEnemy = null;
                 _shopInspect = null;
                 Render();
@@ -370,13 +372,13 @@ namespace GridBattle.UI
 
             ShowScreen(ScreenId.Board);
             if (_selected.HasValue && Board.GetItem(_run.board, _selected.Value) == null) _selected = null;
-            _board.Render(_run.board, _selected, _cell);
+            _board.Render(_run.board, _selected, _cell, Battle.Preview(Run.PlayerFighter(_run), GetDef));
             RenderDetails();
 
             var selItem = _selected.HasValue && _inspectEnemy == null && _shopInspect == null ? Board.GetItem(_run.board, _selected.Value) : null;
             _sell.SetEnabled(selItem != null && _run.phase != RunPhase.Grow);
             _sell.text = selItem != null
-                ? $"Sell {GetDef(selItem.defId).Name} (+{Run.SellPrice(GetDef(selItem.defId))} gold)"
+                ? $"Sell {GetDef(selItem.defId).Name} (+{Run.SellPrice(ItemLevels.ForItem(selItem, GetDef))} gold)"
                 : "Sell selected";
 
             Panels.ConsumablesBar(_consumables, _run, i => { Commit(Run.UseConsumable(_run, i, GetDef)); Render(); });
@@ -409,7 +411,8 @@ namespace GridBattle.UI
             {
                 var (enemy, index) = _inspectEnemy.Value;
                 var ep = Battle.Preview(enemy, GetDef);
-                Panels.ItemDetails(_details, GetDef(enemy.Grid.items[index].defId), ep.Items[index], $"{enemy.Name}'s gear");
+                var enemyItem = enemy.Grid.items[index];
+                Panels.ItemDetails(_details, ItemLevels.ForItem(enemyItem, GetDef), ep.Items[index], $"{enemy.Name}'s gear", enemyItem.Level);
                 return;
             }
             var item = _selected.HasValue ? Board.GetItem(_run.board, _selected.Value) : null;
@@ -420,7 +423,7 @@ namespace GridBattle.UI
             }
             bool onGrid = _selected.Value.Container == ContainerId.Grid;
             var preview = onGrid ? Battle.Preview(Run.PlayerFighter(_run), GetDef).Items[_selected.Value.Index] : null;
-            Panels.ItemDetails(_details, GetDef(item.defId), preview, onGrid ? null : "On the bench: inactive in combat.");
+            Panels.ItemDetails(_details, ItemLevels.ForItem(item, GetDef), preview, onGrid ? null : "On the bench: inactive in combat.", item.Level);
         }
 
         private void RenderShop()
@@ -559,7 +562,7 @@ namespace GridBattle.UI
             if (!_selected.HasValue) return;
             var item = Board.GetItem(_run.board, _selected.Value);
             if (item == null) return;
-            var def = GetDef(item.defId);
+            var def = ItemLevels.ForItem(item, GetDef);
             Commit(Run.SellItem(_run, _selected.Value, GetDef));
             _selected = null;
             _devMsg.text = $"Sold {def.Name} for {Run.SellPrice(def)} gold.";
@@ -577,10 +580,10 @@ namespace GridBattle.UI
         private void DevRandomItem()
         {
             var id = Items.All[UnityEngine.Random.Range(0, Items.All.Length)].Id;
-            var r = Board.AddItem(_run.board, ContainerId.Bench, id, GetDef);
+            var r = Board.AddAndMerge(_run.board, id, GetDef);
             if (r == null)
             {
-                _devMsg.text = $"No bench space for {GetDef(id).Name}.";
+                _devMsg.text = $"No space for {GetDef(id).Name}.";
                 return;
             }
             var n = _run.Clone();

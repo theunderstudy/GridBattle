@@ -38,9 +38,12 @@ namespace GridBattle.UI
         public VisualElement ContainerEl(ContainerId id) => id == ContainerId.Grid ? _grid : _bench;
         public BoardState State => _state;
         public float Cell => _cell;
+        private LoadoutPreview _gridPreview;
 
-        public void Render(BoardState state, ItemRef? selected, float cell)
+        /// <param name="gridPreview">Effective stats of the grid items (bonus damage on badges); optional.</param>
+        public void Render(BoardState state, ItemRef? selected, float cell, LoadoutPreview gridPreview = null)
         {
+            _gridPreview = gridPreview;
             _state = state;
             _selected = selected;
             _cell = cell;
@@ -59,7 +62,8 @@ namespace GridBattle.UI
             {
                 var p = g.items[i];
                 var r = new ItemRef(id, i);
-                var tile = new Tile(_getDef(p.defId), p.x, p.y, _cell);
+                var preview = id == ContainerId.Grid && _gridPreview != null && i < _gridPreview.Items.Count ? _gridPreview.Items[i] : null;
+                var tile = new Tile(ItemLevels.ForItem(p, _getDef), p.x, p.y, _cell, -1, p.Level, preview);
                 tile.Root.AddManipulator(new TileDragger(this, r));
                 _tiles[r] = tile;
                 el.Add(tile.Root);
@@ -246,8 +250,8 @@ namespace GridBattle.UI
         private void BeginDrag()
         {
             _active = true;
-            var def = _view.GetDef(Board.GetItem(_view.State, _ref).defId);
-            _ghost = new Tile(def, 0, 0, _view.Cell).Root;
+            var item = Board.GetItem(_view.State, _ref);
+            _ghost = new Tile(ItemLevels.ForItem(item, _view.GetDef), 0, 0, _view.Cell, -1, item.Level).Root;
             _ghost.AddToClassList("ghost");
             _ghost.pickingMode = PickingMode.Ignore;
             _ghost.usageHints = UsageHints.DynamicTransform;

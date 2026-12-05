@@ -102,11 +102,14 @@ namespace GridBattle
         public string defId;
         public int x;
         public int y;
+        /// <summary>Merge level; 0 (old saves) and 1 both mean level 1. Use <see cref="Level"/>.</summary>
+        public int level;
 
         public PlacedItem() { }
-        public PlacedItem(string defId, int x, int y) { this.defId = defId; this.x = x; this.y = y; }
-        public PlacedItem Clone() => new PlacedItem(defId, x, y);
-        public PlacedItem At(int nx, int ny) => new PlacedItem(defId, nx, ny);
+        public PlacedItem(string defId, int x, int y, int level = 1) { this.defId = defId; this.x = x; this.y = y; this.level = level; }
+        public int Level => Math.Max(1, level);
+        public PlacedItem Clone() => new PlacedItem(defId, x, y, level);
+        public PlacedItem At(int nx, int ny) => new PlacedItem(defId, nx, ny, level);
     }
 
     [Serializable]
@@ -220,6 +223,10 @@ namespace GridBattle
     {
         public int Side;
         public string DefId;
+        /// <summary>Index into that fighter's input grid items.</summary>
+        public int Index;
+        /// <summary>The definition the battle used, at the item's level.</summary>
+        public ItemDef Def;
         public int X, Y;
     }
 

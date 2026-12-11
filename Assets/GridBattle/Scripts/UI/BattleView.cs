@@ -35,6 +35,16 @@ namespace GridBattle.UI
             public float Age;
         }
 
+        /// <summary>A popup above the item that caused (or received) an effect.</summary>
+        private sealed class Popup
+        {
+            public Label El;
+            public float Age;
+            public float Rise;
+        }
+
+        private const float PopupLife = 0.85f;
+
         public readonly VisualElement Root;
         public bool Playing => _result != null && !_exited;
 
@@ -48,6 +58,10 @@ namespace GridBattle.UI
         private BattleResult _result;
         private readonly Dictionary<int, Tile> _tiles = new Dictionary<int, Tile>();
         private readonly List<Floater> _floaters = new List<Floater>();
+        private readonly List<Popup> _popups = new List<Popup>();
+        private readonly VisualElement _popLayer;
+        /// <summary>Per item: when its last popup appeared (battle ms) and how many share that moment, to stack them.</summary>
+        private readonly Dictionary<int, (float t, int n)> _popStack = new Dictionary<int, (float, int)>();
         private float _t;
         private int _evIdx;
         private int _speedIdx;
@@ -77,12 +91,15 @@ namespace GridBattle.UI
             _banner.pickingMode = PickingMode.Ignore;
             _overlay = Ui.El("overlay");
             Ui.Show(_overlay, false);
+            _popLayer = Ui.El("pop-layer");
+            _popLayer.pickingMode = PickingMode.Ignore;
 
             // Enemy on top, player at the bottom (thumb reach on phones).
             Root.Add(enemy.Panel);
             Root.Add(bar);
             Root.Add(player.Panel);
             Root.Add(_banner);
+            Root.Add(_popLayer);
             Root.Add(_overlay);
             _views = new[] { player, enemy };
         }
@@ -139,6 +156,7 @@ namespace GridBattle.UI
             _tiles.Clear();
             foreach (var f in _floaters) f.El.RemoveFromHierarchy();
             _floaters.Clear();
+            ClearPopups();
 
             for (int side = 0; side < 2; side++)
             {
@@ -189,6 +207,7 @@ namespace GridBattle.UI
             if (_result == null || _finished) return;
             _t = _result.DurationMs;
             _evIdx = _result.Events.Count; // no animations for skipped events
+            ClearPopups();
             RenderAt(_t, true);
             Finish(0);
         }
@@ -211,6 +230,7 @@ namespace GridBattle.UI
                 if (_endTimer < 0) ShowResult();
             }
             UpdateFloaters(dtSeconds);
+            if (!_paused) UpdatePopups(dtSeconds * Mathf.Sqrt(Speeds[_speedIdx]));
             foreach (var v in _views)
             {
                 // The lag chunk eases down to the real HP, so hits read as a bite out of the bar.
@@ -286,7 +306,6 @@ namespace GridBattle.UI
             switch (e.Type)
             {
                 case SimEventType.Fire: PulseTile(e.Uid, "fire"); break;
-                case SimEventType.Charge: PulseTile(e.Uid, "charged", 250); break;
                 case SimEventType.Damage:
                 {
                     string cls = e.Kind == DamageKind.Hit ? (e.Crit ? "crit" : "hit")
@@ -294,16 +313,46 @@ namespace GridBattle.UI
                     string label = e.Kind == DamageKind.Burn ? $"Burn -{e.Amount}" : e.Kind == DamageKind.Poison ? $"Poison -{e.Amount}"
                         : e.Crit ? $"-{e.Amount}!" : $"-{e.Amount}";
                     Float(e.Side, label, cls);
-                    if (e.Kind == DamageKind.Hit) Shake(e.Side, e.Crit);
+                    if (e.Kind == DamageKind.Hit)
+                    {
+                        Shake(e.Side, e.Crit);
+                        // The item that struck shows what it dealt (before shields soaked any of it).
+                        int dealt = e.Amount + e.Blocked;
+                        PopOn(e.SourceUid, e.Crit ? $"{dealt}!" : dealt.ToString(), e.Crit ? "dmg crit" : "dmg");
+                    }
                     break;
                 }
-                case SimEventType.Shield: Float(e.Side, $"+{e.Amount} Shield", "shieldf"); break;
-                case SimEventType.Heal: if (e.Amount > 0) Float(e.Side, $"+{e.Amount}", "heal"); break;
-                case SimEventType.DotApplied: Float(e.Side, $"+{e.Amount} {(e.DotIsPoison ? "Poison" : "Burn")}", "apply"); break;
-                case SimEventType.ItemStatus:
-                    PulseTile(e.Uid, e.Status == ItemStatus.Freeze ? "hit-freeze" : e.Status == ItemStatus.Slow ? "hit-slow" : "hit-haste", 300);
+                case SimEventType.Shield:
+                    Float(e.Side, $"+{e.Amount} Shield", "shieldf");
+                    PopOn(e.SourceUid, $"+{e.Amount}", "shield");
                     break;
-                case SimEventType.Cleanse: Float(e.Side, "Cleansed", "heal"); break;
+                case SimEventType.Heal:
+                    if (e.Amount > 0)
+                    {
+                        Float(e.Side, $"+{e.Amount}", "heal");
+                        PopOn(e.SourceUid, $"+{e.Amount}", "heal");
+                    }
+                    break;
+                case SimEventType.DotApplied:
+                    Float(e.Side, $"+{e.Amount} {(e.DotIsPoison ? "Poison" : "Burn")}", "apply");
+                    PopOn(e.SourceUid, $"+{e.Amount} {(e.DotIsPoison ? "Poison" : "Burn")}", e.DotIsPoison ? "poison" : "burn");
+                    break;
+                case SimEventType.ItemStatus:
+                {
+                    PulseTile(e.Uid, e.Status == ItemStatus.Freeze ? "hit-freeze" : e.Status == ItemStatus.Slow ? "hit-slow" : "hit-haste", 300);
+                    // Shown on the item it lands on: that's the one whose timer changes.
+                    string what = e.Status == ItemStatus.Freeze ? "Frozen" : e.Status == ItemStatus.Slow ? "Slowed" : "Haste";
+                    PopOn(e.Uid, $"{what} {Ui.Seconds(e.Ms)}", e.Status == ItemStatus.Freeze ? "freeze" : e.Status == ItemStatus.Slow ? "time" : "haste");
+                    break;
+                }
+                case SimEventType.Charge:
+                    PulseTile(e.Uid, "charged", 250);
+                    PopOn(e.Uid, $"+{Ui.Seconds(e.Ms)}", "haste");
+                    break;
+                case SimEventType.Cleanse:
+                    Float(e.Side, "Cleansed", "heal");
+                    PopOn(e.SourceUid, "Cleanse", "heal");
+                    break;
                 case SimEventType.SuddenDeath: _banner.AddToClassList("show"); break;
             }
         }
@@ -341,6 +390,66 @@ namespace GridBattle.UI
                 _floaters.RemoveAll(f => f.El == old);
                 old.RemoveFromHierarchy();
             }
+        }
+
+        /// <summary>
+        /// Pop a label up from an item's tile. Effects from one trigger (damage + burn, say) stack upwards
+        /// instead of covering each other. Ignored for effects with no item behind them (burn ticks, buffs).
+        /// </summary>
+        private void PopOn(int uid, string text, string cls)
+        {
+            if (uid <= 0 || !_tiles.TryGetValue(uid, out var tile)) return;
+            var tb = tile.Root.worldBound;
+            if (float.IsNaN(tb.width) || tb.width <= 0) return;
+            var top = _popLayer.WorldToLocal(new Vector2(tb.center.x, tb.yMin));
+
+            int n = 0;
+            if (_popStack.TryGetValue(uid, out var last) && _t - last.t < 120) n = last.n + 1;
+            _popStack[uid] = (_t, n);
+
+            var l = Ui.Lbl(text, "pop " + cls);
+            l.pickingMode = PickingMode.Ignore;
+            l.style.left = top.x;
+            l.style.top = top.y + Mathf.Min(tb.height * 0.35f, 26f) - n * 22f;
+            l.style.translate = new Translate(Length.Percent(-50), Length.Percent(-50));
+            l.style.scale = new Scale(new Vector2(0.5f, 0.5f));
+            _popLayer.Add(l);
+            _popups.Add(new Popup { El = l, Rise = 26f });
+            while (_popLayer.childCount > 24)
+            {
+                var old = _popLayer[0];
+                _popups.RemoveAll(q => q.El == old);
+                old.RemoveFromHierarchy();
+            }
+        }
+
+        private void UpdatePopups(float dt)
+        {
+            for (int i = _popups.Count - 1; i >= 0; i--)
+            {
+                var p = _popups[i];
+                p.Age += dt;
+                float k = p.Age / PopupLife;
+                if (k >= 1)
+                {
+                    p.El.RemoveFromHierarchy();
+                    _popups.RemoveAt(i);
+                    continue;
+                }
+                // Quick overshoot pop, a short hold, then drift up and fade.
+                float pop = k < 0.15f ? Mathf.Lerp(0.5f, 1.25f, k / 0.15f) : k < 0.3f ? Mathf.Lerp(1.25f, 1f, (k - 0.15f) / 0.15f) : 1f;
+                p.El.style.scale = new Scale(new Vector2(pop, pop));
+                float rise = k < 0.3f ? 0 : (k - 0.3f) / 0.7f * p.Rise;
+                p.El.style.marginTop = -rise;
+                p.El.style.opacity = k < 0.6f ? 1 : 1 - (k - 0.6f) / 0.4f;
+            }
+        }
+
+        private void ClearPopups()
+        {
+            foreach (var p in _popups) p.El.RemoveFromHierarchy();
+            _popups.Clear();
+            _popStack.Clear();
         }
 
         private void UpdateFloaters(float dt)

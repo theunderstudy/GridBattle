@@ -157,19 +157,5 @@ namespace GridBattle.Tests
             Assert.AreEqual(RunPhase.Map, left.phase);
             Assert.AreEqual(6, left.step);
         }
-
-        [Test]
-        public void ConsumablesHealAndBuff()
-        {
-            var run = Run.New(1);
-            run.hp = 40;
-            run.consumables.Add("healing_draught");
-            run.consumables.Add("whetting_oil");
-            var healed = Run.UseConsumable(run, 0, Items.Lookup);
-            Assert.AreEqual(70, healed.hp);
-            var buffed = Run.UseConsumable(healed, 0, Items.Lookup);
-            Assert.AreEqual(3, buffed.buffs.weaponDamage);
-            Assert.IsEmpty(buffed.consumables);
-        }
     }
 }

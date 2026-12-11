@@ -89,13 +89,119 @@ namespace GridBattle.UI
             if (locked) root.Add(Lbl("Choose your loot first.", "notice"));
         }
 
+        /// <summary>
+        /// PC encounter details for one map node (current row or a later one): who or what it is, HP, drops,
+        /// the enemy's gear, and the travel button when it's on the current row.
+        /// </summary>
+        public static void Encounter(VisualElement root, RunState run, int mapIndex, int choice, DefLookup getDef, float miniCell, PathHandlers h)
+        {
+            root.Clear();
+            if (mapIndex < 0 || mapIndex >= run.map.Count) return;
+            var choices = run.map[mapIndex].choices;
+            if (choices.Count == 0) return;
+            var node = choices[Math.Max(0, Math.Min(choice, choices.Count - 1))];
+            int current = (run.act - 1) * Run.StepsPerAct + run.step;
+            int act = mapIndex / Run.StepsPerAct + 1, step = mapIndex % Run.StepsPerAct;
+            bool isCurrent = mapIndex == current;
+
+            root.Add(El("row-between",
+                Lbl($"Act {act} · Step {step + 1} of {Run.StepsPerAct}", "zone-label"),
+                Lbl(isCurrent ? "NEXT STOP" : $"IN {mapIndex - current} STEPS", "zone-label enc-when" + (isCurrent ? " now" : ""))));
+            var head = El("enc-head");
+            head.Add(Lbl(Visuals.NodeGlyph(node.type), "map-node enc-icon type-" + node.type.ToString().ToLowerInvariant()));
+            var title = El(null);
+            head.Add(title);
+            root.Add(head);
+
+            FighterInput enemy = null;
+            if (node.type == NodeType.Rest)
+            {
+                int max = Run.MaxHp(run, getDef);
+                title.Add(Lbl("Rest", "title"));
+                title.Add(Lbl(isCurrent ? $"Heal 30% of Max HP (+{Math.Min(JsMath.Round(max * Run.RestHeal), max - run.hp)} HP)" : "Heal 30% of Max HP", "muted wrap"));
+            }
+            else if (node.type == NodeType.Shop)
+            {
+                title.Add(Lbl("Merchant", "title"));
+                title.Add(Lbl("Buy items, heal, reroll stock.", "muted wrap"));
+            }
+            else
+            {
+                var def = Enemies.Get(node.enemyId);
+                // Later fights scale with the step they're on, so preview them as of that step.
+                var at = run;
+                if (!isCurrent)
+                {
+                    at = run.Clone();
+                    at.act = act;
+                    at.step = step;
+                }
+                enemy = Run.EnemyFor(at, node, getDef);
+                string tier = def.Tier == EnemyTier.Normal ? "Fight" : def.Tier == EnemyTier.Elite ? "Elite" : "Boss";
+                title.Add(Lbl(def.Name, "title"));
+                title.Add(Lbl(tier, "enc-tier tier-" + def.Tier.ToString().ToLowerInvariant()));
+                var stats = El("enc-stats");
+                stats.Add(Lbl($"HP {enemy.Hp}", "chip enc-hp"));
+                stats.Add(Lbl($"Drops: {def.Theme}", "chip"));
+                stats.Add(Lbl($"+{Run.GoldForWin(def.Tier, act) + (run.mods?.goldPerWinBonus ?? 0)} gold", "chip enc-gold"));
+                root.Add(stats);
+                var prev = El("enemy-preview");
+                prev.Add(Lbl("GEAR · CLICK AN ITEM TO INSPECT", "zone-label"));
+                prev.Add(GridDraw.Mini(enemy.Grid, getDef, miniCell, idx => h.InspectEnemyItem(enemy, idx)));
+                if (!isCurrent) prev.Add(Lbl("Shown for your current grid size.", "d-note"));
+                root.Add(prev);
+            }
+
+            if (isCurrent)
+            {
+                bool locked = run.phase != RunPhase.Map;
+                string label = node.type == NodeType.Rest ? "Rest" : node.type == NodeType.Shop ? "Visit merchant" : $"Fight {enemy?.Name}";
+                var go = Btn(label, "primary go-btn", () => h.Go(node));
+                go.SetEnabled(!locked);
+                root.Add(go);
+                if (locked) root.Add(Lbl("Choose your loot first.", "notice"));
+            }
+            else root.Add(Lbl("Pick one of the glowing nodes at the bottom of the map to travel.", "d-note"));
+        }
+
+        /// <summary>PC character card: portrait, name, HP bar and the numbers that carry into the next fight.</summary>
+        public static void CharacterInfo(VisualElement root, RunState run, DefLookup getDef)
+        {
+            root.Clear();
+            var kit = MetaData.Warrior;
+            int max = Run.MaxHp(run, getDef);
+            int hp = Math.Max(0, run.hp);
+
+            // Placeholder portrait until there's character art.
+            var portrait = El("char-portrait", Lbl("⚔", "char-portrait-icon"));
+            var who = El("char-who", Lbl(kit.Name, "char-name"), Lbl($"Act {run.act} · Step {run.step + 1} of {Run.StepsPerAct}", "muted char-sub"));
+            root.Add(El("char-head", portrait, who));
+
+            var bar = El("char-hp-bar");
+            var fill = El("char-hp-fill");
+            float frac = max > 0 ? (float)hp / max : 0;
+            fill.style.width = Length.Percent(frac * 100f);
+            fill.EnableInClassList("low", frac <= 0.3f);
+            bar.Add(fill);
+            bar.Add(Lbl($"{hp} / {max} HP", "char-hp-text"));
+            root.Add(bar);
+
+            var stats = El("char-stats");
+            void Stat(string label, string value) => stats.Add(El("char-stat", Lbl(value, "char-stat-value"), Lbl(label, "char-stat-label")));
+            Stat("GRID", $"{run.board.grid.width}×{run.board.grid.height}");
+            Stat("ITEMS", run.board.grid.items.Count.ToString());
+            Stat("WINS", run.stats.fightsWon.ToString());
+            Stat("HEAL/WIN", $"{JsMath.Round((run.mods?.postWinHeal ?? Run.PostWinHeal) * 100)}%");
+            root.Add(stats);
+        }
+
         // ---------------------------------------------------------------------------
         // Shop
         // ---------------------------------------------------------------------------
 
         public sealed class ShopHandlers
         {
-            public Action<int> Inspect, BuyItem, BuyConsumable;
+            public Action<int> Inspect, BuyItem;
             public Action Heal, Reroll, Leave;
         }
 
@@ -106,7 +212,6 @@ namespace GridBattle.UI
                 case ShopFailure.Gold: return "Not enough gold.";
                 case ShopFailure.Room: return "No room. Sell or move something first.";
                 case ShopFailure.Sold: return "Already bought.";
-                case ShopFailure.Full: return $"You can only carry {Run.MaxConsumables} consumables.";
                 default: return "";
             }
         }
@@ -137,22 +242,6 @@ namespace GridBattle.UI
             }
             root.Add(items);
 
-            root.Add(Lbl($"CONSUMABLES ({run.consumables.Count}/{Run.MaxConsumables} CARRIED)", "zone-label"));
-            var cons = El();
-            for (int i = 0; i < shop.consumables.Count; i++)
-            {
-                var o = shop.consumables[i];
-                var c = Consumables.Get(o.id);
-                int index = i;
-                var card = El("shop-con" + (o.sold ? " sold" : ""));
-                card.Add(El("sc-text", Lbl(c.Name, "si-name"), Lbl(c.Description, "si-meta")));
-                var buy = Btn(o.sold ? "Sold" : $"{o.price} g", "si-buy", () => h.BuyConsumable(index));
-                buy.SetEnabled(!o.sold && run.gold >= o.price && run.consumables.Count < Run.MaxConsumables);
-                card.Add(buy);
-                cons.Add(card);
-            }
-            root.Add(cons);
-
             int max = Run.MaxHp(run, getDef);
             int healAmt = Math.Min(JsMath.Round(max * Run.HealServicePct), max - run.hp);
             int healCost = Run.HealServiceCost(run);
@@ -166,27 +255,57 @@ namespace GridBattle.UI
             root.Add(Btn("Leave shop ▶", "primary go-btn", () => h.Leave()));
         }
 
-        public static void ConsumablesBar(VisualElement root, RunState run, Action<int> onUse)
+        /// <summary>
+        /// PC merchant, shown in the map area: stock laid out as item tiles at their real size,
+        /// each with its price underneath. Services go in the side panel. Click a tile to inspect it.
+        /// </summary>
+        public static void ShopPc(VisualElement root, VisualElement side, RunState run, int? inspected, string message, DefLookup getDef, float cell, ShopHandlers h)
         {
             root.Clear();
-            bool show = run.consumables.Count > 0 || run.buffs.Any;
-            Show(root, show);
-            if (!show) return;
-            if (run.consumables.Count > 0)
+            if (!run.HasShop) return;
+            var shop = run.shop;
+
+            var head = El("shop-head", Lbl("$", "map-node type-shop enc-icon"),
+                El("shop-title", Lbl("Merchant", "title"), Lbl("Click an item to inspect it. Bought items go to your bench.", "muted shop-sub")));
+            head.Add(El("spacer"));
+            head.Add(Btn("Leave merchant ▶", "primary shop-leave", () => h.Leave()));
+            root.Add(head);
+
+            var shelf = El("shop-shelf");
+            for (int i = 0; i < shop.items.Count; i++)
             {
-                root.Add(Lbl("CONSUMABLES · TAP TO USE", "zone-label"));
-                var row = El("cons-row");
-                for (int i = 0; i < run.consumables.Count; i++)
-                {
-                    var c = Consumables.Get(run.consumables[i]);
-                    int index = i;
-                    var b = Btn($"Use {c.Name}", "cons-chip", () => onUse(index));
-                    b.tooltip = c.Description;
-                    row.Add(b);
-                }
-                root.Add(row);
+                var o = shop.items[i];
+                var def = getDef(o.defId);
+                int index = i;
+                var slot = El("shop-slot" + (o.sold ? " sold" : "") + (inspected == i ? " inspected" : ""));
+                var box = El("container mini shop-box");
+                GridDraw.Cells(box, def.W, def.H, cell);
+                var tile = new Tile(def, 0, 0, cell);
+                tile.Root.RegisterCallback<ClickEvent>(_ => h.Inspect(index));
+                box.Add(tile.Root);
+                box.RegisterCallback<ClickEvent>(_ => h.Inspect(index));
+                slot.Add(box);
+                if (Visuals.WouldMerge(run.board, o.defId) && !o.sold) slot.Add(Lbl("MERGES", "shop-merge"));
+                var buy = Btn(o.sold ? "Sold" : $"{o.price} g", "si-buy shop-price", () => h.BuyItem(index));
+                buy.SetEnabled(!o.sold && run.gold >= o.price);
+                slot.Add(buy);
+                shelf.Add(slot);
             }
-            if (run.buffs.Any) root.Add(Lbl("Next fight: " + Consumables.Describe(run.buffs), "buff-line wrap"));
+            root.Add(shelf);
+
+            // Services go in the side panel, so the stock gets the full map area.
+            side.Clear();
+            int max = Run.MaxHp(run, getDef);
+            int healAmt = Math.Min(JsMath.Round(max * Run.HealServicePct), max - run.hp);
+            int healCost = Run.HealServiceCost(run);
+            var heal = Btn(shop.healUsed ? "Healed" : $"Heal +{healAmt} HP · {healCost} g", "svc", () => h.Heal());
+            heal.SetEnabled(!shop.healUsed && run.gold >= healCost && healAmt > 0);
+            var reroll = Btn($"Reroll items · {Run.RerollCost(shop)} g", "svc last", () => h.Reroll());
+            reroll.SetEnabled(run.gold >= Run.RerollCost(shop));
+            side.Add(Lbl("SERVICES", "zone-label"));
+            side.Add(El("services", heal, reroll));
+
+            if (!string.IsNullOrEmpty(message)) root.Add(Lbl(message, "shop-msg"));
         }
 
         // ---------------------------------------------------------------------------

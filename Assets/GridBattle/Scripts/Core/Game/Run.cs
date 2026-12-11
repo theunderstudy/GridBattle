@@ -14,7 +14,7 @@ namespace GridBattle
         public BattleResult Result;
     }
 
-    public enum ShopFailure { None, Gold, Room, Sold, Full }
+    public enum ShopFailure { None, Gold, Room, Sold }
 
     public sealed class ShopResult
     {
@@ -65,8 +65,6 @@ namespace GridBattle
         private const int GoldPerAct = 2;
         public const int SkipLootGold = 2;
         public const int ShopItemCount = 5;
-        public const int ShopConsumableCount = 2;
-        public const int MaxConsumables = 3;
         private const int ShopPricePerAct = 1;
         public const double HealServicePct = 0.4;
         private const int HealServiceBase = 4, HealServicePerAct = 2;
@@ -171,7 +169,6 @@ namespace GridBattle
             Hp = run.hp,
             BaseMaxHp = run.baseMaxHp,
             Grid = run.board.grid,
-            Buffs = run.buffs,
         };
 
         public static int MaxHp(RunState run, DefLookup getDef) => Battle.Preview(PlayerFighter(run), getDef).MaxHp;
@@ -235,7 +232,6 @@ namespace GridBattle
             });
 
             var next = run.Clone();
-            next.buffs = new FighterBuffs();
             next.loot.Clear();
 
             if (result.Winner != Sides.Player)
@@ -330,7 +326,7 @@ namespace GridBattle
         public static RunState DiscardItem(RunState run, ItemRef r, DefLookup getDef) => SetBoard(run, Board.RemoveItem(run.board, r), getDef);
 
         // ---------------------------------------------------------------------------
-        // Gold, selling, consumables
+        // Gold and selling
         // ---------------------------------------------------------------------------
 
         public static int GoldForWin(EnemyTier tier, int act) => GoldPerWin(tier) + GoldPerAct * (act - 1);
@@ -349,17 +345,6 @@ namespace GridBattle
             return next;
         }
 
-        public static RunState UseConsumable(RunState run, int index, DefLookup getDef)
-        {
-            if (index < 0 || index >= run.consumables.Count || IsOver(run)) return run;
-            var c = Consumables.Get(run.consumables[index]);
-            var next = run.Clone();
-            next.consumables.RemoveAt(index);
-            if (c.Heal > 0) next.hp = Math.Min(MaxHp(run, getDef), run.hp + c.Heal);
-            if (c.Buffs != null) next.buffs = Consumables.Merge(run.buffs, c.Buffs);
-            return next;
-        }
-
         // ---------------------------------------------------------------------------
         // Shop
         // ---------------------------------------------------------------------------
@@ -375,15 +360,6 @@ namespace GridBattle
             var shop = new ShopState { nodeId = nodeId, rerolls = rerolls };
             foreach (var id in Loot.RollGeneralItems(seed, run.act, pool, ShopItemCount))
                 shop.items.Add(new ShopItem { defId = id, price = getDef(id).Price + bump });
-            var rng = new Rng(Seeds.Derive(seed, "consumables"));
-            var ids = Consumables.All.Select(c => c.Id).ToList();
-            while (shop.consumables.Count < ShopConsumableCount && ids.Count > 0)
-            {
-                int k = rng.Int(ids.Count);
-                string id = ids[k];
-                ids.RemoveAt(k);
-                shop.consumables.Add(new ShopConsumable { id = id, price = Consumables.Get(id).Price + bump });
-            }
             return shop;
         }
 
@@ -410,19 +386,6 @@ namespace GridBattle
             return new ShopResult { Run = next, Ref = placed.Ref };
         }
 
-        public static ShopResult BuyConsumable(RunState run, int index)
-        {
-            if (!run.HasShop || index < 0 || index >= run.shop.consumables.Count || run.shop.consumables[index].sold) return ShopResult.Fail(ShopFailure.Sold);
-            var offer = run.shop.consumables[index];
-            if (run.gold < offer.price) return ShopResult.Fail(ShopFailure.Gold);
-            if (run.consumables.Count >= MaxConsumables) return ShopResult.Fail(ShopFailure.Full);
-            var next = run.Clone();
-            next.gold -= offer.price;
-            next.consumables.Add(offer.id);
-            next.shop.consumables[index].sold = true;
-            return new ShopResult { Run = next };
-        }
-
         public static ShopResult BuyHeal(RunState run, DefLookup getDef)
         {
             if (!run.HasShop || run.shop.healUsed) return ShopResult.Fail(ShopFailure.Sold);
@@ -442,8 +405,7 @@ namespace GridBattle
             int cost = RerollCost(run.shop);
             if (run.gold < cost) return ShopResult.Fail(ShopFailure.Gold);
             var restocked = StockShop(run, run.shop.nodeId, run.shop.rerolls + 1, pool, getDef);
-            // Only the items are rerolled; consumables and the healer stay as they were.
-            restocked.consumables = run.shop.consumables.Select(c => c.Clone()).ToList();
+            // Only the items are rerolled; the healer stays as it was.
             restocked.healUsed = run.shop.healUsed;
             var next = run.Clone();
             next.gold -= cost;

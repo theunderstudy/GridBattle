@@ -45,9 +45,20 @@ namespace GridBattle.UI
         private VisualElement _app, _overlay, _dragLayer;
         private VisualElement _boardScreen, _summaryScreen, _hubScreen;
         private Label _statRenown, _statHp, _statGold, _statAct, _statSize, _devMsg;
-        private VisualElement _path, _consumables, _details;
+        private VisualElement _path, _details;
         private Button _lootBanner, _sell, _growLeft, _growRight;
         private VisualElement _topbar;
+        private VisualElement _gridZone, _benchZone, _sellRow, _devTools;
+        private VisualElement _mobileArea, _mobileSideContent, _pcLeftContent, _pcCenter, _pcRightContent;
+        private ScrollView _mobileSide, _pcLeftScroll, _pcRightScroll;
+        private VisualElement _pcRight, _pcRightFoot, _shopArea;
+        private VisualElement _pcLeft, _pcLeftHead, _pcLeftFoot, _benchGold;
+        private Label _goldAmount;
+        private VisualElement _charInfo, _pcBoardRow, _pcBoardLeft, _pcBoardRight;
+        private MapView _mapView;
+        private bool? _arrangedPortrait;
+        /// <summary>PC map: a later node clicked for its details (map index, choice); null shows the current pick.</summary>
+        private (int step, int index)? _mapPeek;
         private Rect _lastSafeArea;
         private Vector2Int _lastScreen;
         private const float TopbarPadding = 8; // matches .topbar padding in GridBattle.uss
@@ -184,29 +195,59 @@ namespace GridBattle.UI
             _boardScreen = El("screen board-screen");
             var gridEl = El("container grid");
             var benchEl = El("container bench");
-            var benchLabel = El("row", Lbl("BENCH", "zone-label"), Lbl("  · INACTIVE", "zone-label"));
-            var boardArea = El("board-area",
-                El("zone", Lbl("CHARACTER", "zone-label"), gridEl),
-                El("zone", benchLabel, benchEl));
-            _boardScreen.Add(boardArea);
-
-            var side = new ScrollView(ScrollViewMode.Vertical);
-            side.AddToClassList("side");
-            var sideContent = El("side-content");
+            // PC shows gold in the bench header (there's no top bar there).
+            _goldAmount = Lbl("0", "gold-amount");
+            _benchGold = El("gold-box", El("gold-coin"), _goldAmount, Lbl("GOLD", "gold-label"));
+            var benchLabel = El("row bench-head", Lbl("BENCH", "zone-label"), Lbl("  · INACTIVE", "zone-label"), El("spacer"), _benchGold);
+            _gridZone = El("zone grid-zone", Lbl("CHARACTER", "zone-label"), gridEl);
+            _charInfo = El("panel char-panel");
+            // PC: the grid stays centred between two equal (empty) slots.
+            _pcBoardLeft = El("pc-board-side left");
+            _pcBoardRight = El("pc-board-side right");
+            _pcBoardRow = El("pc-board-row");
+            _benchZone = El("zone bench-zone", benchLabel, benchEl);
             _lootBanner = Btn("Loot waiting: tap to choose", "loot-banner", () => { _lootDismissed = false; Render(); });
             _path = El("panel");
-            _consumables = El("panel");
             _details = El("panel");
             _sell = Btn("Sell selected", null, SellSelected);
-            sideContent.Add(_lootBanner);
-            sideContent.Add(_path);
-            sideContent.Add(_consumables);
-            sideContent.Add(_details);
-            sideContent.Add(El("row", El(null) /* spacer */, _sell));
-            sideContent.Add(BuildDevTools());
-            side.Add(sideContent);
-            _boardScreen.Add(side);
+            _sellRow = El("row", El(null) /* spacer */, _sell);
+            _devTools = BuildDevTools();
+            _mapView = new MapView();
+
+            // Mobile: board on top, one scrolling column of panels below.
+            _mobileArea = El("board-area");
+            _mobileSide = new ScrollView(ScrollViewMode.Vertical);
+            _mobileSide.AddToClassList("side");
+            _mobileSideContent = El("side-content");
+            _mobileSide.Add(_mobileSideContent);
+
+            // PC: bench and tools left, map over the character in the centre, details right.
+            // Left column: tools scroll at the top; gold and the bench sit at the bottom.
+            _pcLeft = El("pc-left");
+            _pcLeftScroll = new ScrollView(ScrollViewMode.Vertical);
+            _pcLeftScroll.AddToClassList("pc-left-top");
+            _pcLeftContent = El("pc-col-content");
+            _pcLeftScroll.Add(_pcLeftContent);
+            // Left column: bench (with gold) pinned at the top, character card at the bottom.
+            _pcLeftHead = El("pc-left-head");
+            _pcLeftFoot = El("pc-left-foot");
+            _pcLeft.Add(_pcLeftHead);
+            _pcLeft.Add(_pcLeftScroll);
+            _pcLeft.Add(_pcLeftFoot);
+            _pcCenter = El("pc-center");
+            // Right column: encounter info scrolls at the top; item details are pinned to the bottom.
+            _pcRight = El("pc-right");
+            _pcRightScroll = new ScrollView(ScrollViewMode.Vertical);
+            _pcRightScroll.AddToClassList("pc-right-top");
+            _pcRightContent = El("pc-col-content");
+            _pcRightScroll.Add(_pcRightContent);
+            _pcRightFoot = El("pc-right-foot");
+            _pcRight.Add(_pcRightScroll);
+            _pcRight.Add(_pcRightFoot);
+            // The merchant takes over the map area on PC.
+            _shopArea = El("shop-area");
             screens.Add(_boardScreen);
+            Arrange(_portrait);
 
             _battle = new BattleView(GetDef);
             screens.Add(_battle.Root);
@@ -292,6 +333,55 @@ namespace GridBattle.UI
             _app.schedule.Execute(UpdateLayout);
         }
 
+        private const float PcRightWidth = 380;
+
+        /// <summary>Put the shared pieces into the mobile or the PC layout. Only moves elements when the mode changes.</summary>
+        private void Arrange(bool portrait)
+        {
+            if (_arrangedPortrait == portrait) return;
+            _arrangedPortrait = portrait;
+            _boardScreen.Clear();
+            _mobileArea.Clear();
+            _mobileSideContent.Clear();
+            _pcLeftContent.Clear();
+            _benchZone.RemoveFromHierarchy();
+            _charInfo.RemoveFromHierarchy();
+            _pcCenter.Clear();
+            _pcRightContent.Clear();
+            _pcRightFoot.Clear();
+            _boardScreen.EnableInClassList("pc", !portrait);
+            // PC has no top bar: HP and gold live in the left column.
+            Show(_topbar, portrait);
+            Show(_benchGold, !portrait);
+            if (portrait)
+            {
+                _mobileArea.Add(_gridZone);
+                _mobileArea.Add(_benchZone);
+                _boardScreen.Add(_mobileArea);
+                foreach (var e in new[] { _lootBanner, _path, _details, _sellRow, _devTools }) _mobileSideContent.Add(e);
+                _boardScreen.Add(_mobileSide);
+            }
+            else
+            {
+                _pcLeftHead.Add(_benchZone);
+                _pcLeftFoot.Add(_charInfo);
+                _pcCenter.Add(_mapView.Root);
+                _pcCenter.Add(_shopArea);
+                _pcBoardRow.Clear();
+                _pcBoardRow.Add(_pcBoardLeft);
+                _pcBoardRow.Add(_gridZone);
+                _pcBoardRow.Add(_pcBoardRight);
+                _pcCenter.Add(_pcBoardRow);
+                foreach (var e in new[] { _lootBanner, _path, _devTools }) _pcRightContent.Add(e);
+                _pcRightFoot.Add(_details);
+                _pcRightFoot.Add(_sellRow);
+                _boardScreen.Add(_pcLeft);
+                _boardScreen.Add(_pcCenter);
+                _boardScreen.Add(_pcRight);
+                _pcRight.style.width = PcRightWidth;
+            }
+        }
+
         private void UpdateLayout()
         {
             var content = _app.contentRect;
@@ -299,15 +389,19 @@ namespace GridBattle.UI
             if (float.IsNaN(w) || w <= 0 || h <= 0) return;
             bool portrait = w < 700 || h > w * 1.05f;
             int benchW = Math.Max(_run?.board.bench.width ?? Run.BenchWidth, Run.BenchWidth);
+            // PC: the right column is fixed; the left one is as wide as the bench. Leave the map at least
+            // ~240px above the character grid.
             float cell = portrait
                 ? Mathf.Min(64, (w - 40) / Math.Max(Board.MaxGridWidth, benchW))
-                : Mathf.Min(76, (h - 140) / 3f, (w - 400) / (Board.MaxGridWidth + benchW + 0.6f));
+                : Mathf.Min(76, (h - 300) / 3f, (w - PcRightWidth - 96) / (Board.MaxGridWidth + benchW));
             cell = Mathf.Max(30, Mathf.Floor(cell));
             float battleCell = Mathf.Max(28, Mathf.Floor(Mathf.Min(64, (h - 250) / 6f, (w - 40) / Board.MaxGridWidth)));
             float mini = Mathf.Max(24, Mathf.Floor(Mathf.Min(40, cell * 0.6f)));
             bool changed = portrait != _portrait || Math.Abs(cell - _cell) > 0.5f || Math.Abs(battleCell - _battleCell) > 0.5f;
             _portrait = portrait;
             _app.EnableInClassList("portrait", portrait);
+            Arrange(portrait);
+            if (!portrait) _pcLeft.style.width = benchW * cell + 40;
             _cell = cell;
             _battleCell = battleCell;
             _miniCell = mini;
@@ -335,6 +429,7 @@ namespace GridBattle.UI
             foreach (var l in new[] { _statHp, _statGold, _statAct, _statSize }) Show(l, !_inHub);
             _statHp.text = $"HP {Math.Max(0, _run.hp)}/{Run.MaxHp(_run, GetDef)}";
             _statGold.text = $"{_run.gold} gold";
+            _goldAmount.text = _run.gold.ToString();
             _statAct.text = Run.IsOver(_run) ? "Run over" : $"Act {_run.act} · {_run.step + 1}/{Run.StepsPerAct}";
             _statSize.text = $"{_run.board.grid.width}×{_run.board.grid.height}";
         }
@@ -373,6 +468,7 @@ namespace GridBattle.UI
             ShowScreen(ScreenId.Board);
             if (_selected.HasValue && Board.GetItem(_run.board, _selected.Value) == null) _selected = null;
             _board.Render(_run.board, _selected, _cell, Battle.Preview(Run.PlayerFighter(_run), GetDef));
+            if (!_portrait) Panels.CharacterInfo(_charInfo, _run, GetDef);
             RenderDetails();
 
             var selItem = _selected.HasValue && _inspectEnemy == null && _shopInspect == null ? Board.GetItem(_run.board, _selected.Value) : null;
@@ -381,16 +477,30 @@ namespace GridBattle.UI
                 ? $"Sell {GetDef(selItem.defId).Name} (+{Run.SellPrice(ItemLevels.ForItem(selItem, GetDef))} gold)"
                 : "Sell selected";
 
-            Panels.ConsumablesBar(_consumables, _run, i => { Commit(Run.UseConsumable(_run, i, GetDef)); Render(); });
 
-            if (_run.phase == RunPhase.Shop) RenderShop();
-            else
-                Panels.Path(_path, _run, _pathSel, GetDef, _miniCell, new Panels.PathHandlers
+            var pathHandlers = new Panels.PathHandlers
+            {
+                Select = i => { _pathSel = i; _mapPeek = null; _inspectEnemy = null; Render(); },
+                Go = Go,
+                InspectEnemyItem = (enemy, i) => { _inspectEnemy = (enemy, i); _selected = null; _shopInspect = null; Render(); },
+            };
+            int currentStep = (_run.act - 1) * Run.StepsPerAct + _run.step;
+            var mapSel = _mapPeek ?? (currentStep, _pathSel);
+            if (!_portrait)
+                _mapView.Render(_run, mapSel.step, mapSel.index, (s, i) =>
                 {
-                    Select = i => { _pathSel = i; _inspectEnemy = null; Render(); },
-                    Go = Go,
-                    InspectEnemyItem = (enemy, i) => { _inspectEnemy = (enemy, i); _selected = null; _shopInspect = null; Render(); },
+                    if (s == currentStep) { _pathSel = i; _mapPeek = null; }
+                    else _mapPeek = (s, i);
+                    _inspectEnemy = null;
+                    Render();
                 });
+
+            bool pcShop = !_portrait && _run.phase == RunPhase.Shop;
+            Show(_mapView.Root, !pcShop);
+            Show(_shopArea, pcShop);
+            if (_run.phase == RunPhase.Shop) RenderShop();
+            else if (_portrait) Panels.Path(_path, _run, _pathSel, GetDef, _miniCell, pathHandlers);
+            else Panels.Encounter(_path, _run, mapSel.step, mapSel.index, GetDef, _miniCell, pathHandlers);
 
             Show(_lootBanner, _run.phase == RunPhase.Loot && _lootDismissed);
             RenderOverlay();
@@ -438,15 +548,16 @@ namespace GridBattle.UI
                 }
                 Render();
             }
-            Panels.Shop(_path, _run, _shopInspect, _shopMsg, GetDef, new Panels.ShopHandlers
+            var handlers = new Panels.ShopHandlers
             {
                 Inspect = i => { _shopInspect = i; _selected = null; _inspectEnemy = null; Render(); },
                 BuyItem = i => Attempt(Run.BuyItem(_run, i, GetDef), ok => { Commit(ok.Run); _selected = ok.Ref; _shopInspect = null; }),
-                BuyConsumable = i => Attempt(Run.BuyConsumable(_run, i), ok => Commit(ok.Run)),
                 Heal = () => Attempt(Run.BuyHeal(_run, GetDef), ok => Commit(ok.Run)),
                 Reroll = () => Attempt(Run.RerollShop(_run, Run.Pool(_run, Items.All), GetDef), ok => { Commit(ok.Run); _shopInspect = null; }),
                 Leave = () => { Commit(Run.LeaveShop(_run)); _shopInspect = null; _shopMsg = ""; Render(); },
-            });
+            };
+            if (_portrait) Panels.Shop(_path, _run, _shopInspect, _shopMsg, GetDef, handlers);
+            else Panels.ShopPc(_shopArea, _path, _run, _shopInspect, _shopMsg, GetDef, Mathf.Min(48, _cell * 0.66f), handlers);
         }
 
         private void RenderOverlay()
@@ -507,6 +618,7 @@ namespace GridBattle.UI
         {
             if (_run.phase != RunPhase.Map) return;
             _pathSel = 0;
+            _mapPeek = null;
             _selected = null;
             _inspectEnemy = null;
             if (node.type == NodeType.Shop)
@@ -545,6 +657,7 @@ namespace GridBattle.UI
             _selected = null;
             _inspectEnemy = null;
             _pathSel = 0;
+            _mapPeek = null;
             _lootDismissed = false;
             Render();
         }

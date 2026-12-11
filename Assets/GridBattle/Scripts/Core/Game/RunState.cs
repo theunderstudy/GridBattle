@@ -44,20 +44,10 @@ namespace GridBattle
     }
 
     [Serializable]
-    public class ShopConsumable
-    {
-        public string id;
-        public int price;
-        public bool sold;
-        public ShopConsumable Clone() => (ShopConsumable)MemberwiseClone();
-    }
-
-    [Serializable]
     public class ShopState
     {
         public string nodeId;
         public List<ShopItem> items = new List<ShopItem>();
-        public List<ShopConsumable> consumables = new List<ShopConsumable>();
         public int rerolls;
         public bool healUsed;
 
@@ -65,7 +55,6 @@ namespace GridBattle
         {
             nodeId = nodeId,
             items = items.Select(i => i.Clone()).ToList(),
-            consumables = consumables.Select(c => c.Clone()).ToList(),
             rerolls = rerolls,
             healUsed = healUsed,
         };
@@ -100,10 +89,6 @@ namespace GridBattle
         public int gold;
         /// <summary>Only meaningful while phase is Shop.</summary>
         public ShopState shop;
-        /// <summary>Consumable ids held (max MaxConsumables).</summary>
-        public List<string> consumables = new List<string>();
-        /// <summary>Buffs queued for the next fight (from consumables).</summary>
-        public FighterBuffs buffs = new FighterBuffs();
         public RunStats stats = new RunStats();
         /// <summary>Name of the enemy that ended the run.</summary>
         public string killedBy = "";
@@ -130,8 +115,6 @@ namespace GridBattle
             loot = loot.Select(l => l.Clone()).ToList(),
             gold = gold,
             shop = shop?.Clone(),
-            consumables = consumables.ToList(),
-            buffs = buffs.Clone(),
             stats = stats.Clone(),
             killedBy = killedBy,
             mods = mods.Clone(),

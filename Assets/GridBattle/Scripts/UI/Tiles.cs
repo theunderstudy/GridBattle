@@ -13,7 +13,9 @@ namespace GridBattle.UI
         /// <param name="preview">Effective stats in a loadout, for bonus damage; null shows base numbers.</param>
         public Tile(ItemDef def, int x, int y, float cell, int cooldownMs = -1, int level = 1, ItemPreview preview = null)
         {
-            if (cooldownMs < 0) cooldownMs = def.Cooldown;
+            // Board tiles show the cooldown after neighbours' charge-speed passives.
+            if (cooldownMs < 0) cooldownMs = preview != null && preview.EffectiveCooldown > 0 ? preview.EffectiveCooldown : def.Cooldown;
+            bool fasterCd = def.Cooldown > 0 && cooldownMs > 0 && cooldownMs < def.Cooldown;
             Root = Ui.El($"item {Visuals.CatClass(def)} {Visuals.RarityClass(def.Rarity)}");
             if (def.W == 1 && def.H == 1) Root.AddToClassList("small");
             Ui.SetRect(Root, x, y, def.W, def.H, cell);
@@ -33,17 +35,17 @@ namespace GridBattle.UI
             Root.Add(name);
             if (cooldownMs > 0)
             {
-                var cd = Ui.Lbl(Ui.Seconds(cooldownMs), "cd");
+                var cd = Ui.Lbl(Ui.Seconds(cooldownMs), fasterCd ? "cd buffed" : "cd");
                 cd.pickingMode = PickingMode.Ignore;
                 Root.Add(cd);
             }
 
-            // Stat badges along the top edge: shown on hover, and on the selected item for touch screens.
+            // Stat badges along the top edge, always visible.
             var badges = Ui.El("stat-badges");
             badges.pickingMode = PickingMode.Ignore;
-            foreach (var (text, kind) in Visuals.StatBadges(def, preview))
+            foreach (var sb in Visuals.StatBadges(def, preview))
             {
-                var badge = Ui.Lbl(text, "stat-badge " + kind);
+                var badge = Ui.Lbl(sb.Text, "stat-badge " + sb.Kind + (sb.Buffed ? " buffed" : ""));
                 badge.pickingMode = PickingMode.Ignore;
                 badges.Add(badge);
             }

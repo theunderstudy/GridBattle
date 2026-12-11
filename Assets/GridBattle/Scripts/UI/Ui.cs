@@ -100,40 +100,87 @@ namespace GridBattle.UI
             }
         }
 
-        /// <summary>
-        /// The numbers to print on a tile: what the item does each time it triggers (damage includes bonus
-        /// damage from neighbours), as (text, css kind) pairs. Passive auras print nothing.
-        /// </summary>
-        public static System.Collections.Generic.List<(string text, string kind)> StatBadges(ItemDef def, ItemPreview p)
+        public struct StatBadge
         {
-            var list = new System.Collections.Generic.List<(string, string)>();
-            foreach (var e in def.Effects)
+            public string Text;
+            public string Kind;
+            /// <summary>Raised by a neighbour's passive (bonus damage, granted burn, ...).</summary>
+            public bool Buffed;
+        }
+
+        private static string KindOf(ActionType t)
+        {
+            switch (t)
             {
-                if (e.Trigger == Trigger.Passive) continue;
-                var a = e.Action;
-                switch (a.Type)
+                case ActionType.Damage: return "dmg";
+                case ActionType.Shield: return "shield";
+                case ActionType.Heal: return "heal";
+                case ActionType.Burn: return "burn";
+                case ActionType.Poison: return "poison";
+                case ActionType.Haste:
+                case ActionType.Slow:
+                case ActionType.Freeze:
+                case ActionType.Charge: return "time";
+                default: return null;
+            }
+        }
+
+        private static bool IsTime(ActionType t) =>
+            t == ActionType.Haste || t == ActionType.Slow || t == ActionType.Freeze || t == ActionType.Charge;
+
+        /// <summary>
+        /// The numbers to print on a tile: what the item does each time it triggers, including what neighbours'
+        /// passives add (bonus damage, effects granted on fire). Boosted numbers are flagged. Items that only
+        /// have passives show what they give instead.
+        /// </summary>
+        public static System.Collections.Generic.List<StatBadge> StatBadges(ItemDef def, ItemPreview p)
+        {
+            // Sum per action type so "deal 4 + apply 3 burn" plus a granted "+2 burn" reads 4 / 5.
+            var order = new System.Collections.Generic.List<ActionType>();
+            var amount = new System.Collections.Generic.Dictionary<ActionType, int>();
+            var buffed = new System.Collections.Generic.HashSet<ActionType>();
+            void Add(GameAction a, bool fromBonus)
+            {
+                if (a == null) return;
+                if (a.Type == ActionType.GrantOnFire) { Add(a.Granted, fromBonus); return; }
+                if (KindOf(a.Type) == null) return;
+                int v = IsTime(a.Type) ? a.Ms : a.Amount;
+                if (!amount.ContainsKey(a.Type)) { order.Add(a.Type); amount[a.Type] = 0; }
+                amount[a.Type] += v;
+                if (fromBonus) buffed.Add(a.Type);
+            }
+
+            foreach (var e in def.Effects)
+                if (e.Trigger != Trigger.Passive) Add(e.Action, false);
+            if (p != null)
+            {
+                foreach (var x in p.ExtraOnFire) Add(x.Action, true);
+                if (p.BonusDamage != 0 && amount.ContainsKey(ActionType.Damage))
                 {
-                    case ActionType.Damage: list.Add(((a.Amount + (p?.BonusDamage ?? 0)).ToString(), "dmg")); break;
-                    case ActionType.Shield: list.Add((a.Amount.ToString(), "shield")); break;
-                    case ActionType.Heal: list.Add((a.Amount.ToString(), "heal")); break;
-                    case ActionType.Burn: list.Add((a.Amount.ToString(), "burn")); break;
-                    case ActionType.Poison: list.Add((a.Amount.ToString(), "poison")); break;
-                    case ActionType.Haste:
-                    case ActionType.Slow:
-                    case ActionType.Freeze:
-                    case ActionType.Charge: list.Add((Ui.Seconds(a.Ms), "time")); break;
+                    amount[ActionType.Damage] += p.BonusDamage;
+                    buffed.Add(ActionType.Damage);
                 }
             }
+
+            var list = new System.Collections.Generic.List<StatBadge>();
+            foreach (var t in order)
+                list.Add(new StatBadge
+                {
+                    Text = IsTime(t) ? Ui.Seconds(amount[t]) : amount[t].ToString(),
+                    Kind = KindOf(t),
+                    Buffed = buffed.Contains(t),
+                });
+
             if (list.Count == 0)
                 foreach (var e in def.Effects)
                 {
                     var a = e.Action;
-                    if (a.Type == ActionType.MaxHp) list.Add(("+" + a.Amount, "heal"));
-                    else if (a.Type == ActionType.BonusDamage) list.Add(("+" + a.Amount, "dmg"));
-                    else if (a.Type == ActionType.Crit) list.Add((a.Pct + "%", "dmg"));
-                    else if (a.Type == ActionType.ChargeSpeed) list.Add((a.Pct + "%", "time"));
+                    if (a.Type == ActionType.MaxHp) list.Add(new StatBadge { Text = "+" + a.Amount, Kind = "heal" });
+                    else if (a.Type == ActionType.BonusDamage) list.Add(new StatBadge { Text = "+" + a.Amount, Kind = "dmg" });
+                    else if (a.Type == ActionType.Crit) list.Add(new StatBadge { Text = a.Pct + "%", Kind = "dmg" });
+                    else if (a.Type == ActionType.ChargeSpeed) list.Add(new StatBadge { Text = a.Pct + "%", Kind = "time" });
                     else if (a.Type == ActionType.GrantOnFire && a.Granted != null && a.Granted.Amount > 0)
-                        list.Add(("+" + a.Granted.Amount, a.Granted.Type == ActionType.Burn ? "burn" : a.Granted.Type == ActionType.Poison ? "poison" : a.Granted.Type == ActionType.Shield ? "shield" : "dmg"));
+                        list.Add(new StatBadge { Text = "+" + a.Granted.Amount, Kind = KindOf(a.Granted.Type) ?? "dmg" });
                 }
             return list.Count > 3 ? list.GetRange(0, 3) : list;
         }

@@ -1,0 +1,19 @@
+{
+    "name": "GridBattle.Editor",
+    "rootNamespace": "GridBattle.EditorTools",
+    "references": [
+        "GridBattle.Core",
+        "GridBattle.Content"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

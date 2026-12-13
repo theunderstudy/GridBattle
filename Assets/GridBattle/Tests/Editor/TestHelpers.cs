@@ -28,15 +28,14 @@ namespace GridBattle.Tests
         public static List<SimEvent> Damage(BattleResult r, int side) =>
             r.Events.Where(e => e.Type == SimEventType.Damage && e.Side == side).ToList();
 
-        /// <summary>Simple bot: first choice, take first loot that fits, grow right, leave shops.</summary>
+        /// <summary>Simple bot: first choice, take first loot that fits, leave shops.</summary>
         public static RunState PlayBot(uint seed)
         {
             var pool = Items.All;
             var run = Run.New(seed);
             for (int guard = 0; guard < 100 && !Run.IsOver(run); guard++)
             {
-                if (run.phase == RunPhase.Grow) run = Run.ChooseGrowth(run, false);
-                else if (run.phase == RunPhase.Loot)
+                if (run.phase == RunPhase.Loot)
                 {
                     (RunState run, ItemRef where)? taken = null;
                     for (int i = 0; i < run.loot.Count && taken == null; i++) taken = Run.TakeLoot(run, i, Items.Lookup);

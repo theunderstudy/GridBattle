@@ -51,7 +51,13 @@ namespace GridBattle.UI
         private readonly FighterView[] _views;
         private readonly Label _clock;
         private readonly VisualElement _banner;
-        private readonly Button _pauseBtn, _speedBtn, _skipBtn;
+        private readonly Button _pauseBtn, _speedBtn, _skipBtn, _exitBtn;
+        private readonly Label _resultLbl;
+        /// <summary>Item inspector (PC only; hidden in portrait by USS).</summary>
+        private readonly VisualElement _details;
+        private FighterInput[] _fighters;
+        private LoadoutPreview[] _previews;
+        private int _inspected;
         private readonly VisualElement _overlay;
         private readonly DefLookup _getDef;
 
@@ -82,10 +88,14 @@ namespace GridBattle.UI
             _pauseBtn = Ui.Btn("Pause", "ctl", TogglePause);
             _speedBtn = Ui.Btn("1×", "ctl", CycleSpeed);
             _skipBtn = Ui.Btn("Skip ▶▶", "ctl", Skip);
+            _resultLbl = Ui.Lbl("", "battle-result");
+            _exitBtn = Ui.Btn("Exit fight ▶", "primary exit-fight", Exit);
             bar.Add(_clock);
             bar.Add(_pauseBtn);
             bar.Add(_speedBtn);
             bar.Add(_skipBtn);
+            bar.Add(_resultLbl);
+            bar.Add(_exitBtn);
 
             _banner = Ui.Lbl("Sudden death", "banner");
             _banner.pickingMode = PickingMode.Ignore;
@@ -100,6 +110,8 @@ namespace GridBattle.UI
             Root.Add(player.Panel);
             Root.Add(_banner);
             Root.Add(_popLayer);
+            _details = Ui.El("panel details battle-details");
+            Root.Add(_details);
             Root.Add(_overlay);
             _views = new[] { player, enemy };
         }
@@ -150,6 +162,7 @@ namespace GridBattle.UI
             Ui.Show(_overlay, false);
             _overlay.Clear();
             _banner.RemoveFromClassList("show");
+            ShowControls(true);
             _pauseBtn.text = "Pause";
             _skipBtn.SetEnabled(true);
             _speedBtn.text = $"{Speeds[_speedIdx]}×";
@@ -167,6 +180,10 @@ namespace GridBattle.UI
             }
             var first = result.Frames[0];
             var previews = new[] { Battle.Preview(fighters[0], _getDef), Battle.Preview(fighters[1], _getDef) };
+            _fighters = fighters;
+            _previews = previews;
+            _inspected = 0;
+            InspectHint();
             foreach (var kv in result.ItemIndex)
             {
                 var info = kv.Value;
@@ -176,10 +193,30 @@ namespace GridBattle.UI
                 var tile = new Tile(info.Def ?? _getDef(info.DefId), info.X, info.Y, cell, cd, level, previews[info.Side].Items[info.Index]);
                 _views[info.Side].Grid.Add(tile.Root);
                 _tiles[kv.Key] = tile;
+                int uid = kv.Key;
+                tile.Root.RegisterCallback<ClickEvent>(_ => Inspect(uid));
             }
             // Draw the opening state without consuming t=0 events, so battle-start effects still animate.
             for (int side = 0; side < 2; side++) RenderFighter(side, first, first, 0, true);
             _clock.text = "0.0s";
+        }
+
+        private void InspectHint()
+        {
+            _details.Clear();
+            _details.Add(Ui.Lbl("Click an item to inspect it.", "muted wrap"));
+        }
+
+        private void Inspect(int uid)
+        {
+            if (_result == null || !_result.ItemIndex.TryGetValue(uid, out var info)) return;
+            if (_inspected != 0 && _tiles.TryGetValue(_inspected, out var old)) old.Root.RemoveFromClassList("selected");
+            _inspected = uid;
+            if (_tiles.TryGetValue(uid, out var tile)) tile.Root.AddToClassList("selected");
+            var placed = _fighters[info.Side].Grid.items[info.Index];
+            var def = info.Def ?? ItemLevels.ForItem(placed, _getDef);
+            string note = info.Side == 0 ? null : $"{_fighters[info.Side].Name}'s gear";
+            Panels.ItemDetails(_details, def, _previews[info.Side].Items[info.Index], note, placed.Level);
         }
 
         public void PauseIfPlaying()
@@ -481,13 +518,89 @@ namespace GridBattle.UI
             if (delay <= 0) ShowResult();
         }
 
-        private int Dealt(int side)
+        private void ShowControls(bool playing)
         {
-            // Damage that got through shields (what actually moved the HP bar).
-            int sum = 0;
+            Ui.Show(_pauseBtn, playing);
+            Ui.Show(_speedBtn, playing);
+            Ui.Show(_skipBtn, playing);
+            Ui.Show(_resultLbl, !playing);
+            Ui.Show(_exitBtn, !playing);
+        }
+
+        /// <summary>What one item did over the whole fight.</summary>
+        private sealed class ItemTotals
+        {
+            public int Fires, Damage, Shield, Heal, Burn, Poison, ControlMs, HasteMs;
+            public bool Any => Damage + Shield + Heal + Burn + Poison + ControlMs + HasteMs > 0;
+        }
+
+        private Dictionary<int, ItemTotals> Totals()
+        {
+            var totals = new Dictionary<int, ItemTotals>();
+            ItemTotals Of(int uid)
+            {
+                if (!totals.TryGetValue(uid, out var t)) totals[uid] = t = new ItemTotals();
+                return t;
+            }
             foreach (var e in _result.Events)
-                if (e.Type == SimEventType.Damage && e.Side != side) sum += e.Amount - e.Blocked;
-            return sum;
+            {
+                switch (e.Type)
+                {
+                    case SimEventType.Fire: Of(e.Uid).Fires++; break;
+                    // Shield-blocked damage still counts: it's what the item hit for.
+                    case SimEventType.Damage: if (e.SourceUid > 0 && e.Kind == DamageKind.Hit) Of(e.SourceUid).Damage += e.Amount + e.Blocked; break;
+                    case SimEventType.Shield: if (e.SourceUid > 0) Of(e.SourceUid).Shield += e.Amount; break;
+                    case SimEventType.Heal: if (e.SourceUid > 0) Of(e.SourceUid).Heal += e.Amount; break;
+                    case SimEventType.DotApplied:
+                        if (e.SourceUid > 0)
+                        {
+                            if (e.DotIsPoison) Of(e.SourceUid).Poison += e.Amount;
+                            else Of(e.SourceUid).Burn += e.Amount;
+                        }
+                        break;
+                    case SimEventType.ItemStatus:
+                        if (e.SourceUid > 0)
+                        {
+                            if (e.Status == ItemStatus.Haste) Of(e.SourceUid).HasteMs += e.Ms;
+                            else Of(e.SourceUid).ControlMs += e.Ms;
+                        }
+                        break;
+                    case SimEventType.Charge: if (e.SourceUid > 0) Of(e.SourceUid).HasteMs += e.Ms; break;
+                }
+            }
+            return totals;
+        }
+
+        /// <summary>Lay a summary over every tile: totals per effect, and how often it fired.</summary>
+        private void ShowRecap()
+        {
+            var totals = Totals();
+            foreach (var kv in _tiles)
+            {
+                totals.TryGetValue(kv.Key, out var t);
+                var recap = Ui.El("recap");
+                recap.pickingMode = PickingMode.Ignore;
+                var lines = Ui.El("recap-lines");
+                void Line(int v, string text, string kind)
+                {
+                    if (v > 0) lines.Add(Ui.Lbl(text, "recap-line stat-badge " + kind));
+                }
+                if (t != null)
+                {
+                    Line(t.Damage, $"{t.Damage} dmg", "dmg");
+                    Line(t.Shield, $"{t.Shield} shield", "shield");
+                    Line(t.Heal, $"{t.Heal} heal", "heal");
+                    Line(t.Burn, $"{t.Burn} burn", "burn");
+                    Line(t.Poison, $"{t.Poison} poison", "poison");
+                    Line(t.ControlMs, $"{Ui.Seconds(t.ControlMs)} slow", "time");
+                    Line(t.HasteMs, $"{Ui.Seconds(t.HasteMs)} haste", "heal");
+                }
+                if (lines.childCount == 0 && t != null && t.Fires > 0) lines.Add(Ui.Lbl("no effect", "recap-none"));
+                recap.Add(lines);
+                if (t != null && t.Fires > 0) recap.Add(Ui.Lbl($"×{t.Fires}", "recap-fires"));
+                kv.Value.Root.AddToClassList("recapped");
+                kv.Value.Root.Add(recap);
+            }
         }
 
         private void ShowResult()
@@ -496,17 +609,13 @@ namespace GridBattle.UI
             var r = _result;
             string title = r.Winner == Sides.Draw ? "Draw" : r.Winner == 0 ? "Victory" : "Defeat";
             string cls = r.Winner == Sides.Draw ? "draw" : r.Winner == 0 ? "win" : "lose";
-            var card = Ui.El("modal panel result-card " + cls);
-            card.Add(Ui.Lbl(title, "result-title"));
-            card.Add(Ui.Lbl($"{r.DurationMs / 1000f:0.0}s", "result-line"));
-            card.Add(Ui.Lbl($"Damage dealt {Dealt(0)} · taken {Dealt(1)}", "result-line"));
-            card.Add(Ui.Lbl($"HP left {Mathf.Max(0, r.Final[0].Hp)} / {r.Final[0].MaxHp}", "result-line"));
-            var btn = Ui.Btn("Continue", "primary wide", Exit);
-            card.Add(btn);
-            _overlay.Clear();
-            _overlay.Add(card);
-            Ui.Show(_overlay, true);
-            btn.Focus();
+            _resultLbl.text = $"{title} · HP {Mathf.Max(0, r.Final[0].Hp)}/{r.Final[0].MaxHp}";
+            _resultLbl.EnableInClassList("win", cls == "win");
+            _resultLbl.EnableInClassList("lose", cls == "lose");
+            ShowControls(false);
+            ClearPopups();
+            ShowRecap();
+            _exitBtn.Focus();
         }
 
         public void Exit()
@@ -517,6 +626,6 @@ namespace GridBattle.UI
             _onExit?.Invoke();
         }
 
-        public bool ResultShowing => _overlay.style.display != DisplayStyle.None && _finished;
+        public bool ResultShowing => _finished && _endTimer < 0;
     }
 }

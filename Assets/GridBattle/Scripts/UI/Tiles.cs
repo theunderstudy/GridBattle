@@ -38,6 +38,7 @@ namespace GridBattle.UI
                 var cd = Ui.Lbl(Ui.Seconds(cooldownMs), fasterCd ? "cd buffed" : "cd");
                 cd.pickingMode = PickingMode.Ignore;
                 Root.Add(cd);
+                Root.AddToClassList("has-cd");
             }
 
             // Stat badges along the top edge, always visible.

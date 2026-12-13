@@ -1,0 +1,92 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+
+namespace GridBattle.Content
+{
+    /// <summary>One effect of an item, flattened so Unity can serialize it.</summary>
+    [Serializable]
+    public class EffectData
+    {
+        public Trigger trigger = Trigger.OnFire;
+        public ActionType action = ActionType.Damage;
+        [Tooltip("Damage, Shield, Heal, Burn, Poison, BonusDamage, MaxHp")] public int amount;
+        [Tooltip("Haste, Slow, Freeze, Charge (milliseconds)")] public int ms;
+        [Tooltip("ChargeSpeed, Crit (percent)")] public int pct;
+        public Target target = Target.Default;
+        [Tooltip("Only affect items with Target Tag")] public bool filterByTag;
+        public Tag targetTag;
+        [Tooltip("Only active when this item is next to an item with Adjacent Tag")] public bool requireAdjacent;
+        public Tag adjacentTag;
+        [Tooltip("OnLowHP: fraction of max HP (0..1)")] public double threshold;
+
+        [Header("GrantOnFire only")]
+        public ActionType grantedAction = ActionType.Damage;
+        public int grantedAmount, grantedMs, grantedPct;
+        public Target grantedTarget = Target.Default;
+
+        public Effect ToEffect() => new Effect
+        {
+            Trigger = trigger,
+            Action = action == ActionType.GrantOnFire
+                ? GameAction.GrantOnFire(new GameAction { Type = grantedAction, Amount = grantedAmount, Ms = grantedMs, Pct = grantedPct }, grantedTarget)
+                : new GameAction { Type = action, Amount = amount, Ms = ms, Pct = pct },
+            Target = target,
+            TargetTag = filterByTag ? targetTag : (Tag?)null,
+            AdjacentTag = requireAdjacent ? adjacentTag : (Tag?)null,
+            Threshold = threshold,
+        };
+
+        public static EffectData From(Effect e)
+        {
+            var d = new EffectData
+            {
+                trigger = e.Trigger, action = e.Action.Type, amount = e.Action.Amount, ms = e.Action.Ms, pct = e.Action.Pct,
+                target = e.Target, filterByTag = e.TargetTag.HasValue, targetTag = e.TargetTag ?? default,
+                requireAdjacent = e.AdjacentTag.HasValue, adjacentTag = e.AdjacentTag ?? default, threshold = e.Threshold,
+            };
+            if (e.Action.Granted != null)
+            {
+                var g = e.Action.Granted;
+                d.grantedAction = g.Type; d.grantedAmount = g.Amount; d.grantedMs = g.Ms; d.grantedPct = g.Pct;
+                d.grantedTarget = e.Action.GrantedTarget;
+            }
+            return d;
+        }
+    }
+
+    /// <summary>An item definition as a data asset. Converted to the core <see cref="ItemDef"/> at startup.</summary>
+    [CreateAssetMenu(menuName = "GridBattle/Item", fileName = "NewItem")]
+    public class ItemAsset : ScriptableObject
+    {
+        [Tooltip("Stable id used by saves, enemy loadouts and gear slots. Don't rename after shipping.")]
+        public string id;
+        public string displayName;
+        [Min(1)] public int width = 1;
+        [Min(1)] public int height = 1;
+        public Tag[] tags = { Tag.Weapon };
+        public Rarity rarity;
+        [Tooltip("Milliseconds; 0 = never fires on its own")] [Min(0)] public int cooldownMs;
+        [Min(0)] public int price = 3;
+        [Tooltip("Earliest act it appears in shops and loot")] [Range(1, 3)] public int minAct = 1;
+        [Tooltip("Max triggers per battle; 0 = unlimited")] [Min(0)] public int usesPerBattle;
+        public bool bossOnly;
+        [TextArea(2, 4)] public string description;
+        public List<EffectData> effects = new List<EffectData>();
+
+        public ItemDef ToDef() => new ItemDef
+        {
+            Id = id, Name = displayName, W = width, H = height, Tags = (tags ?? Array.Empty<Tag>()).ToArray(), Rarity = rarity,
+            Cooldown = cooldownMs, Price = price, MinAct = minAct, UsesPerBattle = usesPerBattle, BossOnly = bossOnly,
+            Description = description, Effects = effects.Select(e => e.ToEffect()).ToArray(),
+        };
+
+        public void CopyFrom(ItemDef d)
+        {
+            id = d.Id; displayName = d.Name; width = d.W; height = d.H; tags = d.Tags.ToArray(); rarity = d.Rarity;
+            cooldownMs = d.Cooldown; price = d.Price; minAct = d.MinAct; usesPerBattle = d.UsesPerBattle; bossOnly = d.BossOnly;
+            description = d.Description; effects = d.Effects.Select(EffectData.From).ToList();
+        }
+    }
+}

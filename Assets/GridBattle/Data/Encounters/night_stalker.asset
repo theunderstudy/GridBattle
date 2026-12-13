@@ -1,0 +1,60 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 53e06cef765576e46bb11f58648aaa62, type: 3}
+  m_Name: night_stalker
+  m_EditorClassIdentifier: GridBattle.Content::GridBattle.Content.EnemyAsset
+  id: night_stalker
+  displayName: Night Stalker
+  tier: 0
+  acts: 03000000
+  theme: Speed & poison
+  pool:
+  - {fileID: 11400000, guid: fdf1453c3a103cb4590de457a77e0235, type: 2}
+  - {fileID: 11400000, guid: 0f6b57cade3d8d847816e6b279aa7cdf, type: 2}
+  - {fileID: 11400000, guid: f5e5522ef9c87b248b030efda233ec04, type: 2}
+  - {fileID: 11400000, guid: bd1293fb7134cfa47bc91953aa7f9cea, type: 2}
+  - {fileID: 11400000, guid: 54c468a7768aff24b9820c73d41f5aad, type: 2}
+  - {fileID: 11400000, guid: 551c615d28731704191a9349b39b21c8, type: 2}
+  - {fileID: 11400000, guid: 8558f8ad3a573fd4dbb246eaea9d3f8e, type: 2}
+  loadouts:
+  - width: 6
+    items:
+    - item: {fileID: 11400000, guid: fdf1453c3a103cb4590de457a77e0235, type: 2}
+      x: 0
+      y: 0
+    - item: {fileID: 11400000, guid: 54c468a7768aff24b9820c73d41f5aad, type: 2}
+      x: 0
+      y: 2
+    - item: {fileID: 11400000, guid: fdf1453c3a103cb4590de457a77e0235, type: 2}
+      x: 1
+      y: 0
+    - item: {fileID: 11400000, guid: 551c615d28731704191a9349b39b21c8, type: 2}
+      x: 1
+      y: 2
+    - item: {fileID: 11400000, guid: 0f6b57cade3d8d847816e6b279aa7cdf, type: 2}
+      x: 2
+      y: 0
+    - item: {fileID: 11400000, guid: f5e5522ef9c87b248b030efda233ec04, type: 2}
+      x: 3
+      y: 0
+    - item: {fileID: 11400000, guid: bd1293fb7134cfa47bc91953aa7f9cea, type: 2}
+      x: 3
+      y: 1
+    - item: {fileID: 11400000, guid: 183b20edaf0e8f4468dc17dc9720d4bf, type: 2}
+      x: 3
+      y: 2
+    - item: {fileID: 11400000, guid: 8558f8ad3a573fd4dbb246eaea9d3f8e, type: 2}
+      x: 4
+      y: 0
+    - item: {fileID: 11400000, guid: c60768a558c2e8240acbae9d75987348, type: 2}
+      x: 4
+      y: 2

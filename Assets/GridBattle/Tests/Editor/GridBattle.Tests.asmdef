@@ -3,6 +3,7 @@
     "rootNamespace": "GridBattle.Tests",
     "references": [
         "GridBattle.Core",
+        "GridBattle.Content",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],

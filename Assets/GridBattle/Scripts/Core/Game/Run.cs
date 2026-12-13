@@ -12,6 +12,8 @@ namespace GridBattle
         public FighterInput Player;
         public FighterInput Enemy;
         public BattleResult Result;
+        /// <summary>The grid gained a column from this win (the UI animates it).</summary>
+        public bool Grew;
     }
 
     public enum ShopFailure { None, Gold, Room, Sold }
@@ -27,7 +29,7 @@ namespace GridBattle
 
     public static class Run
     {
-        public const int Version = 4;
+        public const int Version = 5;
         public const int Acts = 3;
         public const int BaseMaxHp = 100;
         public const int BenchWidth = 4;
@@ -85,6 +87,13 @@ namespace GridBattle
                     var used = new HashSet<string>();
                     var ms = new MapStep();
                     var types = ActTemplate[step];
+                    // Every run opens with one easy fight: the basic Wolf.
+                    if (act == 1 && step == 0)
+                    {
+                        ms.choices.Add(new MapNode { id = "a1s0c0", type = NodeType.Fight, enemyId = Enemies.FirstFight });
+                        map.Add(ms);
+                        continue;
+                    }
                     for (int i = 0; i < types.Length; i++)
                     {
                         var type = types[i];
@@ -140,6 +149,7 @@ namespace GridBattle
             {
                 version = Version,
                 seed = seed,
+                adventure = setup.Adventure ?? Adventures.Forest,
                 act = 1,
                 step = 0,
                 hp = setup.BaseMaxHp,
@@ -161,6 +171,53 @@ namespace GridBattle
         {
             int i = (run.act - 1) * StepsPerAct + run.step;
             return run.act >= 1 && run.act <= Acts && i >= 0 && i < run.map.Count ? run.map[i] : null;
+        }
+
+        /// <summary>
+        /// Map paths only link nearby nodes: node i of a row of n connects to node j of the next row of m when their
+        /// horizontal positions are close, and every node keeps at least one link each way.
+        /// </summary>
+        public static bool Connected(int from, int fromCount, int to, int toCount)
+        {
+            if (fromCount <= 0 || toCount <= 0) return false;
+            double Pos(int i, int n) => (i + 0.5) / n;
+            double a = Pos(from, fromCount), b = Pos(to, toCount);
+            if (Math.Abs(a - b) <= 0.26) return true;
+            // Fallbacks so nothing is stranded: link to the nearest node in the other row.
+            bool NearestOf(double p, int idx, int n) =>
+                Enumerable.Range(0, n).All(k => Math.Abs(Pos(idx, n) - p) <= Math.Abs(Pos(k, n) - p) + 1e-9);
+            return NearestOf(a, to, toCount) || NearestOf(b, from, fromCount);
+        }
+
+        /// <summary>Can the player travel to this node of the current step from the node they took last?</summary>
+        public static bool CanReach(RunState run, int index)
+        {
+            var cur = CurrentStep(run);
+            if (cur == null || index < 0 || index >= cur.choices.Count) return false;
+            int i = (run.act - 1) * StepsPerAct + run.step;
+            if (run.lastChoice < 0 || i == 0) return true;
+            return Connected(run.lastChoice, run.map[i - 1].choices.Count, index, cur.choices.Count);
+        }
+
+        public static bool CanReach(RunState run, MapNode node)
+        {
+            var cur = CurrentStep(run);
+            return cur != null && CanReach(run, cur.choices.FindIndex(c => c.id == node.id));
+        }
+
+        /// <summary>First node of the current step the player can reach.</summary>
+        public static int FirstReachable(RunState run)
+        {
+            var cur = CurrentStep(run);
+            if (cur == null) return 0;
+            for (int i = 0; i < cur.choices.Count; i++) if (CanReach(run, i)) return i;
+            return 0;
+        }
+
+        private static void Took(RunState next, RunState run, MapNode node)
+        {
+            var cur = CurrentStep(run);
+            next.lastChoice = node == null || cur == null ? -1 : cur.choices.FindIndex(c => c.id == node.id);
         }
 
         public static FighterInput PlayerFighter(RunState run) => new FighterInput
@@ -232,6 +289,7 @@ namespace GridBattle
             });
 
             var next = run.Clone();
+            Took(next, run, node);
             next.loot.Clear();
 
             if (result.Winner != Sides.Player)
@@ -261,31 +319,40 @@ namespace GridBattle
 
             next.loot = Loot.Roll(Seeds.Derive(run.seed, node.id, "loot"), run.act, def.Tier, def.Name,
                 enemy.Grid.items.Select(i => i.defId), pool);
+            // Growth is automatic: a new column on the right and more Max HP.
             bool grows = Board.CanGrow(run.board) &&
                 ((node.type == NodeType.Elite && run.act == 1) || (node.type == NodeType.Boss && run.act < Acts));
-            next.phase = grows ? RunPhase.Grow : RunPhase.Loot;
+            if (grows) ApplyGrowth(next);
+            next.phase = RunPhase.Loot;
             AdvanceStep(next);
-            return new FightResolution { Player = player, Enemy = enemy, Result = result, Run = next };
+            return new FightResolution { Player = player, Enemy = enemy, Result = result, Run = next, Grew = grows };
         }
 
-        public static RunState Rest(RunState run, DefLookup getDef)
+        public static RunState Rest(RunState run, DefLookup getDef, MapNode node = null)
         {
             if (run.phase != RunPhase.Map) throw new InvalidOperationException($"Cannot rest in phase {run.phase}");
             int max = MaxHp(run, getDef);
             var next = run.Clone();
+            Took(next, run, node ?? CurrentStep(run)?.choices.FirstOrDefault(c => c.type == NodeType.Rest));
             next.hp = Math.Min(max, run.hp + JsMath.Round(max * RestHeal));
             next.stats.rests++;
             AdvanceStep(next);
             return next;
         }
 
-        public static RunState ChooseGrowth(RunState run, bool left)
+        private static void ApplyGrowth(RunState run)
+        {
+            run.board = Board.Grow(run.board, false);
+            run.baseMaxHp += GrowthMaxHp;
+            run.hp += GrowthMaxHp;
+        }
+
+        /// <summary>Saves from before growth was automatic can be parked in the Grow phase: finish it.</summary>
+        public static RunState MigrateLegacyGrow(RunState run)
         {
             if (run.phase != RunPhase.Grow) return run;
             var next = run.Clone();
-            next.board = Board.Grow(run.board, left);
-            next.baseMaxHp += GrowthMaxHp;
-            next.hp += GrowthMaxHp;
+            ApplyGrowth(next);
             next.phase = RunPhase.Loot;
             return next;
         }
@@ -337,7 +404,7 @@ namespace GridBattle
         /// <summary>Selling works between fights (map, loot, shop).</summary>
         public static RunState SellItem(RunState run, ItemRef r, DefLookup getDef)
         {
-            if (IsOver(run) || run.phase == RunPhase.Grow) return run;
+            if (IsOver(run)) return run;
             var item = Board.GetItem(run.board, r);
             if (item == null) return run;
             var next = SetBoard(run, Board.RemoveItem(run.board, r), getDef);
@@ -367,6 +434,7 @@ namespace GridBattle
         {
             if (run.phase != RunPhase.Map || node.type != NodeType.Shop) return run;
             var next = run.Clone();
+            Took(next, run, node);
             next.phase = RunPhase.Shop;
             next.shop = StockShop(run, node.id, 0, pool, getDef);
             return next;

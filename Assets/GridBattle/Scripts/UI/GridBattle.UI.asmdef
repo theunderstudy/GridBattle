@@ -3,6 +3,7 @@
     "rootNamespace": "GridBattle.UI",
     "references": [
         "GridBattle.Core",
+        "GridBattle.Content",
         "Unity.InputSystem"
     ],
     "includePlatforms": [],

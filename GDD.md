@@ -17,12 +17,16 @@ A short roguelike auto-battler. You arrange weapons, shields and trinkets on a s
 ## 2. Core loop
 
 ```
-Camp (spend Renown) → Run: [ choose node → fight / shop / rest → loot or grow → rearrange ] × 7 per act × 3 acts → Summary → Camp
+Landing screen (pick gear, spend Renown, choose an adventure) → Run: [ choose node → fight / shop / rest → loot (+ automatic growth) → rearrange ] × 7 per act × 3 acts → Summary → Landing screen
 ```
 
 ## 3. The hero
 
-Only one hero for now: **the Warrior**. Starts with Iron Sword, Buckler and Whetstone on a 3×3 grid, 100 Max HP, 5 gold.
+Only one hero for now: **the Warrior**. Starts with a basic Iron Sword and Buckler on a 3×3 grid, 100 Max HP, 5 gold. Other starting weapons, off-hands and a trinket are bought with Renown on the landing screen.
+
+**Balance rule:** every weapon deals the same damage per second per tile it occupies (⅔). Extra effects (burn, poison, crit, adjacency bonuses) come on top.
+
+**Map:** each node only links to the nearest nodes in the next row, so your choice now limits your next options.
 
 > **⚠ NEEDS WORK:** a single hero gives little run-to-run variety. The web prototype had five kits (cut for scope). Decide whether heroes return, and what makes each one play differently beyond its starting items.
 
@@ -31,7 +35,7 @@ Only one hero for now: **the Warrior**. Starts with Iron Sword, Buckler and Whet
 - **Character grid:** starts 3×3, grows to at most 6×3. Only items here fight.
 - **Bench:** 4×3 storage, inactive in combat.
 - Items are rectangles (1×1 up to 2×3). Drag to move; dropping onto a single item of the right size swaps them.
-- **Growth:** beating the act 1 elite and the act 1 and act 2 bosses adds a column (you pick left or right side), which also grants +20 Max HP. A run that wins ends on a 6×3 grid.
+- **Growth:** beating the act 1 elite and the act 1 and act 2 bosses adds a column on the right automatically (animated), which also grants +20 Max HP. A run that wins ends on a 6×3 grid.
 
 ## 5. Combat
 
@@ -69,7 +73,8 @@ Each act has 7 steps:
 | 6 | Shop (always, with healer) |
 | 7 | Boss |
 
-- **Enemies:** 27 total (18 normal, 6 elite, 3 bosses), each with a theme and a loot pool. Enemy HP and how full their grid is scale with act and step. Their gear is shown before you fight.
+- **Adventures:** only **The Forest** so far (acts: Forest Edge, Deep Woods, Heartwood). Every run opens with a basic Wolf (Wolf Fang + Wolf Tail); the Old Tree is an Act 1 fight and the Tree Ent is the Act 1 boss.
+- **Enemies:** 27 Forest enemies (18 normal, 6 elite, 3 bosses), each with a theme and a loot pool. Enemy HP and how full their grid is scale with act and step. Their gear is shown before you fight.
 - **After a win:** heal 10% Max HP, gain gold (4 / 7 / 10 by tier, +2 per act), then pick 1 of 3 loot items (enemy drops shown) or skip for +2 gold.
 - **Rest:** heal 30% Max HP.
 - **Shop:** 5 items, reroll, heal 40% for a fee. Prices rise each act. Items sell for half their value.
@@ -96,7 +101,7 @@ Seven items start locked and are unlocked with Renown (10–30 each).
 
 ## 9. UI and platform
 
-- Screens: Camp, board (map path, shop, item details), loot and growth popups, battle replay, run summary.
+- Screens: landing screen (gear, adventures, upgrades), board (map, shop, item details), loot popup, battle replay with end-of-fight recap, run summary.
 - Layout switches between landscape (side panel) and portrait (stacked); respects phone safe areas (notches).
 - Saves automatically (PlayerPrefs); quitting mid-fight keeps the result.
 

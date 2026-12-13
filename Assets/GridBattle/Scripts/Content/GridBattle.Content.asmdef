@@ -1,0 +1,16 @@
+{
+    "name": "GridBattle.Content",
+    "rootNamespace": "GridBattle.Content",
+    "references": [
+        "GridBattle.Core"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

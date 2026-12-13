@@ -6,7 +6,7 @@ namespace GridBattle
     /// <summary>Procedural enemy loadouts that match the player's grid width (fallback for non-standard widths).</summary>
     public static class EnemyGen
     {
-        private static readonly string[] Names = { "Bandit", "Skeleton", "Cultist", "Brigand", "Ghoul", "Mercenary", "Goblin", "Deserter" };
+        private static readonly string[] Names = { "Wolf", "Boar", "Spider", "Outlaw", "Poacher", "Bear", "Wisp", "Treant" };
 
         private static (int x, int y)? RandomSpot(ItemGrid grid, ItemDef def, Rng rng, DefLookup getDef)
         {

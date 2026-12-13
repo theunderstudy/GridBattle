@@ -1,0 +1,46 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 53e06cef765576e46bb11f58648aaa62, type: 3}
+  m_Name: wolf
+  m_EditorClassIdentifier: GridBattle.Content::GridBattle.Content.EnemyAsset
+  id: wolf
+  displayName: Wolf
+  tier: 0
+  acts: 01000000
+  theme: Fangs & fur
+  pool:
+  - {fileID: 11400000, guid: d4805754b12eee145a5b6ceede6bdbc3, type: 2}
+  - {fileID: 11400000, guid: 7359a0527c97cfd459ce2aebaaad66eb, type: 2}
+  - {fileID: 11400000, guid: 54c468a7768aff24b9820c73d41f5aad, type: 2}
+  loadouts:
+  - width: 3
+    items:
+    - item: {fileID: 11400000, guid: d4805754b12eee145a5b6ceede6bdbc3, type: 2}
+      x: 0
+      y: 0
+    - item: {fileID: 11400000, guid: 7359a0527c97cfd459ce2aebaaad66eb, type: 2}
+      x: 1
+      y: 0
+    - item: {fileID: 11400000, guid: d4805754b12eee145a5b6ceede6bdbc3, type: 2}
+      x: 2
+      y: 0
+  - width: 4
+    items:
+    - item: {fileID: 11400000, guid: d4805754b12eee145a5b6ceede6bdbc3, type: 2}
+      x: 0
+      y: 0
+    - item: {fileID: 11400000, guid: 7359a0527c97cfd459ce2aebaaad66eb, type: 2}
+      x: 1
+      y: 0
+    - item: {fileID: 11400000, guid: d4805754b12eee145a5b6ceede6bdbc3, type: 2}
+      x: 2
+      y: 0

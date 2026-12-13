@@ -1,0 +1,57 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 53e06cef765576e46bb11f58648aaa62, type: 3}
+  m_Name: spider_queen
+  m_EditorClassIdentifier: GridBattle.Content::GridBattle.Content.EnemyAsset
+  id: spider_queen
+  displayName: Spider Queen
+  tier: 1
+  acts: 02000000
+  theme: Venom & silk
+  pool:
+  - {fileID: 11400000, guid: 0f6b57cade3d8d847816e6b279aa7cdf, type: 2}
+  - {fileID: 11400000, guid: 6105718f9ae3b084fafb564150ec3677, type: 2}
+  - {fileID: 11400000, guid: bd1293fb7134cfa47bc91953aa7f9cea, type: 2}
+  - {fileID: 11400000, guid: 551c615d28731704191a9349b39b21c8, type: 2}
+  - {fileID: 11400000, guid: 900bb457ee76ba643a3f51ce25eede1e, type: 2}
+  - {fileID: 11400000, guid: fdf1453c3a103cb4590de457a77e0235, type: 2}
+  - {fileID: 11400000, guid: 183b20edaf0e8f4468dc17dc9720d4bf, type: 2}
+  loadouts:
+  - width: 5
+    items:
+    - item: {fileID: 11400000, guid: 0f6b57cade3d8d847816e6b279aa7cdf, type: 2}
+      x: 0
+      y: 0
+    - item: {fileID: 11400000, guid: 6105718f9ae3b084fafb564150ec3677, type: 2}
+      x: 1
+      y: 0
+    - item: {fileID: 11400000, guid: 551c615d28731704191a9349b39b21c8, type: 2}
+      x: 1
+      y: 1
+    - item: {fileID: 11400000, guid: bd1293fb7134cfa47bc91953aa7f9cea, type: 2}
+      x: 1
+      y: 2
+    - item: {fileID: 11400000, guid: 0f6b57cade3d8d847816e6b279aa7cdf, type: 2}
+      x: 2
+      y: 0
+    - item: {fileID: 11400000, guid: 900bb457ee76ba643a3f51ce25eede1e, type: 2}
+      x: 3
+      y: 0
+    - item: {fileID: 11400000, guid: 6105718f9ae3b084fafb564150ec3677, type: 2}
+      x: 3
+      y: 2
+    - item: {fileID: 11400000, guid: fdf1453c3a103cb4590de457a77e0235, type: 2}
+      x: 4
+      y: 0
+    - item: {fileID: 11400000, guid: 183b20edaf0e8f4468dc17dc9720d4bf, type: 2}
+      x: 4
+      y: 2

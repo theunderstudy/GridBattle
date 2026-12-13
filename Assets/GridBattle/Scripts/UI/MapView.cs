@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.UIElements;
 using static GridBattle.UI.Ui;
@@ -18,6 +19,8 @@ namespace GridBattle.UI
         private readonly Lines _lines;
         /// <summary>Node circles per map row, bottom (current step) first, for drawing the lines.</summary>
         private readonly List<List<VisualElement>> _nodeRows = new List<List<VisualElement>>();
+        /// <summary>Per drawn row: which nodes can be reached (current row only; null for later rows).</summary>
+        private readonly List<List<bool>> _reachable = new List<List<bool>>();
 
         public MapView()
         {
@@ -52,6 +55,7 @@ namespace GridBattle.UI
         {
             _rows.Clear();
             _nodeRows.Clear();
+            _reachable.Clear();
             int current = (run.act - 1) * Run.StepsPerAct + run.step;
             if (current != _lastCurrent)
             {
@@ -62,7 +66,7 @@ namespace GridBattle.UI
             {
                 int act = gs / Run.StepsPerAct + 1;
                 int stepInAct = gs % Run.StepsPerAct;
-                if (stepInAct == 0 && gs != current) _rows.Add(Lbl($"ACT {act}", "map-act"));
+                if (stepInAct == 0 && gs != current) _rows.Add(Lbl($"ACT {act} · {Adventures.ActName(run.adventure, act).ToUpperInvariant()}", "map-act"));
 
                 var row = El("map-row" + (gs == current ? " current" : ""));
                 var circles = new List<VisualElement>();
@@ -74,12 +78,14 @@ namespace GridBattle.UI
                     var wrap = El("map-node-wrap");
                     var circle = Btn(Visuals.NodeGlyph(node.type), "map-node type-" + node.type.ToString().ToLowerInvariant(), () => onSelect(step, index));
                     if (gs == selStep && i == selIndex) circle.AddToClassList("selected");
+                    if (gs == current && !Run.CanReach(run, i)) wrap.AddToClassList("unreachable");
                     wrap.Add(circle);
                     wrap.Add(Lbl(NodeName(node), "map-node-name"));
                     row.Add(wrap);
                     circles.Add(circle);
                 }
                 _nodeRows.Add(circles);
+                _reachable.Add(gs == current ? Enumerable.Range(0, choices.Count).Select(k => Run.CanReach(run, k)).ToList() : null);
                 _rows.Add(row);
             }
             _lines.MarkDirtyRepaint();
@@ -117,9 +123,16 @@ namespace GridBattle.UI
                 {
                     bool fromCurrent = r == 0;
                     p.strokeColor = fromCurrent ? new Color(0.94f, 0.71f, 0.29f, 0.55f) : new Color(0.75f, 0.78f, 0.88f, 0.22f);
-                    foreach (var a in _map._nodeRows[r])
-                    foreach (var b in _map._nodeRows[r + 1])
+                    var fromRow = _map._nodeRows[r];
+                    var toRow = _map._nodeRows[r + 1];
+                    for (int ia = 0; ia < fromRow.Count; ia++)
+                    for (int ib = 0; ib < toRow.Count; ib++)
                     {
+                        if (!Run.Connected(ia, fromRow.Count, ib, toRow.Count)) continue;
+                        // From the current row, only paths you can still take.
+                        if (fromCurrent && _map._reachable[0] != null && !_map._reachable[0][ia]) continue;
+                        var a = fromRow[ia];
+                        var b = toRow[ib];
                         var ba = a.worldBound;
                         var bb = b.worldBound;
                         if (float.IsNaN(ba.width) || float.IsNaN(bb.width) || ba.width <= 0 || bb.width <= 0) continue;

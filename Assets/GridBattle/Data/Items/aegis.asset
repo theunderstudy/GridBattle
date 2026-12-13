@@ -1,0 +1,59 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ee5e9434a37b92749a170fa069b2f7db, type: 3}
+  m_Name: aegis
+  m_EditorClassIdentifier: GridBattle.Content::GridBattle.Content.ItemAsset
+  id: aegis
+  displayName: Aegis
+  width: 2
+  height: 2
+  tags: 04000000
+  rarity: 2
+  cooldownMs: 5000
+  price: 10
+  minAct: 2
+  usesPerBattle: 0
+  bossOnly: 0
+  description: Gain 18 Shield. Charge adjacent Weapons by 1.5s.
+  effects:
+  - trigger: 0
+    action: 1
+    amount: 18
+    ms: 0
+    pct: 0
+    target: 0
+    filterByTag: 0
+    targetTag: 0
+    requireAdjacent: 0
+    adjacentTag: 0
+    threshold: 0
+    grantedAction: 0
+    grantedAmount: 0
+    grantedMs: 0
+    grantedPct: 0
+    grantedTarget: 0
+  - trigger: 0
+    action: 8
+    amount: 0
+    ms: 1500
+    pct: 0
+    target: 4
+    filterByTag: 1
+    targetTag: 0
+    requireAdjacent: 0
+    adjacentTag: 0
+    threshold: 0
+    grantedAction: 0
+    grantedAmount: 0
+    grantedMs: 0
+    grantedPct: 0
+    grantedTarget: 0

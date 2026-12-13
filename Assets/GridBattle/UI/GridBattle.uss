@@ -310,7 +310,20 @@ Label {
 .container.mini { border-width: 1px; }
 .container.mini .item .name { display: none; }
 .container.mini .item .icon { font-size: 16px; }
-.container.mini .item .cd { font-size: 8px; bottom: 1px; left: 1px; padding: 0 2px; }
+/* cooldown as a slim strip along the bottom edge so it never sits on the glyph */
+.container.mini .item .cd {
+    font-size: 8px;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 10px;
+    padding: 0;
+    border-width: 0;
+    border-radius: 0;
+    -unity-text-align: middle-center;
+}
+.container.mini .item.has-cd .icon { margin-bottom: 8px; }
+.container.mini .item.small .icon { font-size: 13px; }
 .container.mini .item .stat-badges { display: none; }
 .container.mini .item .level-pip { width: 4px; height: 4px; margin-left: 1px; }
 .container.mini .item .level-pips { bottom: 2px; right: 2px; display: none; }
@@ -915,3 +928,184 @@ Label {
 .shop-head, .shop-shelf, .shop-lower { flex-shrink: 0; }
 .shop-area { overflow: hidden; }
 .shop-svc-label { margin-top: 8px; }
+
+
+/* ---------- compact item details ---------- */
+.details { padding: 10px 12px; }
+.details .d-head { margin-bottom: 6px; }
+.details .d-icon { width: 40px; height: 40px; font-size: 18px; margin-right: 10px; }
+.d-title { flex-grow: 1; flex-shrink: 1; }
+.details .chips { margin-bottom: 2px; }
+.details .chip { margin: 0 4px 4px 0; padding: 1px 7px; }
+.details .d-desc { margin-bottom: 6px; }
+.details .effect { margin-bottom: 2px; }
+.sell-btn {
+    width: 56px;
+    height: 52px;
+    min-height: 0;
+    margin: 0 0 0 8px;
+    padding: 0;
+    flex-shrink: 0;
+    border-radius: 10px;
+    align-items: center;
+    justify-content: center;
+}
+.sell-word { font-size: var(--font-body); -unity-font-style: bold; -unity-text-align: middle-center; }
+.sell-value { font-size: var(--font-caption); -unity-font-style: bold; color: var(--accent); -unity-text-align: middle-center; }
+.sell-btn { flex-direction: column; padding: 4px 0; }
+.sell-btn > .sell-word, .sell-btn > .sell-value { margin: 0; padding: 0; }
+.sell-btn > .sell-value { margin-top: 2px; }
+
+
+/* ---------- automatic grid growth ---------- */
+.grid-zone { position: relative; }
+.cell-new { background-color: #2b2616; border-color: var(--accent); }
+.grow-toast {
+    position: absolute;
+    left: 50%;
+    top: 40%;
+    padding: 6px 14px;
+    border-radius: 14px;
+    background-color: #2b2616;
+    border-width: 1px;
+    border-color: var(--accent);
+    color: var(--accent);
+    -unity-font-style: bold;
+    font-size: var(--font-body);
+    white-space: nowrap;
+}
+
+/* ---------- end-of-fight recap ---------- */
+.battle-result { -unity-font-style: bold; font-size: var(--font-label); margin-right: 10px; }
+.battle-result.win { color: var(--good); }
+.battle-result.lose { color: #ff8a8a; }
+.exit-fight { min-width: 150px; }
+.recap {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    border-radius: 6px;
+    background-color: rgba(14, 15, 21, 0.94);
+    align-items: center;
+    justify-content: center;
+}
+.recap-lines { align-items: stretch; }
+.recap-line { margin: 1px 0; height: 18px; font-size: 11px; padding: 0 5px; -unity-text-align: middle-center; }
+.recap-none { font-size: 10px; color: var(--muted); -unity-text-align: middle-center; }
+.recap-fires {
+    position: absolute;
+    right: 3px;
+    top: 2px;
+    font-size: 10px;
+    -unity-font-style: bold;
+    color: #c9cbd6;
+}
+.item.recapped > .stat-badges, .item.recapped > .level-pips, .item.recapped > .cd { display: none; }
+
+/* ---------- battle item inspector (PC) ---------- */
+.battle-details {
+    position: absolute;
+    right: 16px;
+    bottom: 16px;
+    width: 380px;
+}
+.portrait .battle-details { display: none; }
+
+/* ---------- PC bottom dock: character card | grid | item details ---------- */
+.board-screen.pc { flex-direction: column; }
+.pc-top { flex-direction: row; flex-grow: 1; flex-shrink: 1; min-height: 0; }
+.pc-dock {
+    flex-direction: row;
+    flex-shrink: 0;
+    align-items: stretch;
+    padding: 10px 0;
+    border-top-width: 1px;
+    border-color: var(--line);
+    background-color: var(--panel);
+}
+.pc-dock-side { flex-shrink: 0; overflow: hidden; }
+.pc-dock-side.left { padding: 0 14px 0 16px; border-right-width: 1px; border-color: var(--line); }
+.pc-dock-side.right { padding: 0 16px 0 14px; border-left-width: 1px; border-color: var(--line); }
+.pc-dock .grid-zone { flex-grow: 1; margin: 0; align-items: center; justify-content: flex-end; }
+.pc-dock .panel { background-color: rgba(0, 0, 0, 0); border-width: 0; padding: 0; margin: 0; }
+.pc-dock .char-panel { width: auto; min-width: 0; }
+.pc-center { padding-bottom: 0; }
+
+/* ---------- landing screen ---------- */
+.hub.landing { max-width: 1240px; }
+.landing-cols { flex-direction: row; align-items: flex-start; }
+.portrait .landing-cols { flex-direction: column; align-items: stretch; }
+.landing-col { flex-shrink: 1; }
+.gear-col { width: 340px; margin-right: 16px; }
+.adventure-col { flex-grow: 1; flex-basis: 0; margin-right: 16px; }
+.upgrade-col { width: 360px; }
+.upgrade-col > * { margin-bottom: 12px; }
+.portrait .gear-col, .portrait .adventure-col, .portrait .upgrade-col { width: auto; margin-right: 0; margin-bottom: 12px; }
+.gear-preview { align-items: center; margin: 10px 0 6px 0; }
+.gear-slot-label { margin-top: 8px; }
+.gear-options { flex-direction: column; }
+.gear-opt {
+    flex-direction: row;
+    align-items: center;
+    min-height: 0;
+    height: auto;
+    padding: 5px 8px;
+    margin: 0 0 4px 0;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: var(--line);
+    background-color: var(--panel-2);
+    -unity-text-align: middle-left;
+}
+.gear-opt.chosen { border-color: var(--accent); border-width: 2px; background-color: #2b2616; }
+.gear-opt.locked .gear-name { color: var(--muted); }
+.gear-glyph {
+    width: 30px;
+    height: 30px;
+    border-radius: 6px;
+    margin-right: 8px;
+    -unity-text-align: middle-center;
+    -unity-font-style: bold;
+    font-size: var(--font-small);
+    flex-shrink: 0;
+}
+.gear-text { flex-grow: 1; flex-shrink: 1; }
+.gear-name { -unity-font-style: bold; font-size: var(--font-small); }
+.gear-desc { font-size: var(--font-caption); color: var(--muted); white-space: normal; }
+.gear-opt.locked .gear-desc { color: var(--accent); }
+.adv-heading { margin: 0 0 8px 4px; }
+.adventure-card { align-items: center; padding: 22px; margin-bottom: 12px; }
+.adventure-card.available { border-color: #3f6b3a; background-color: #18231a; border-width: 2px; }
+.adventure-card.soon { opacity: 0.55; border-style: dashed; }
+.adv-art { font-size: 56px; color: #7fd18a; margin-bottom: 4px; -unity-text-align: middle-center; }
+.adventure-card.soon .adv-art { color: var(--muted); font-size: 40px; }
+.adv-name { font-size: var(--font-display); -unity-font-style: bold; }
+.adv-acts { font-size: var(--font-small); color: #9fd8a6; letter-spacing: 1px; margin: 4px 0 8px 0; }
+.adv-desc { -unity-text-align: middle-center; max-width: 420px; margin-bottom: 14px; }
+.adv-go { min-width: 200px; font-size: var(--font-label); }
+.cat-weapon.gear-glyph { background-color: var(--cat-weapon); }
+.cat-shield.gear-glyph { background-color: var(--cat-shield); }
+.cat-jewelry.gear-glyph { background-color: var(--cat-jewelry); }
+.cat-potion.gear-glyph { background-color: var(--cat-potion); }
+.cat-armor.gear-glyph { background-color: var(--cat-armor); }
+
+/* compact gear picker */
+.gear-options { flex-direction: row; flex-wrap: wrap; }
+.gear-opt { flex-direction: column; width: 74px; padding: 6px 4px; margin: 0 4px 4px 0; align-items: center; -unity-text-align: middle-center; }
+.gear-opt .gear-glyph { margin: 0 0 3px 0; }
+.gear-name { font-size: 11px; white-space: normal; -unity-text-align: middle-center; }
+.gear-cost { font-size: 10px; color: var(--accent); -unity-font-style: bold; }
+.gear-desc { margin: 2px 0 2px 2px; font-size: var(--font-small); color: var(--muted); white-space: normal; }
+.adventure-card.soon { padding: 12px; flex-direction: row; justify-content: center; }
+.adventure-card.soon .adv-art { font-size: 22px; margin: 0 10px 0 0; }
+.adventure-card.soon .adv-name { font-size: var(--font-label); margin-right: 10px; }
+.gear-opt { width: 72px; height: auto; min-height: 64px; padding: 5px 2px; overflow: visible; }
+.gear-opt .gear-name { font-size: 10px; }
+
+/* map: nodes on the current row you can't reach from where you are */
+.map-node-wrap.unreachable { opacity: 0.35; }
+.gear-empty .gear-glyph { background-color: var(--panel); color: var(--muted); }
+.map-row.current .map-node-wrap.unreachable .map-node { border-color: var(--line); background-color: var(--panel); }
+.map-row.current .map-node-wrap.unreachable .map-node-name { color: var(--muted); -unity-font-style: normal; }

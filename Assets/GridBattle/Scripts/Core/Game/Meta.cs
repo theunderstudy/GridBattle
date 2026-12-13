@@ -28,6 +28,10 @@ namespace GridBattle
         /// <summary>Unlocked item ids (from MetaData.ItemUnlocks).</summary>
         public List<string> items = new List<string>();
         public MetaStats stats = new MetaStats();
+        /// <summary>Chosen starting item per MetaData.GearSlots entry; missing or invalid entries use the slot default.</summary>
+        public List<string> gear = new List<string>();
+        /// <summary>Gear options bought with Renown (MetaData.GearSlots).</summary>
+        public List<string> gearUnlocks = new List<string>();
 
         public MetaState Clone() => new MetaState
         {
@@ -35,6 +39,8 @@ namespace GridBattle
             renown = renown,
             upgrades = upgrades.Select(u => new UpgradeLevel { id = u.id, level = u.level }).ToList(),
             items = items.ToList(),
+            gear = (gear ?? new List<string>()).ToList(),
+            gearUnlocks = (gearUnlocks ?? new List<string>()).ToList(),
             stats = new MetaStats { runs = stats.runs, wins = stats.wins, bestAct = stats.bestAct, totalRenown = stats.totalRenown },
         };
     }
@@ -82,6 +88,43 @@ namespace GridBattle
             return (next, MetaFailure.None);
         }
 
+        /// <summary>A gear option is usable if it's free or the profile has bought it.</summary>
+        public static bool GearAvailable(MetaState meta, int slot, string itemId) =>
+            MetaData.GearSlots[slot].CostOf(itemId) == 0 || (meta.gearUnlocks?.Contains(itemId) ?? false);
+
+        public static (MetaState meta, MetaFailure error) UnlockGear(MetaState meta, int slot, string itemId)
+        {
+            if (slot < 0 || slot >= MetaData.GearSlots.Length || !MetaData.GearSlots[slot].Options.Contains(itemId)) return (meta, MetaFailure.Locked);
+            if (GearAvailable(meta, slot, itemId)) return (meta, MetaFailure.Owned);
+            int cost = MetaData.GearSlots[slot].CostOf(itemId);
+            if (meta.renown < cost) return (meta, MetaFailure.Renown);
+            var next = meta.Clone();
+            next.renown -= cost;
+            next.gearUnlocks.Add(itemId);
+            return SelectGear(next, slot, itemId);
+        }
+
+        public static string Gear(MetaState meta, int slot)
+        {
+            var def = MetaData.GearSlots[slot];
+            string pick = meta.gear != null && slot < meta.gear.Count ? meta.gear[slot] : null;
+            return pick != null && def.Options.Contains(pick) && GearAvailable(meta, slot, pick) ? pick : def.Options[0];
+        }
+
+        public static (MetaState meta, MetaFailure error) SelectGear(MetaState meta, int slot, string itemId)
+        {
+            if (slot < 0 || slot >= MetaData.GearSlots.Length || !MetaData.GearSlots[slot].Options.Contains(itemId)) return (meta, MetaFailure.Locked);
+            if (!GearAvailable(meta, slot, itemId)) return (meta, MetaFailure.Locked);
+            var next = meta.Clone();
+            while (next.gear.Count < MetaData.GearSlots.Length) next.gear.Add(null);
+            next.gear[slot] = itemId;
+            return (next, MetaFailure.None);
+        }
+
+        /// <summary>The starting grid built from the chosen gear.</summary>
+        public static PlacedItem[] Kit(MetaState meta) =>
+            MetaData.GearSlots.Select((s, i) => new PlacedItem(Gear(meta, i), s.X, s.Y)).Where(p => !string.IsNullOrEmpty(p.defId)).ToArray();
+
         /// <summary>Item ids available in the shop / general loot table for this profile.</summary>
         public static List<string> ItemPool(MetaState meta, IEnumerable<ItemDef> all)
         {
@@ -90,9 +133,10 @@ namespace GridBattle
         }
 
         /// <summary>Everything a new run takes from the profile. Captured at run start; meta changes never affect a live run.</summary>
-        public static RunSetup RunSetup(MetaState meta, IEnumerable<ItemDef> all) => new RunSetup
+        public static RunSetup RunSetup(MetaState meta, IEnumerable<ItemDef> all, string adventure = null) => new RunSetup
         {
-            Kit = MetaData.Warrior.Items,
+            Kit = Kit(meta),
+            Adventure = adventure ?? Adventures.Forest,
             BaseMaxHp = Run.BaseMaxHp + 10 * Level(meta, UpgradeId.Vigor),
             StartGold = Run.StartGold + 4 * Level(meta, UpgradeId.Purse),
             BenchWidth = Run.BenchWidth + Level(meta, UpgradeId.Bench),

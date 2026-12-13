@@ -26,6 +26,70 @@ namespace GridBattle.Tests
         [Test]
         public void WarriorKitFitsTheStartingGrid() =>
             Assert.IsTrue(GridMath.IsValid(new ItemGrid(3, 3, MetaData.Warrior.Items), Items.Lookup));
+
+        [Test]
+        public void EveryGearCombinationFitsTheStartingGrid()
+        {
+            var slots = MetaData.GearSlots;
+            foreach (var a in slots[0].Options)
+                foreach (var b in slots[1].Options)
+                    foreach (var c in slots[2].Options)
+                    {
+                        var items = new[] { new PlacedItem(a, slots[0].X, slots[0].Y), new PlacedItem(b, slots[1].X, slots[1].Y),
+                                            new PlacedItem(c, slots[2].X, slots[2].Y) }.Where(p => p.defId != "");
+                        Assert.IsTrue(GridMath.IsValid(new ItemGrid(3, 3, items), Items.Lookup), $"{a}/{b}/{c}");
+                    }
+        }
+
+        [Test]
+        public void EveryWeaponDealsTheSameDamagePerSecondPerTile()
+        {
+            foreach (var i in Items.All.Where(i => i.HasTag(Tag.Weapon) && i.Cooldown > 0))
+            {
+                int dmg = i.Effects.Where(e => e.Trigger == Trigger.OnFire && e.Action.Type == ActionType.Damage).Sum(e => e.Action.Amount);
+                Assert.AreEqual(2.0 / 3.0, dmg / (i.Cooldown / 1000.0) / (i.W * i.H), 1e-9, i.Id);
+            }
+        }
+
+        [Test]
+        public void MapPathsOnlyLinkNearbyNodes()
+        {
+            // 2 → 3: left reaches left+middle, right reaches middle+right.
+            Assert.IsTrue(Run.Connected(0, 2, 0, 3)); Assert.IsTrue(Run.Connected(0, 2, 1, 3)); Assert.IsFalse(Run.Connected(0, 2, 2, 3));
+            Assert.IsFalse(Run.Connected(1, 2, 0, 3)); Assert.IsTrue(Run.Connected(1, 2, 2, 3));
+            // 3 → 2: the middle reaches both, the sides only their own side.
+            Assert.IsTrue(Run.Connected(1, 3, 0, 2)); Assert.IsTrue(Run.Connected(1, 3, 1, 2));
+            Assert.IsTrue(Run.Connected(0, 3, 0, 2)); Assert.IsFalse(Run.Connected(0, 3, 1, 2));
+            // Single nodes link to everything; every node has a way in and out.
+            for (int n = 1; n <= 4; n++)
+                for (int m = 1; m <= 4; m++)
+                {
+                    for (int a = 0; a < n; a++) Assert.IsTrue(Enumerable.Range(0, m).Any(b => Run.Connected(a, n, b, m)), $"{a}/{n} → {m}");
+                    for (int b = 0; b < m; b++) Assert.IsTrue(Enumerable.Range(0, n).Any(a => Run.Connected(a, n, b, m)), $"{n} → {b}/{m}");
+                }
+        }
+
+        [Test]
+        public void TakingANodeLimitsTheNextStep()
+        {
+            var run = Run.New(11);
+            Assert.IsTrue(Run.CanReach(run, 0));
+            var r = Run.ResolveFight(run, run.map[0].choices[0], Items.Lookup, Items.All, false).Run;
+            Assert.AreEqual(0, r.lastChoice);
+            r.phase = RunPhase.Map;
+            int n = Run.CurrentStep(r).choices.Count;
+            for (int i = 0; i < n; i++) Assert.AreEqual(Run.Connected(0, 1, i, n), Run.CanReach(r, i));
+        }
+
+        [Test]
+        public void ForestRunsOpenWithTheWolf()
+        {
+            var first = Run.New(11).map[0];
+            Assert.AreEqual(1, first.choices.Count);
+            Assert.AreEqual("wolf", first.choices[0].enemyId);
+            var wolf = Enemies.Get("wolf").Loadouts[3].Select(p => p.defId).ToList();
+            CollectionAssert.AreEquivalent(new[] { "wolf_fang", "wolf_tail" }, wolf);
+        }
     }
 
     public class BoardTests
@@ -76,6 +140,22 @@ namespace GridBattle.Tests
             Assert.AreEqual(MetaFailure.Maxed, Meta.BuyUpgrade(m1, UpgradeId.BroadShoulders).error);
             Assert.AreEqual(4, Meta.RunSetup(m1, Items.All).GridWidth);
             Assert.AreEqual(MetaFailure.Renown, Meta.BuyUpgrade(Meta.New(), UpgradeId.Vigor).error);
+        }
+
+        [Test]
+        public void OnlyTheSwordAndShieldAreFreeAndGearUnlocksCostRenown()
+        {
+            var m = Meta.New();
+            CollectionAssert.AreEquivalent(new[] { "iron_sword", "buckler" }, Meta.Kit(m).Select(p => p.defId));
+            Assert.AreEqual(MetaFailure.Locked, Meta.SelectGear(m, 0, "spear").error);
+            Assert.AreEqual(MetaFailure.Renown, Meta.UnlockGear(m, 0, "spear").error);
+            m.renown = 50;
+            var (m1, err) = Meta.UnlockGear(m, 0, "spear");
+            Assert.AreEqual(MetaFailure.None, err);
+            Assert.AreEqual(40, m1.renown);
+            Assert.AreEqual("spear", Meta.RunSetup(m1, Items.All).Kit[0].defId);
+            Assert.AreEqual("iron_sword", Meta.Kit(Meta.SelectGear(m1, 0, "iron_sword").meta)[0].defId);
+            Assert.AreEqual(MetaFailure.Owned, Meta.UnlockGear(m1, 0, "spear").error);
         }
 
         [Test]

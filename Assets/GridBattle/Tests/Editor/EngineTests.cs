@@ -62,8 +62,8 @@ namespace GridBattle.Tests
         [Test]
         public void SpearBonusOnlyNextToShield()
         {
-            Assert.AreEqual(14, Damage(Fight(Fighter("A", 100, ("spear", 0, 0), ("wooden_shield", 1, 0)), Dummy()), 1)[0].Amount);
-            Assert.AreEqual(10, Damage(Fight(Fighter("A", 100, ("spear", 0, 0)), Dummy()), 1)[0].Amount);
+            Assert.AreEqual(15, Damage(Fight(Fighter("A", 100, ("spear", 0, 0), ("wooden_shield", 1, 0)), Dummy()), 1)[0].Amount);
+            Assert.AreEqual(11, Damage(Fight(Fighter("A", 100, ("spear", 0, 0)), Dummy()), 1)[0].Amount);
         }
 
         [Test]

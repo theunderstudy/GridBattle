@@ -20,6 +20,8 @@ namespace GridBattle
 
         private static readonly Dictionary<(string, int), ItemDef> Cache = new Dictionary<(string, int), ItemDef>();
 
+        internal static void ClearCache() { lock (Cache) Cache.Clear(); }
+
         /// <summary>The definition with this level's numbers. Level 1 returns the base definition itself.</summary>
         public static ItemDef ForLevel(ItemDef def, int level)
         {

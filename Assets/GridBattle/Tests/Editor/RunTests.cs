@@ -105,10 +105,12 @@ namespace GridBattle.Tests
             var node = Run.CurrentStep(run).choices[0];
             Assert.AreEqual(NodeType.Elite, node.type);
             var r = Run.ResolveFight(run, node, Items.Lookup, Items.All, false);
-            Assert.AreEqual(RunPhase.Grow, r.Run.phase);
-            var grown = Run.ChooseGrowth(r.Run, true);
-            Assert.AreEqual(4, grown.board.grid.width);
-            Assert.AreEqual(RunPhase.Loot, grown.phase);
+            Assert.IsTrue(r.Grew);
+            Assert.AreEqual(RunPhase.Loot, r.Run.phase);
+            Assert.AreEqual(4, r.Run.board.grid.width);
+            Assert.AreEqual(run.baseMaxHp + Run.GrowthMaxHp, r.Run.baseMaxHp);
+            // Grows to the right: existing items keep their columns.
+            Assert.AreEqual(run.board.grid.items[0].x, r.Run.board.grid.items[0].x);
         }
 
         [Test]

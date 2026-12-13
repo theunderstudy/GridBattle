@@ -6,6 +6,7 @@ namespace GridBattle
 {
     public enum NodeType { Fight, Elite, Boss, Rest, Shop }
 
+    /// <summary>Grow is no longer entered (growth is automatic); kept so saved phase numbers still line up.</summary>
     public enum RunPhase { Map, Grow, Loot, Shop, Dead, Won }
 
     [Serializable]
@@ -78,6 +79,8 @@ namespace GridBattle
         public uint seed;
         public int act;  // 1-based
         public int step; // 0-based within act
+        /// <summary>Index of the node taken on the previous map step (-1 = none yet). Limits which nodes are reachable now.</summary>
+        public int lastChoice = -1;
         public int hp;
         public int baseMaxHp;
         public BoardState board;
@@ -93,6 +96,8 @@ namespace GridBattle
         /// <summary>Name of the enemy that ended the run.</summary>
         public string killedBy = "";
         public RunMods mods = new RunMods();
+        /// <summary>Which adventure this run is on (Adventures.All).</summary>
+        public string adventure = Adventures.Forest;
         /// <summary>Item ids allowed in this run's shop and general loot table (empty = every item).</summary>
         public List<string> itemPool = new List<string>();
         /// <summary>Set once the run's Renown has been paid out to the profile.</summary>
@@ -107,6 +112,7 @@ namespace GridBattle
             seed = seed,
             act = act,
             step = step,
+            lastChoice = lastChoice,
             hp = hp,
             baseMaxHp = baseMaxHp,
             board = board.Clone(),
@@ -118,6 +124,7 @@ namespace GridBattle
             stats = stats.Clone(),
             killedBy = killedBy,
             mods = mods.Clone(),
+            adventure = adventure,
             itemPool = itemPool.ToList(),
             settled = settled,
             renownEarned = renownEarned,
@@ -136,5 +143,7 @@ namespace GridBattle
         public int GoldPerWinBonus;
         /// <summary>Null = every item.</summary>
         public List<string> ItemPool;
+        /// <summary>Adventure id; null = the Forest.</summary>
+        public string Adventure;
     }
 }

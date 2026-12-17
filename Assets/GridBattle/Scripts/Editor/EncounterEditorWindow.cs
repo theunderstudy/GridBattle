@@ -33,6 +33,8 @@ namespace GridBattle.EditorTools
         private ScrollView _detail;
         private ListView _palette;
         private ToolbarSearchField _paletteSearch;
+        private const string AllTypes = "All types";
+        private string _typeFilter = AllTypes;
         private VisualElement _inspector;
         private Label _brushLabel;
         private readonly List<EnemyAsset> _shownEnemies = new List<EnemyAsset>();
@@ -137,6 +139,12 @@ namespace GridBattle.EditorTools
             _paletteSearch = new ToolbarSearchField { style = { flexGrow = 1, width = StyleKeyword.Auto } };
             _paletteSearch.RegisterValueChangedCallback(_ => RefreshPalette());
             paletteHead.Add(_paletteSearch);
+            var typeChoices = new List<string> { AllTypes };
+            typeChoices.AddRange(System.Enum.GetNames(typeof(Tag)));
+            var typeFilter = new DropdownField(typeChoices, typeChoices.Contains(_typeFilter) ? _typeFilter : AllTypes)
+                { tooltip = "Show only items with this tag", style = { width = 100, marginLeft = 0, marginRight = 2 } };
+            typeFilter.RegisterValueChangedCallback(e => { _typeFilter = e.newValue; RefreshPalette(); });
+            paletteHead.Add(typeFilter);
             paletteHead.Add(new Button(NewItem) { text = "New item" });
             right.Add(paletteHead);
             _brushLabel = new Label { style = { paddingLeft = 6, paddingTop = 2, paddingBottom = 2, whiteSpace = WhiteSpace.Normal } };
@@ -206,8 +214,10 @@ namespace GridBattle.EditorTools
         {
             if (_palette == null || _db == null) return;
             string q = _paletteSearch.value?.Trim().ToLowerInvariant() ?? "";
+            bool byType = System.Enum.TryParse(_typeFilter, out Tag type);
             _shownItems.Clear();
             _shownItems.AddRange(_db.items.Where(i => i != null)
+                .Where(i => !byType || (i.tags ?? new Tag[0]).Contains(type))
                 .Where(i => q.Length == 0 || (i.displayName ?? "").ToLowerInvariant().Contains(q) || (i.id ?? "").Contains(q) ||
                             (i.tags ?? new Tag[0]).Any(t => t.ToString().ToLowerInvariant() == q)));
             _palette.itemsSource = _shownItems;
@@ -547,9 +557,10 @@ namespace GridBattle.EditorTools
         private void DeleteEncounter()
         {
             if (_enemy == null) return;
-            if (_enemy.id == Enemies.FirstFight)
+            if (Enemies.OpeningFights.Contains(_enemy.id) &&
+                Enemies.OpeningFights.Count(id => id != _enemy.id && Enemies.All.Any(e => e.Id == id)) == 0)
             {
-                EditorUtility.DisplayDialog("Delete encounter", $"{_enemy.displayName} is the opening fight of every run (Enemies.FirstFight) and can't be deleted.", "OK");
+                EditorUtility.DisplayDialog("Delete encounter", $"{_enemy.displayName} is the last opening fight left (Enemies.OpeningFights) and can't be deleted.", "OK");
                 return;
             }
             if (!EditorUtility.DisplayDialog("Delete encounter",

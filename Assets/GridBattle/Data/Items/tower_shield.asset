@@ -18,21 +18,24 @@ MonoBehaviour:
   height: 3
   tags: 04000000
   rarity: 1
-  cooldownMs: 7000
+  cooldownMs: 6700
   price: 7
   minAct: 1
   usesPerBattle: 0
   bossOnly: 0
-  description: Gain 30 Shield.
+  consumable: 0
+  description: Gain 11 Shield.
   effects:
   - trigger: 0
     action: 1
-    amount: 30
+    amount: 11
     ms: 0
     pct: 0
     target: 0
     filterByTag: 0
     targetTag: 0
+    filterByTag2: 0
+    targetTag2: 0
     requireAdjacent: 0
     adjacentTag: 0
     threshold: 0

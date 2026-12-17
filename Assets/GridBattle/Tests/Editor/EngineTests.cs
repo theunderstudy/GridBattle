@@ -41,14 +41,19 @@ namespace GridBattle.Tests
         {
             var r = Fight(Fighter("A", 100, ("iron_sword", 0, 0)), Fighter("B", 100, ("iron_helm", 0, 0)));
             var hits = Damage(r, 1).Where(e => e.Kind == DamageKind.Hit).ToList();
-            Assert.AreEqual((8, 8), (hits[0].Amount, hits[0].Blocked));
-            Assert.AreEqual((8, 7), (hits[1].Amount, hits[1].Blocked));
+            Assert.AreEqual((8, 5), (hits[0].Amount, hits[0].Blocked)); // Iron Helm's 5 Shield soaks part of the first hit
+            Assert.AreEqual((8, 0), (hits[1].Amount, hits[1].Blocked));
         }
 
         [Test]
         public void WhetstoneBuffsOnlyAdjacentBlades()
         {
             Assert.AreEqual(11, Damage(Fight(Fighter("A", 100, ("iron_sword", 0, 0), ("whetstone", 1, 0)), Dummy()), 1)[0].Amount);
+            // Whetstone no longer boosts Wolf Fang (not a Blade); Hunter's Trophy boosts Natural weapons only.
+            Assert.AreEqual(2, Damage(Fight(Fighter("A", 100, ("wolf_fang", 0, 0), ("whetstone", 1, 0)), Dummy()), 1)[0].Amount);
+            Assert.AreEqual(5, Damage(Fight(Fighter("A", 100, ("wolf_fang", 0, 0), ("hunters_trophy", 1, 0)), Dummy()), 1)[0].Amount);
+            Assert.AreEqual(8, Damage(Fight(Fighter("A", 100, ("iron_sword", 0, 0), ("hunters_trophy", 1, 0)), Dummy()), 1)[0].Amount, "not Natural");
+            Assert.AreEqual(4, Damage(Fight(Fighter("A", 100, ("root_snare", 0, 0), ("hunters_trophy", 1, 0)), Dummy()), 1)[0].Amount, "Natural but not a weapon");
             Assert.AreEqual(8, Damage(Fight(Fighter("A", 100, ("iron_sword", 0, 0), ("whetstone", 2, 0)), Dummy()), 1)[0].Amount);
         }
 
@@ -90,7 +95,7 @@ namespace GridBattle.Tests
         public void RingOfHasteSpeedsAdjacentSword()
         {
             var r = Fight(Fighter("A", 100, ("iron_sword", 0, 0), ("ring_of_haste", 1, 0)), Dummy());
-            CollectionAssert.AreEqual(new[] { 4000, 6500 }, FireTimes(r, 0, "iron_sword").Take(2));
+            CollectionAssert.AreEqual(new[] { 4000, 7000 }, FireTimes(r, 0, "iron_sword").Take(2)); // hasted for 1s from 5s
         }
 
         [Test]
@@ -119,7 +124,7 @@ namespace GridBattle.Tests
         {
             var r = Fight(Fighter("A", 100, ("iron_sword", 0, 0), ("battle_standard", 1, 0)), Dummy());
             var s = r.Events.First(e => e.Type == SimEventType.Shield && e.Side == 0);
-            Assert.AreEqual((4000, 4), (s.T, s.Amount));
+            Assert.AreEqual((4000, 2), (s.T, s.Amount));
         }
 
         [Test]
@@ -175,7 +180,7 @@ namespace GridBattle.Tests
             Assert.AreEqual((11, 3200), (first.Amount, first.T));
             var s = r.Events.First(e => e.Type == SimEventType.Shield && e.T == 0);
             Assert.AreEqual((0, 25), (s.Side, s.Amount));
-            Assert.AreEqual(4000, FireTimes(r, 0, "wooden_shield")[0]);
+            Assert.AreEqual(4300, FireTimes(r, 0, "wooden_shield")[0]); // 5.3s at +25% speed, rounded up to the 0.1s tick
         }
 
         [Test]

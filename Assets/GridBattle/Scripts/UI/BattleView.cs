@@ -9,7 +9,7 @@ namespace GridBattle.UI
     /// Call Tick from Update.</summary>
     public sealed class BattleView
     {
-        private static readonly int[] Speeds = { 1, 2, 4 };
+        private static readonly int[] Speeds = { 1, 2 };
         /// <summary>Real-time pause after the last event before the result card appears.</summary>
         private const float EndDelay = 0.7f;
         /// <summary>Clamp long frame gaps so a stall never skips half the fight.</summary>
@@ -19,7 +19,7 @@ namespace GridBattle.UI
         private sealed class Hud
         {
             public VisualElement Root, HpFill, HpLag, ShieldFill, Floaters;
-            public Label Name, HpText, Shield, Burn, Poison;
+            public Label Name, HpText, Shield, Burn, Poison, Bleed;
             public float LagFrac = 1;
         }
 
@@ -51,7 +51,7 @@ namespace GridBattle.UI
         private readonly FighterView[] _views;
         private readonly Label _clock;
         private readonly VisualElement _banner;
-        private readonly Button _pauseBtn, _speedBtn, _skipBtn, _exitBtn;
+        private readonly Button _pauseBtn, _speedBtn, _exitBtn;
         private readonly Label _resultLbl;
         /// <summary>Item inspector (PC only; hidden in portrait by USS).</summary>
         private readonly VisualElement _details;
@@ -87,13 +87,11 @@ namespace GridBattle.UI
             _clock = Ui.Lbl("0.0s", "clock");
             _pauseBtn = Ui.Btn("Pause", "ctl", TogglePause);
             _speedBtn = Ui.Btn("1×", "ctl", CycleSpeed);
-            _skipBtn = Ui.Btn("Skip ▶▶", "ctl", Skip);
             _resultLbl = Ui.Lbl("", "battle-result");
-            _exitBtn = Ui.Btn("Exit fight ▶", "primary exit-fight", Exit);
+            _exitBtn = Ui.Btn("Continue ▶", "primary exit-fight", Exit);
             bar.Add(_clock);
             bar.Add(_pauseBtn);
             bar.Add(_speedBtn);
-            bar.Add(_skipBtn);
             bar.Add(_resultLbl);
             bar.Add(_exitBtn);
 
@@ -125,6 +123,7 @@ namespace GridBattle.UI
                 Shield = Ui.Lbl("", "dot shield"),
                 Burn = Ui.Lbl("", "dot burn"),
                 Poison = Ui.Lbl("", "dot poison"),
+                Bleed = Ui.Lbl("", "dot bleed"),
                 HpLag = Ui.El("hp-lag"),
                 HpFill = Ui.El("hp-fill"),
                 HpText = Ui.Lbl("", "hp-text"),
@@ -132,7 +131,7 @@ namespace GridBattle.UI
                 Floaters = Ui.El("floaters"),
             };
             hud.Floaters.pickingMode = PickingMode.Ignore;
-            var dots = Ui.El("hud-dots", hud.Shield, hud.Burn, hud.Poison);
+            var dots = Ui.El("hud-dots", hud.Shield, hud.Burn, hud.Poison, hud.Bleed);
             hud.Root.Add(Ui.El("hud-top", hud.Name, dots));
             hud.Root.Add(Ui.El("hp-bar", hud.HpLag, hud.HpFill, hud.HpText));
             hud.Root.Add(Ui.El("shield-bar", hud.ShieldFill));
@@ -164,7 +163,6 @@ namespace GridBattle.UI
             _banner.RemoveFromClassList("show");
             ShowControls(true);
             _pauseBtn.text = "Pause";
-            _skipBtn.SetEnabled(true);
             _speedBtn.text = $"{Speeds[_speedIdx]}×";
             _tiles.Clear();
             foreach (var f in _floaters) f.El.RemoveFromHierarchy();
@@ -310,6 +308,7 @@ namespace GridBattle.UI
             SetDot(hud.Shield, shown.Shield, "Shield");
             SetDot(hud.Burn, shown.Burn, "Burn");
             SetDot(hud.Poison, shown.Poison, "Poison");
+            SetDot(hud.Bleed, shown.Bleed, "Bleed");
 
             for (int i = 0; i < fa.Items.Length; i++)
             {
@@ -342,12 +341,22 @@ namespace GridBattle.UI
         {
             switch (e.Type)
             {
-                case SimEventType.Fire: PulseTile(e.Uid, "fire"); break;
+                case SimEventType.Fire:
+                    PulseTile(e.Uid, "fire");
+                    // Consumables are used up: grey them out for the rest of the replay.
+                    if (_result.ItemIndex.TryGetValue(e.Uid, out var info) && info.Def.Consumable && _tiles.TryGetValue(e.Uid, out var used))
+                    {
+                        used.Root.AddToClassList("used-up");
+                        if (e.Side == Sides.Player) Float(e.Side, $"{info.Def.Name} used up", "heal");
+                    }
+                    break;
                 case SimEventType.Damage:
                 {
                     string cls = e.Kind == DamageKind.Hit ? (e.Crit ? "crit" : "hit")
-                        : e.Kind == DamageKind.Burn ? "burn" : e.Kind == DamageKind.Poison ? "poison" : "suddenDeath";
+                        : e.Kind == DamageKind.Burn ? "burn" : e.Kind == DamageKind.Poison ? "poison"
+                        : e.Kind == DamageKind.Bleed ? "bleed" : e.Kind == DamageKind.Thorns ? "hit" : "suddenDeath";
                     string label = e.Kind == DamageKind.Burn ? $"Burn -{e.Amount}" : e.Kind == DamageKind.Poison ? $"Poison -{e.Amount}"
+                        : e.Kind == DamageKind.Bleed ? $"Bleed -{e.Amount}" : e.Kind == DamageKind.Thorns ? $"Thorns -{e.Amount}"
                         : e.Crit ? $"-{e.Amount}!" : $"-{e.Amount}";
                     Float(e.Side, label, cls);
                     if (e.Kind == DamageKind.Hit)
@@ -371,8 +380,14 @@ namespace GridBattle.UI
                     }
                     break;
                 case SimEventType.DotApplied:
-                    Float(e.Side, $"+{e.Amount} {(e.DotIsPoison ? "Poison" : "Burn")}", "apply");
-                    PopOn(e.SourceUid, $"+{e.Amount} {(e.DotIsPoison ? "Poison" : "Burn")}", e.DotIsPoison ? "poison" : "burn");
+                {
+                    string dot = e.DotIsBleed ? "Bleed" : e.DotIsPoison ? "Poison" : "Burn";
+                    Float(e.Side, $"+{e.Amount} {dot}", "apply");
+                    PopOn(e.SourceUid, $"+{e.Amount} {dot}", dot.ToLowerInvariant());
+                    break;
+                }
+                case SimEventType.BleedReduced:
+                    if (e.Amount > 0) Float(e.Side, $"-{e.Amount} Bleed", "heal");
                     break;
                 case SimEventType.ItemStatus:
                 {
@@ -420,7 +435,7 @@ namespace GridBattle.UI
             l.style.left = width * UnityEngine.Random.Range(0.2f, 0.7f);
             box.Add(l);
             _floaters.Add(new Floater { El = l });
-            // Keep the tree small when 4× speed produces lots of numbers.
+            // Keep the tree small when fast playback produces lots of numbers.
             while (box.childCount > 12)
             {
                 var old = box[0];
@@ -513,8 +528,9 @@ namespace GridBattle.UI
         {
             if (_finished) return;
             _finished = true;
-            _skipBtn.SetEnabled(false);
             _endTimer = delay;
+            // The fight is over: clear "Sudden death" so it doesn't sit over the result and Continue button.
+            _banner.RemoveFromClassList("show");
             if (delay <= 0) ShowResult();
         }
 
@@ -522,7 +538,6 @@ namespace GridBattle.UI
         {
             Ui.Show(_pauseBtn, playing);
             Ui.Show(_speedBtn, playing);
-            Ui.Show(_skipBtn, playing);
             Ui.Show(_resultLbl, !playing);
             Ui.Show(_exitBtn, !playing);
         }
@@ -530,8 +545,8 @@ namespace GridBattle.UI
         /// <summary>What one item did over the whole fight.</summary>
         private sealed class ItemTotals
         {
-            public int Fires, Damage, Shield, Heal, Burn, Poison, ControlMs, HasteMs;
-            public bool Any => Damage + Shield + Heal + Burn + Poison + ControlMs + HasteMs > 0;
+            public int Fires, Damage, Shield, Heal, Burn, Poison, Bleed, ControlMs, HasteMs;
+            public bool Any => Damage + Shield + Heal + Burn + Poison + Bleed + ControlMs + HasteMs > 0;
         }
 
         private Dictionary<int, ItemTotals> Totals()
@@ -554,7 +569,8 @@ namespace GridBattle.UI
                     case SimEventType.DotApplied:
                         if (e.SourceUid > 0)
                         {
-                            if (e.DotIsPoison) Of(e.SourceUid).Poison += e.Amount;
+                            if (e.DotIsBleed) Of(e.SourceUid).Bleed += e.Amount;
+                            else if (e.DotIsPoison) Of(e.SourceUid).Poison += e.Amount;
                             else Of(e.SourceUid).Burn += e.Amount;
                         }
                         break;
@@ -592,6 +608,7 @@ namespace GridBattle.UI
                     Line(t.Heal, $"{t.Heal} heal", "heal");
                     Line(t.Burn, $"{t.Burn} burn", "burn");
                     Line(t.Poison, $"{t.Poison} poison", "poison");
+                    Line(t.Bleed, $"{t.Bleed} bleed", "bleed");
                     Line(t.ControlMs, $"{Ui.Seconds(t.ControlMs)} slow", "time");
                     Line(t.HasteMs, $"{Ui.Seconds(t.HasteMs)} haste", "heal");
                 }

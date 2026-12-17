@@ -31,20 +31,8 @@ MonoBehaviour:
     - item: {fileID: 11400000, guid: 46f3696ff77a21243b5bdcafcb83dc0b, type: 2}
       x: 0
       y: 0
-    - item: {fileID: 11400000, guid: 2ebcfcc96a2afb1499a3027fa2cc7c0c, type: 2}
-      x: 0
-      y: 2
-    - item: {fileID: 11400000, guid: 6105718f9ae3b084fafb564150ec3677, type: 2}
-      x: 1
-      y: 2
     - item: {fileID: 11400000, guid: 03a83a69b921ca34c82d8cd7dc266d76, type: 2}
       x: 2
-      y: 0
-    - item: {fileID: 11400000, guid: 3cbf5fa9174a44744a4cab2652d669a0, type: 2}
-      x: 2
-      y: 2
-    - item: {fileID: 11400000, guid: 8983a35a32219874caf5eb6f40f80413, type: 2}
-      x: 3
       y: 0
     - item: {fileID: 11400000, guid: 900bb457ee76ba643a3f51ce25eede1e, type: 2}
       x: 4
@@ -55,3 +43,15 @@ MonoBehaviour:
     - item: {fileID: 11400000, guid: bd1293fb7134cfa47bc91953aa7f9cea, type: 2}
       x: 5
       y: 1
+    - item: {fileID: 11400000, guid: 2ebcfcc96a2afb1499a3027fa2cc7c0c, type: 2}
+      x: 0
+      y: 2
+    - item: {fileID: 11400000, guid: 6105718f9ae3b084fafb564150ec3677, type: 2}
+      x: 1
+      y: 2
+    - item: {fileID: 11400000, guid: 3cbf5fa9174a44744a4cab2652d669a0, type: 2}
+      x: 2
+      y: 2
+    - item: {fileID: 11400000, guid: 8983a35a32219874caf5eb6f40f80413, type: 2}
+      x: 3
+      y: 2

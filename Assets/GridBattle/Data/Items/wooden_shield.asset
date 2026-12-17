@@ -14,25 +14,28 @@ MonoBehaviour:
   m_EditorClassIdentifier: GridBattle.Content::GridBattle.Content.ItemAsset
   id: wooden_shield
   displayName: Wooden Shield
-  width: 1
-  height: 2
+  width: 2
+  height: 1
   tags: 04000000
   rarity: 0
-  cooldownMs: 5000
+  cooldownMs: 5300
   price: 4
   minAct: 1
   usesPerBattle: 0
   bossOnly: 0
-  description: Gain 10 Shield.
+  consumable: 0
+  description: Gain 3 Shield.
   effects:
   - trigger: 0
     action: 1
-    amount: 10
+    amount: 3
     ms: 0
     pct: 0
     target: 0
     filterByTag: 0
     targetTag: 0
+    filterByTag2: 0
+    targetTag2: 0
     requireAdjacent: 0
     adjacentTag: 0
     threshold: 0

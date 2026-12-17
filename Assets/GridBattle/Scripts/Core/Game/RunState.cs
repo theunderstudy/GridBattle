@@ -49,6 +49,7 @@ namespace GridBattle
     {
         public string nodeId;
         public List<ShopItem> items = new List<ShopItem>();
+        /// <summary>Unused: shop rerolls were removed. Kept so older saves still load.</summary>
         public int rerolls;
         public bool healUsed;
 
@@ -69,6 +70,15 @@ namespace GridBattle
         /// <summary>Extra gold per win.</summary>
         public int goldPerWinBonus;
         public RunMods Clone() => (RunMods)MemberwiseClone();
+    }
+
+    /// <summary>A skill tree node owned this run and its tier.</summary>
+    [Serializable]
+    public class SkillRank
+    {
+        public string id;
+        public int rank;
+        public SkillRank Clone() => (SkillRank)MemberwiseClone();
     }
 
     /// <summary>A whole run. Serialisable with JsonUtility, so "no value" is an empty list/string rather than null.</summary>
@@ -103,6 +113,21 @@ namespace GridBattle
         /// <summary>Set once the run's Renown has been paid out to the profile.</summary>
         public bool settled;
         public int renownEarned;
+        /// <summary>Crafting materials won this run (indexed by Material); paid to the profile when the run ends.</summary>
+        public int[] materials = Materials.Empty();
+        /// <summary>Materials from the last win, shown with its rewards.</summary>
+        public int[] lastMaterials = Materials.Empty();
+        /// <summary>Consumables used up in the last fight (names), for the recap.</summary>
+        public List<string> lastConsumed = new List<string>();
+        /// <summary>Unspent XP. Earned by winning fights, spent on the skill tree; the tree resets every run.</summary>
+        public int xp;
+        public int xpEarned;
+        /// <summary>XP from the last win, shown with its rewards.</summary>
+        public int lastXp;
+        public List<SkillRank> skills = new List<SkillRank>();
+
+        public Dictionary<string, int> SkillRanks() =>
+            (skills ?? new List<SkillRank>()).Where(s => s != null && !string.IsNullOrEmpty(s.id)).GroupBy(s => s.id).ToDictionary(g => g.Key, g => g.Max(s => s.rank));
 
         public bool HasShop => phase == RunPhase.Shop && shop != null && shop.items != null && !string.IsNullOrEmpty(shop.nodeId);
 
@@ -128,6 +153,13 @@ namespace GridBattle
             itemPool = itemPool.ToList(),
             settled = settled,
             renownEarned = renownEarned,
+            materials = Materials.Normalize(materials),
+            lastMaterials = Materials.Normalize(lastMaterials),
+            lastConsumed = new List<string>(lastConsumed ?? new List<string>()),
+            xp = xp,
+            xpEarned = xpEarned,
+            lastXp = lastXp,
+            skills = (skills ?? new List<SkillRank>()).Select(s => s.Clone()).ToList(),
         };
     }
 

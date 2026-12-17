@@ -16,23 +16,26 @@ MonoBehaviour:
   displayName: Thick Bark
   width: 1
   height: 2
-  tags: 07000000
+  tags: 0700000008000000
   rarity: 0
   cooldownMs: 0
   price: 3
   minAct: 1
   usesPerBattle: 0
   bossOnly: 0
-  description: Start each battle with 18 Shield.
+  consumable: 0
+  description: Start each battle with 9 Shield.
   effects:
   - trigger: 1
     action: 1
-    amount: 18
+    amount: 9
     ms: 0
     pct: 0
     target: 0
     filterByTag: 0
     targetTag: 0
+    filterByTag2: 0
+    targetTag2: 0
     requireAdjacent: 0
     adjacentTag: 0
     threshold: 0

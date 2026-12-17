@@ -31,12 +31,9 @@ MonoBehaviour:
     - item: {fileID: 11400000, guid: 177ab6b9feb9bfd48bad393aeb3939df, type: 2}
       x: 0
       y: 0
-    - item: {fileID: 11400000, guid: 8983a35a32219874caf5eb6f40f80413, type: 2}
-      x: 1
-      y: 0
     - item: {fileID: 11400000, guid: 1b9dbb2928de91a4d982f34ea9dfd558, type: 2}
       x: 1
-      y: 2
+      y: 0
     - item: {fileID: 11400000, guid: 2ebcfcc96a2afb1499a3027fa2cc7c0c, type: 2}
       x: 2
       y: 0
@@ -52,3 +49,6 @@ MonoBehaviour:
     - item: {fileID: 11400000, guid: 98daf1b00c68de84db98208724b367ad, type: 2}
       x: 4
       y: 1
+    - item: {fileID: 11400000, guid: 8983a35a32219874caf5eb6f40f80413, type: 2}
+      x: 1
+      y: 2

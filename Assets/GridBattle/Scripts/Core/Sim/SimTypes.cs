@@ -5,7 +5,9 @@ using System.Collections.Generic;
 
 namespace GridBattle
 {
-    public enum Tag { Weapon, Blade, Ranged, Magic, Shield, Jewelry, Potion, Armor }
+    /// <summary>Item tags. Append new tags at the end: data assets store them by number.</summary>
+    /// <summary>Item tags. New ones go at the end so saved assets keep their numbers. Melee = a close-range weapon.</summary>
+    public enum Tag { Weapon, Blade, Ranged, Magic, Shield, Jewelry, Potion, Armor, Natural, Melee }
 
     public enum Rarity { Common, Rare, Epic, Legendary }
 
@@ -17,6 +19,7 @@ namespace GridBattle
         OnAdjacentFire,  // an orthogonally adjacent friendly item fired
         OnLowHP,         // owner's HP fell below Threshold (re-arms when HP rises above it)
         Passive,         // static modifier computed once at battle start
+        OnAllyTrigger,   // another friendly item with Trigger Tag (or Trigger Tag 2) triggered: fired, battle start, neighbour fired, low HP
     }
 
     /// <summary>Who/what an effect applies to. Default = pick by action type.</summary>
@@ -28,6 +31,12 @@ namespace GridBattle
         Damage, Shield, Heal, Burn, Poison, Haste, Slow, Freeze, Charge, Cleanse,
         // passive modifiers (only valid with Trigger.Passive)
         BonusDamage, ChargeSpeed, Crit, MaxHp, GrantOnFire,
+        // added later (kept at the end so saved assets keep their numbers): active
+        Bleed,
+        /// <summary>Heal Amount for each Bleed stack on the enemy.</summary>
+        HealPerBleed,
+        /// <summary>Passive: + Amount damage to the targets, which loses 1 each time they fire.</summary>
+        FadingBonusDamage,
     }
 
     /// <summary>One action. Amount for damage/shield/heal/burn/poison/bonusDamage/maxHp, Ms for
@@ -46,6 +55,9 @@ namespace GridBattle
         public static GameAction Heal(int n) => new GameAction { Type = ActionType.Heal, Amount = n };
         public static GameAction Burn(int n) => new GameAction { Type = ActionType.Burn, Amount = n };
         public static GameAction Poison(int n) => new GameAction { Type = ActionType.Poison, Amount = n };
+        public static GameAction Bleed(int n) => new GameAction { Type = ActionType.Bleed, Amount = n };
+        public static GameAction HealPerBleed(int n) => new GameAction { Type = ActionType.HealPerBleed, Amount = n };
+        public static GameAction FadingBonusDamage(int n) => new GameAction { Type = ActionType.FadingBonusDamage, Amount = n };
         public static GameAction Haste(int ms) => new GameAction { Type = ActionType.Haste, Ms = ms };
         public static GameAction Slow(int ms) => new GameAction { Type = ActionType.Slow, Ms = ms };
         public static GameAction Freeze(int ms) => new GameAction { Type = ActionType.Freeze, Ms = ms };
@@ -58,7 +70,7 @@ namespace GridBattle
         public static GameAction GrantOnFire(GameAction a, Target t) =>
             new GameAction { Type = ActionType.GrantOnFire, Granted = a, GrantedTarget = t };
 
-        public bool IsPassiveOnly => Type >= ActionType.BonusDamage;
+        public bool IsPassiveOnly => (Type >= ActionType.BonusDamage && Type <= ActionType.GrantOnFire) || Type == ActionType.FadingBonusDamage;
         public bool IsItemAction =>
             Type == ActionType.Haste || Type == ActionType.Slow || Type == ActionType.Freeze || Type == ActionType.Charge;
     }
@@ -70,8 +82,14 @@ namespace GridBattle
         public Target Target = Target.Default;
         /// <summary>Restrict item targets to items carrying this tag.</summary>
         public Tag? TargetTag;
+        /// <summary>Also require this tag on item targets (e.g. Natural + Weapon).</summary>
+        public Tag? TargetTag2;
         /// <summary>Condition: source item must be adjacent to an item with this tag.</summary>
         public Tag? AdjacentTag;
+        /// <summary>Leave out item targets carrying this tag (e.g. Melee but not Blade).</summary>
+        public Tag? ExcludeTag;
+        /// <summary>OnAllyTrigger: the triggering item must have one of these tags.</summary>
+        public Tag? TriggerTag, TriggerTag2;
         /// <summary>For OnLowHP: fraction of max HP (0..1).</summary>
         public double Threshold;
     }
@@ -88,6 +106,8 @@ namespace GridBattle
         public Effect[] Effects;
         /// <summary>Max triggers per battle; 0 = unlimited.</summary>
         public int UsesPerBattle;
+        /// <summary>Used up when it fires: removed from the player's grid for the rest of the run.</summary>
+        public bool Consumable;
         public int Price;
         public int MinAct = 1;
         public bool BossOnly;
@@ -150,8 +170,47 @@ namespace GridBattle
         public int Hp;
         /// <summary>Max HP before item modifiers.</summary>
         public int BaseMaxHp;
+        /// <summary>Start at full max HP after item bonuses (enemies). The player carries HP between fights instead.</summary>
+        public bool StartFull;
         public ItemGrid Grid;
         public FighterBuffs Buffs;
+        /// <summary>Skill tree effects (player only).</summary>
+        public FighterSkills Skills;
+    }
+
+    /// <summary>
+    /// Skill tree effects that work inside a battle, already resolved to numbers for the owned tiers.
+    /// Built by <see cref="Skills.ForBattle"/>.
+    /// </summary>
+    public sealed class FighterSkills
+    {
+        public int MaxHp;
+        /// <summary>+ shield on Shield items' shield actions.</summary>
+        public int ShieldGain;
+        /// <summary>+ damage on Natural weapons.</summary>
+        public int NaturalDamage;
+        /// <summary>+ damage on Blades.</summary>
+        public int BladeDamage;
+        /// <summary>Exactly one Blade: it deals this % more damage.</summary>
+        public int DuelistPct;
+        /// <summary>+ crit % on Blades.</summary>
+        public int BladeCritPct;
+        /// <summary>Damage dealt back to the attacker when hit while you have shield.</summary>
+        public int Thorns;
+        /// <summary>A Shield item firing charges adjacent weapons by this many ms.</summary>
+        public int ShieldChargeMs;
+        /// <summary>+ damage on every weapon for each Natural item on the grid.</summary>
+        public int OverrunPerNatural;
+        /// <summary>Shield items next to another Shield item give this % more shield.</summary>
+        public int ShieldWallPct;
+        /// <summary>Blades apply this much Bleed when they fire.</summary>
+        public int SerratedBleed;
+        /// <summary>No Natural or Magic items: a non-weapon firing charges a random weapon by this many ms.</summary>
+        public int MartialLawMs;
+        /// <summary>Natural weapons deal extra damage equal to the enemy's Bleed.</summary>
+        public bool CallOfTheWild;
+        /// <summary>A Blade firing hastes adjacent Blades by this many ms.</summary>
+        public int DancingBladesMs;
     }
 
     // ---------------- results / events ----------------
@@ -163,9 +222,9 @@ namespace GridBattle
         public const int Draw = -1;
     }
 
-    public enum DamageKind { Hit, Burn, Poison, SuddenDeath }
+    public enum DamageKind { Hit, Burn, Poison, SuddenDeath, Bleed, Thorns }
 
-    public enum SimEventType { Fire, Damage, Shield, Heal, DotApplied, ItemStatus, Charge, Cleanse, SuddenDeath, End }
+    public enum SimEventType { Fire, Damage, Shield, Heal, DotApplied, ItemStatus, Charge, Cleanse, SuddenDeath, End, BleedReduced }
 
     public enum ItemStatus { Haste, Slow, Freeze }
 
@@ -180,6 +239,8 @@ namespace GridBattle
         public DamageKind Kind;
         /// <summary>For DotApplied: Burn or Poison.</summary>
         public bool DotIsPoison;
+        /// <summary>For DotApplied: Bleed (DotIsPoison is false). For BleedReduced: Amount = stacks removed.</summary>
+        public bool DotIsBleed;
         public int Amount;
         public int Blocked;
         public bool Crit;
@@ -210,6 +271,7 @@ namespace GridBattle
         public int Shield;
         public int Burn;
         public int Poison;
+        public int Bleed;
         public ItemSnapshot[] Items;
     }
 

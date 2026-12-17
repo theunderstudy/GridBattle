@@ -1,0 +1,50 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 53e06cef765576e46bb11f58648aaa62, type: 3}
+  m_Name: mounted_bandit
+  m_EditorClassIdentifier: GridBattle.Content::GridBattle.Content.EnemyAsset
+  id: mounted_bandit
+  displayName: Mounted Bandit
+  tier: 0
+  acts: 02000000
+  theme: Horse & clubs
+  pool:
+  - {fileID: 11400000, guid: 6c01d5f989f180a418bc7a67f8c9b284, type: 2}
+  - {fileID: 11400000, guid: c21b11f41bb934a448f49b371b75c3a8, type: 2}
+  - {fileID: 11400000, guid: 46f3696ff77a21243b5bdcafcb83dc0b, type: 2}
+  - {fileID: 11400000, guid: 8a845fb566b9db64385e4b6fe21ac1a4, type: 2}
+  - {fileID: 11400000, guid: 34826235b758127468fccecb8c0df88c, type: 2}
+  - {fileID: 11400000, guid: fb61f48ba1bfb20439f3dfbd73c65435, type: 2}
+  loadouts:
+  - width: 5
+    items:
+    - item: {fileID: 11400000, guid: 8a845fb566b9db64385e4b6fe21ac1a4, type: 2}
+      x: 0
+      y: 0
+    - item: {fileID: 11400000, guid: 6c01d5f989f180a418bc7a67f8c9b284, type: 2}
+      x: 1
+      y: 0
+    - item: {fileID: 11400000, guid: c21b11f41bb934a448f49b371b75c3a8, type: 2}
+      x: 1
+      y: 2
+    - item: {fileID: 11400000, guid: fb61f48ba1bfb20439f3dfbd73c65435, type: 2}
+      x: 2
+      y: 2
+    - item: {fileID: 11400000, guid: 46f3696ff77a21243b5bdcafcb83dc0b, type: 2}
+      x: 3
+      y: 0
+    - item: {fileID: 11400000, guid: c21b11f41bb934a448f49b371b75c3a8, type: 2}
+      x: 3
+      y: 2
+    - item: {fileID: 11400000, guid: 2ebcfcc96a2afb1499a3027fa2cc7c0c, type: 2}
+      x: 4
+      y: 2

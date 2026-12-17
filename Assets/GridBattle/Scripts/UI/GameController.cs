@@ -31,16 +31,22 @@ namespace GridBattle.UI
         private RunState _run;
         private bool _inHub;
         private string _hubMsg = "";
+        private Panels.HubSelection _hubSel = new Panels.HubSelection();
+        private bool _forgeOpen;
+        private VisualElement _runInventory;
+        private Button _benchSell;
+        private Panels.ForgeTab _forgeTab = Panels.ForgeTab.Craft;
         private ItemRef? _selected;
         private int _pathSel;
-        private bool _lootDismissed;
         private (FighterInput enemy, int index)? _inspectEnemy;
         private int? _shopInspect;
+        private int? _lootInspect;
+        private string _lootMsg = "";
         private string _shopMsg = "";
         private bool _inBattle;
 
         // layout
-        private float _cell = 64, _miniCell = 34, _battleCell = 56;
+        private float _cell = 64, _miniCell = 54, _battleCell = 56;
         private bool _portrait;
 
         // elements
@@ -48,7 +54,14 @@ namespace GridBattle.UI
         private VisualElement _boardScreen, _summaryScreen, _hubScreen;
         private Label _statRenown, _statHp, _statGold, _statAct, _statSize, _devMsg;
         private VisualElement _path, _details;
-        private Button _lootBanner, _growLeft, _growRight;
+        /// <summary>The skill tree overlay is open, and which node it shows.</summary>
+        private bool _skillsOpen;
+        private string _skillSel;
+        // Hover preview: the details panel showing a moused-over item, and the tile that put it there.
+        private VisualElement _hoverTarget;
+        private Tile _hoverTile;
+        private Button _growLeft, _growRight;
+        private VisualElement _loot;
         private VisualElement _topbar;
         private VisualElement _gridZone, _benchZone, _devTools;
         private VisualElement _mobileArea, _mobileSideContent, _pcLeftContent, _pcCenter, _pcRightContent;
@@ -60,7 +73,6 @@ namespace GridBattle.UI
         private MapView _mapView;
         /// <summary>Grid width before an automatic growth, until the new column has been animated in.</summary>
         private int? _growFrom;
-        private float _holdOverlayUntil;
         private const float GrowAnimSeconds = 1.3f;
         private bool? _arrangedPortrait;
         /// <summary>PC map: a later node clicked for its details (map index, choice); null shows the current pick.</summary>
@@ -81,6 +93,7 @@ namespace GridBattle.UI
         private void OnEnable()
         {
             Root = GetComponent<UIDocument>().rootVisualElement;
+            Application.runInBackground = true; // keep playing when the window loses focus
             // Items and encounters come from the GameDatabase asset (edited in GridBattle ▸ Encounter Editor).
             if (!GameDatabase.ApplyIfPresent()) Debug.LogWarning("Grid Battle: no GameDatabase asset found, using built-in content.");
             Build();
@@ -106,15 +119,11 @@ namespace GridBattle.UI
 #endif
         }
 
-        // Switching apps pauses the fight instead of fast-forwarding through it on return.
+        // The game keeps running when it loses focus (Run In Background is on). Only a real suspend (a phone sending
+        // the app to the background) pauses the fight, instead of fast-forwarding through it on return.
         private void OnApplicationPause(bool paused)
         {
             if (paused && _inBattle) _battle.PauseIfPlaying();
-        }
-
-        private void OnApplicationFocus(bool focus)
-        {
-            if (!focus && _inBattle && !Application.runInBackground) _battle.PauseIfPlaying();
         }
 
         // ---------------------------------------------------------------------------
@@ -128,8 +137,8 @@ namespace GridBattle.UI
                 var raw = PlayerPrefs.GetString(MetaKey, "");
                 if (raw.Length > 0)
                 {
-                    var m = JsonUtility.FromJson<MetaState>(raw);
-                    if (m != null && m.version == Meta.Version) return m;
+                    var m = Meta.Migrate(JsonUtility.FromJson<MetaState>(raw));
+                    if (m != null) return m;
                 }
             }
             catch (Exception e) { Debug.LogWarning($"Grid Battle: ignoring unreadable profile ({e.Message})"); }
@@ -149,6 +158,13 @@ namespace GridBattle.UI
                 var raw = PlayerPrefs.GetString(RunKey, "");
                 if (raw.Length == 0) return null;
                 var r = JsonUtility.FromJson<RunState>(raw);
+                // Item sizes can change between versions: move anything that no longer fits rather than drop the run.
+                if (r != null && r.board != null && r.board.grid != null && r.board.bench != null &&
+                    !(GridMath.IsValid(r.board.grid, GetDef) && GridMath.IsValid(r.board.bench, GetDef)))
+                {
+                    var lost = Board.Repair(r.board, GetDef);
+                    if (lost.Count > 0) Debug.LogWarning($"Grid Battle: no room for {string.Join(", ", lost)} after a size change");
+                }
                 if (r != null && r.version == Run.Version && r.board != null &&
                     GridMath.IsValid(r.board.grid, GetDef) && GridMath.IsValid(r.board.bench, GetDef) &&
                     // Content can change between sessions (data assets): drop saves that point at removed encounters.
@@ -222,10 +238,18 @@ namespace GridBattle.UI
             _dockLeft = El("pc-dock-side left");
             _dockRight = El("pc-dock-side right");
             _pcDock = El("pc-dock");
-            _benchZone = El("zone bench-zone", benchLabel, benchEl);
-            _lootBanner = Btn("Loot waiting: tap to choose", "loot-banner", () => { _lootDismissed = false; Render(); });
+            // Same inventory bar as the landing screen: Renown and materials (including what this run has found).
+            _runInventory = El("run-inventory");
+            // Sells the selected item (grid or bench). Disabled until something of yours is selected.
+            _benchSell = new Button(SellSelected);
+            _benchSell.AddToClassList("bench-sell");
+            _benchZone = El("zone bench-zone", _runInventory, benchLabel, benchEl, _benchSell);
+            _loot = El("panel loot-panel");
             _path = El("panel");
             _details = El("panel details");
+            _details.userData = (Action)RenderDetails;
+            Tile.Hovered = ShowHover;
+            Tile.Unhovered = EndHover;
             _devTools = BuildDevTools();
             _mapView = new MapView();
 
@@ -286,6 +310,7 @@ namespace GridBattle.UI
                 _selected = merged.Ref ?? result.Ref;
                 _inspectEnemy = null;
                 _shopInspect = null;
+                _lootInspect = null;
                 Render();
             };
             _board.Selected += r =>
@@ -293,6 +318,7 @@ namespace GridBattle.UI
                 _selected = r;
                 _inspectEnemy = null;
                 _shopInspect = null;
+                _lootInspect = null;
                 Render();
             };
 
@@ -373,7 +399,7 @@ namespace GridBattle.UI
                 _mobileArea.Add(_gridZone);
                 _mobileArea.Add(_benchZone);
                 _boardScreen.Add(_mobileArea);
-                foreach (var e in new[] { _lootBanner, _path, _details, _devTools }) _mobileSideContent.Add(e);
+                foreach (var e in new[] { _loot, _path, _details, _devTools }) _mobileSideContent.Add(e);
                 _boardScreen.Add(_mobileSide);
             }
             else
@@ -381,7 +407,7 @@ namespace GridBattle.UI
                 _pcLeftHead.Add(_benchZone);
                 _pcCenter.Add(_mapView.Root);
                 _pcCenter.Add(_shopArea);
-                foreach (var e in new[] { _lootBanner, _path, _devTools }) _pcRightContent.Add(e);
+                foreach (var e in new[] { _path, _devTools }) _pcRightContent.Add(e);
                 _pcTop.Clear();
                 _pcTop.Add(_pcLeft);
                 _pcTop.Add(_pcCenter);
@@ -415,7 +441,8 @@ namespace GridBattle.UI
                 : Mathf.Min(76, (h - 300) / 3f, (w - PcRightWidth - 96) / (Board.MaxGridWidth + benchW));
             cell = Mathf.Max(30, Mathf.Floor(cell));
             float battleCell = Mathf.Max(28, Mathf.Floor(Mathf.Min(64, (h - 250) / 6f, (w - 40) / Board.MaxGridWidth)));
-            float mini = Mathf.Max(24, Mathf.Floor(Mathf.Min(40, cell * 0.6f)));
+            // Previews use the same tile treatment as the board, so they need a similar cell size.
+            float mini = Mathf.Max(48, Mathf.Floor(Mathf.Min(56, cell * 0.85f)));
             bool changed = portrait != _portrait || Math.Abs(cell - _cell) > 0.5f || Math.Abs(battleCell - _battleCell) > 0.5f;
             _portrait = portrait;
             _app.EnableInClassList("portrait", portrait);
@@ -453,6 +480,9 @@ namespace GridBattle.UI
             _statHp.text = $"HP {Math.Max(0, _run.hp)}/{Run.MaxHp(_run, GetDef)}";
             _statGold.text = $"{_run.gold} gold";
             _goldAmount.text = _run.gold.ToString();
+            UpdateBenchSell();
+            _runInventory.Clear();
+            _runInventory.Add(Panels.Inventory(_meta, _run.settled ? null : _run.materials));
             _statAct.text = Run.IsOver(_run) ? "Run over" : $"Act {_run.act} · {_run.step + 1}/{Run.StepsPerAct}";
             _statSize.text = $"{_run.board.grid.width}×{_run.board.grid.height}";
         }
@@ -465,17 +495,39 @@ namespace GridBattle.UI
             if (_inHub)
             {
                 Panels.HideOverlay(_overlay);
-                Panels.Hub(_hubScreen, _meta, _hubMsg, GetDef, _miniCell, new Panels.HubHandlers
+                Panels.Hub(_hubScreen, _meta, _hubMsg, GetDef, _hubSel, _forgeOpen, _forgeTab, new Panels.HubHandlers
                 {
+                    ToggleForge = () => { _forgeOpen = !_forgeOpen; _hubMsg = ""; Render(); },
+                    SetForgeTab = t => { _forgeTab = t; _hubMsg = ""; Render(); },
+                    SelectOwned = id =>
+                    {
+                        var layout = Meta.Layout(_meta, GetDef);
+                        int gi = layout.grid.items.FindIndex(p => p.defId == id);
+                        int bi = layout.bench.items.FindIndex(p => p.defId == id);
+                        _hubSel = new Panels.HubSelection
+                        {
+                            Owned = gi >= 0 ? new ItemRef(ContainerId.Grid, gi) : bi >= 0 ? new ItemRef(ContainerId.Bench, bi) : (ItemRef?)null,
+                        };
+                        _hubMsg = "";
+                        Render();
+                    },
                     StartAdventure = StartNewRun,
-                    SelectGear = (slot, id) => ApplyMeta(Meta.SelectGear(_meta, slot, id)),
-                    UnlockGear = (slot, id) => ApplyMeta(Meta.UnlockGear(_meta, slot, id)),
                     BuyUpgrade = id => ApplyMeta(Meta.BuyUpgrade(_meta, id)),
-                    UnlockItem = id => ApplyMeta(Meta.UnlockItem(_meta, id)),
+                    Craft = id => CraftAt(id, null, 0, 0),
+                    UpgradeGear = id => ApplyMeta(Meta.UpgradeGear(_meta, id, GetDef)),
+                    MakeBoard = MakeHubBoard,
+                    SelectLocked = id =>
+                    {
+                        _hubSel = new Panels.HubSelection { Locked = id };
+                        _hubMsg = "";
+                        Render();
+                    },
+                    ResetProgress = ResetProgress,
                     DevRenown = () =>
                     {
                         var m = _meta.Clone();
                         m.renown += 50;
+                        m.materials = Materials.Add(m.materials, Materials.Of(10, 10, 10, 3));
                         ApplyMeta((m, MetaFailure.None));
                     },
                 });
@@ -498,7 +550,7 @@ namespace GridBattle.UI
                 AnimateGrowth(_growFrom.Value);
                 _growFrom = null;
             }
-            if (!_portrait) Panels.CharacterInfo(_charInfo, _run, GetDef);
+            if (!_portrait) Panels.CharacterInfo(_charInfo, _run, GetDef, OpenSkills);
             RenderDetails();
 
 
@@ -520,26 +572,90 @@ namespace GridBattle.UI
                     Render();
                 });
 
-            bool pcShop = !_portrait && _run.phase == RunPhase.Shop;
-            Show(_mapView.Root, !pcShop);
-            Show(_shopArea, pcShop);
+            bool looting = _run.phase == RunPhase.Loot && _run.loot.Count > 0;
+            // PC: the shop and the reward choice take the map's place (where the enemy grid was in the fight).
+            bool pcCenter = !_portrait && (_run.phase == RunPhase.Shop || looting);
+            Show(_mapView.Root, !pcCenter);
+            Show(_shopArea, pcCenter);
             if (_run.phase == RunPhase.Shop) RenderShop();
-            else if (_portrait) Panels.Path(_path, _run, _pathSel, GetDef, _miniCell, pathHandlers);
-            else Panels.Encounter(_path, _run, mapSel.step, mapSel.index, GetDef, _miniCell, pathHandlers);
+            else
+            {
+                if (!looting) { _lootInspect = null; _lootMsg = ""; }
+                else if (_lootInspect >= _run.loot.Count) _lootInspect = null;
+                if (looting) Panels.LootInline(_portrait ? _loot : _shopArea, _run, GetDef, _portrait ? _miniCell : _cell, _lootInspect, _lootMsg, LootHandlers());
+                if (_portrait) Panels.Path(_path, _run, _pathSel, GetDef, _miniCell, pathHandlers);
+                else Panels.Encounter(_path, _run, mapSel.step, mapSel.index, GetDef, _miniCell, pathHandlers);
+            }
+            if (_portrait) Show(_loot, looting);
 
-            Show(_lootBanner, _run.phase == RunPhase.Loot && _lootDismissed);
-            RenderOverlay();
+            Panels.HideOverlay(_overlay);
+            if (_skillsOpen && !Run.IsOver(_run))
+                SkillPanel.Show(_overlay, _run, _skillSel, GetDef, new SkillPanel.Handlers
+                {
+                    Select = id => { _skillSel = id; Render(); },
+                    Buy = BuySkill,
+                    Close = () => { _skillsOpen = false; Render(); },
+                });
             bool canGrow = Board.CanGrow(_run.board);
             _growLeft.SetEnabled(canGrow);
             _growRight.SetEnabled(canGrow);
         }
 
+        /// <summary>Mousing over an item shows its details until the pointer leaves; the selected item's own tile is left alone.</summary>
+        private void ShowHover(Tile t)
+        {
+            if (_inBattle || t.Root.ClassListContains("selected")) return;
+            var target = _inHub ? _hubScreen.Q(className: "hub-details") : _details;
+            if (target == null || target.panel == null || !(target.userData is Action)) return;
+            Panels.ItemDetails(target, t.Def, t.Preview, null, t.Level);
+            target.AddToClassList("hover-preview");
+            _hoverTarget = target;
+            _hoverTile = t;
+        }
+
+        private void EndHover(Tile t)
+        {
+            if (t != _hoverTile || _hoverTarget == null) return;
+            var target = _hoverTarget;
+            _hoverTarget = null;
+            _hoverTile = null;
+            target.RemoveFromClassList("hover-preview");
+            if (target.userData is Action restore) restore();
+        }
+
+        private void OpenSkills()
+        {
+            if (_inBattle || _run == null || Run.IsOver(_run)) return;
+            _skillsOpen = true;
+            Render();
+        }
+
+        private void BuySkill(string id)
+        {
+            var (next, err) = Run.BuySkill(_run, id, GetDef);
+            if (err == SkillTree.Failure.None) Commit(next);
+            _skillSel = id;
+            Render();
+        }
+
         private void RenderDetails()
         {
+            _details.RemoveFromClassList("hover-preview");
             var shopItem = _shopInspect.HasValue && _run.HasShop && _shopInspect.Value < _run.shop.items.Count ? _run.shop.items[_shopInspect.Value] : null;
             if (shopItem != null)
             {
                 Panels.ItemDetails(_details, GetDef(shopItem.defId), null, $"Merchant's stock · {shopItem.price} gold");
+                return;
+            }
+            if (_lootInspect.HasValue && _run.phase == RunPhase.Loot && _lootInspect.Value < _run.loot.Count)
+            {
+                int li = _lootInspect.Value;
+                var o = _run.loot[li];
+                bool merges = Visuals.WouldMerge(_run.board, o.defId);
+                var take = Btn(merges ? "Take ^^" : "Take", "primary d-take", () => TakeLoot(li));
+                string note = (o.IsDrop ? $"Reward · dropped by {o.droppedBy}" : "Reward")
+                    + (merges ? " · merges with yours into Level 2" : "");
+                Panels.ItemDetails(_details, GetDef(o.defId), null, note, 1, take);
                 return;
             }
             if (_inspectEnemy.HasValue)
@@ -584,37 +700,40 @@ namespace GridBattle.UI
                 Inspect = i => { _shopInspect = i; _selected = null; _inspectEnemy = null; Render(); },
                 BuyItem = i => Attempt(Run.BuyItem(_run, i, GetDef), ok => { Commit(ok.Run); _selected = ok.Ref; _shopInspect = null; }),
                 Heal = () => Attempt(Run.BuyHeal(_run, GetDef), ok => Commit(ok.Run)),
-                Reroll = () => Attempt(Run.RerollShop(_run, Run.Pool(_run, Items.All), GetDef), ok => { Commit(ok.Run); _shopInspect = null; }),
                 Leave = () => { Commit(Run.LeaveShop(_run)); _shopInspect = null; _shopMsg = ""; Render(); },
             };
             if (_portrait) Panels.Shop(_path, _run, _shopInspect, _shopMsg, GetDef, handlers);
-            else Panels.ShopPc(_shopArea, _path, _run, _shopInspect, _shopMsg, GetDef, Mathf.Min(48, _cell * 0.66f), handlers);
+            else Panels.ShopPc(_shopArea, _path, _run, _shopInspect, _shopMsg, GetDef, _miniCell, handlers);
         }
 
-        private void RenderOverlay()
+        private void TakeLoot(int i) => FinishTakeLoot(i, Run.TakeLoot(_run, i, GetDef));
+
+        private void FinishTakeLoot(int i, (RunState run, ItemRef where)? t)
         {
-            // Let the grid-growth animation play before loot covers the board.
-            if (Time.unscaledTime < _holdOverlayUntil) Panels.HideOverlay(_overlay);
-            else if (_run.phase == RunPhase.Loot && _run.loot.Count > 0 && !_lootDismissed)
+            if (t == null)
             {
-                Panels.LootPick(_overlay, _run, GetDef, new Panels.LootHandlers
-                {
-                    Take = i =>
-                    {
-                        var t = Run.TakeLoot(_run, i, GetDef);
-                        if (t == null) return false;
-                        Commit(t.Value.run);
-                        _selected = t.Value.where;
-                        _inspectEnemy = null;
-                        Render();
-                        return true;
-                    },
-                    Skip = () => { Commit(Run.SkipLoot(_run)); Render(); },
-                    Rearrange = () => { _lootDismissed = true; Render(); },
-                });
+                _lootInspect = i;
+                _lootMsg = "No room for that. Rearrange or sell something first.";
+                Render();
+                return;
             }
-            else Panels.HideOverlay(_overlay);
+            Commit(t.Value.run);
+            _selected = t.Value.where;
+            _inspectEnemy = null;
+            _lootInspect = null;
+            _lootMsg = "";
+            Render();
         }
+
+        private Panels.LootHandlers LootHandlers() => new Panels.LootHandlers
+        {
+            Inspect = i => { _lootInspect = i; _lootMsg = ""; _selected = null; _inspectEnemy = null; _shopInspect = null; Render(); },
+            Take = TakeLoot,
+            Pass = () => { Commit(Run.PassLoot(_run)); _lootInspect = null; _lootMsg = ""; Render(); },
+            Dragger = i => new RewardDragger(_board, _run.loot[i].defId,
+                () => { _lootInspect = i; _lootMsg = ""; _selected = null; _inspectEnemy = null; _shopInspect = null; Render(); },
+                (c, x, y) => FinishTakeLoot(i, Run.TakeLootAt(_run, i, c, x, y, GetDef))),
+        };
 
         // ---------------------------------------------------------------------------
         // Actions
@@ -625,11 +744,64 @@ namespace GridBattle.UI
             switch (f)
             {
                 case MetaFailure.Renown: return "Not enough Renown.";
+                case MetaFailure.Materials: return "Not enough materials.";
                 case MetaFailure.Maxed: return "Already maxed.";
                 case MetaFailure.Owned: return "Already unlocked.";
                 case MetaFailure.Locked: return "Locked.";
+                case MetaFailure.NoRoom: return "No room there. Move something or drop it on an empty spot.";
                 default: return "";
             }
+        }
+
+        /// <summary>Landing-screen board: the starting grid and backpack, with drag and drop between them.</summary>
+        private BoardView MakeHubBoard(VisualElement startEl, VisualElement packEl)
+        {
+            var view = new BoardView(startEl, packEl, _dragLayer, GetDef);
+            var layout = Meta.Layout(_meta, GetDef);
+            if (_hubSel.Owned.HasValue && Board.GetItem(layout, _hubSel.Owned.Value) == null) _hubSel = new Panels.HubSelection();
+            view.Moved += result =>
+            {
+                _hubSel = new Panels.HubSelection { Owned = result.Ref };
+                ApplyMeta((Meta.SetLayout(_meta, result.State), MetaFailure.None));
+            };
+            view.Selected += r =>
+            {
+                _hubSel = new Panels.HubSelection { Owned = r };
+                _hubMsg = "";
+                Render();
+            };
+            view.Render(layout, _hubSel.Owned, Panels.HubCell);
+            return view;
+        }
+
+        /// <summary>Craft an item into the first free backpack spot (or the starting grid if the backpack is full), and select it.</summary>
+        private void CraftAt(string id, ContainerId? c, int x, int y)
+        {
+            var r = Meta.Craft(_meta, id, c, x, y, GetDef);
+            if (r.error == MetaFailure.None)
+            {
+                var placed = Meta.Layout(r.meta, GetDef);
+                int gi = placed.grid.items.FindIndex(p => p.defId == id);
+                int bi = placed.bench.items.FindIndex(p => p.defId == id);
+                _hubSel = new Panels.HubSelection
+                {
+                    Owned = gi >= 0 ? new ItemRef(ContainerId.Grid, gi) : bi >= 0 ? new ItemRef(ContainerId.Bench, bi) : (ItemRef?)null,
+                };
+            }
+            ApplyMeta(r);
+        }
+
+        /// <summary>Start over: a fresh profile and no saved run.</summary>
+        private void ResetProgress()
+        {
+            _meta = Meta.New();
+            SaveMeta();
+            ClearRun();
+            _hubSel = new Panels.HubSelection();
+            _forgeOpen = false;
+            _forgeTab = Panels.ForgeTab.Craft;
+            _hubMsg = "Progress reset.";
+            Render();
         }
 
         private void ApplyMeta((MetaState meta, MetaFailure error) r)
@@ -668,9 +840,9 @@ namespace GridBattle.UI
             // Resolve and save first: quitting mid-animation can't undo the outcome.
             var r = Run.ResolveFight(_run, node, GetDef, Run.Pool(_run, Items.All));
             Commit(r.Run);
-            _lootDismissed = false;
             Panels.HideOverlay(_overlay);
             _inBattle = true;
+            _skillsOpen = false;
             ShowScreen(ScreenId.Battle);
             int widthBefore = _run.board.grid.width - (r.Grew ? 1 : 0);
             _battle.Play(r.Result, new[] { r.Player, r.Enemy }, _battleCell, () =>
@@ -679,8 +851,6 @@ namespace GridBattle.UI
                 if (r.Grew)
                 {
                     _growFrom = widthBefore;
-                    _holdOverlayUntil = Time.unscaledTime + GrowAnimSeconds;
-                    _app.schedule.Execute(Render).StartingIn((long)(GrowAnimSeconds * 1000) + 30);
                 }
                 Render();
             });
@@ -696,7 +866,6 @@ namespace GridBattle.UI
             _inspectEnemy = null;
             _pathSel = -1; // picked after the move: the first reachable node
             _mapPeek = null;
-            _lootDismissed = false;
             Render();
         }
 
@@ -704,6 +873,11 @@ namespace GridBattle.UI
         {
             _inHub = true;
             _hubMsg = "";
+            // Camp opens fresh after a run: nothing in the details panel, forge closed.
+            _hubSel = new Panels.HubSelection();
+            _forgeOpen = false;
+            _skillsOpen = false;
+            _skillSel = null;
             ClearRun();
             Render();
         }
@@ -739,6 +913,20 @@ namespace GridBattle.UI
                 e.style.opacity = v < 0.15f ? v / 0.15f : v > 0.75f ? (1 - v) / 0.25f : 1f;
                 e.style.translate = new Translate(Length.Percent(-50), -18f * v);
             }).OnCompleted(() => toast.RemoveFromHierarchy());
+        }
+
+        private void UpdateBenchSell()
+        {
+            var item = _selected.HasValue && !Run.IsOver(_run) ? Board.GetItem(_run.board, _selected.Value) : null;
+            if (item == null)
+            {
+                _benchSell.text = "Sell: select an item";
+                _benchSell.SetEnabled(false);
+                return;
+            }
+            var def = ItemLevels.ForItem(item, GetDef);
+            _benchSell.text = $"Sell {def.Name}  ·  +{Run.SellPrice(def)} g";
+            _benchSell.SetEnabled(true);
         }
 
         private void SellSelected()

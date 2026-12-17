@@ -39,7 +39,7 @@ namespace GridBattle.Tests
                 {
                     (RunState run, ItemRef where)? taken = null;
                     for (int i = 0; i < run.loot.Count && taken == null; i++) taken = Run.TakeLoot(run, i, Items.Lookup);
-                    run = taken?.run ?? Run.SkipLoot(run);
+                    run = taken?.run ?? Run.PassLoot(run);
                 }
                 else if (run.phase == RunPhase.Shop) run = Run.LeaveShop(run);
                 else

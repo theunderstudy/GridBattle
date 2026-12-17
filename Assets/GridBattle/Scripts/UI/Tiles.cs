@@ -1,3 +1,4 @@
+using System;
 using UnityEngine.UIElements;
 
 namespace GridBattle.UI
@@ -8,17 +9,30 @@ namespace GridBattle.UI
         public readonly VisualElement Root;
         /// <summary>Charge overlay; null for items without a cooldown.</summary>
         public readonly VisualElement Fill;
+        public readonly ItemDef Def;
+        public readonly ItemPreview Preview;
+        public readonly int Level;
+
+        /// <summary>Mouse hover over any tile (not touch, not while a button is held): the controller previews it in the details panel.</summary>
+        public static Action<Tile> Hovered;
+        public static Action<Tile> Unhovered;
 
         /// <param name="def">The item's definition at its level (ItemLevels.ForItem).</param>
         /// <param name="preview">Effective stats in a loadout, for bonus damage; null shows base numbers.</param>
-        public Tile(ItemDef def, int x, int y, float cell, int cooldownMs = -1, int level = 1, ItemPreview preview = null)
+        public Tile(ItemDef def, int x, int y, float cell, int cooldownMs = -1, int level = 1, ItemPreview preview = null, bool square = false, bool upgrades = false)
         {
             // Board tiles show the cooldown after neighbours' charge-speed passives.
             if (cooldownMs < 0) cooldownMs = preview != null && preview.EffectiveCooldown > 0 ? preview.EffectiveCooldown : def.Cooldown;
             bool fasterCd = def.Cooldown > 0 && cooldownMs > 0 && cooldownMs < def.Cooldown;
             Root = Ui.El($"item {Visuals.CatClass(def)} {Visuals.RarityClass(def.Rarity)}");
-            if (def.W == 1 && def.H == 1) Root.AddToClassList("small");
-            Ui.SetRect(Root, x, y, def.W, def.H, cell);
+            Def = def; Preview = preview; Level = level;
+            Root.RegisterCallback<PointerEnterEvent>(e => { if (e.pointerType == PointerType.mouse && e.pressedButtons == 0) Hovered?.Invoke(this); });
+            Root.RegisterCallback<PointerLeaveEvent>(e => { if (e.pointerType == PointerType.mouse) Unhovered?.Invoke(this); });
+            // square: a one-cell card regardless of the item's footprint (gear picker).
+            // One cell tall (1x1, 2x1): compact header so the initials fit.
+            bool small = square || def.H == 1;
+            if (small) Root.AddToClassList("small");
+            Ui.SetRect(Root, x, y, square ? 1 : def.W, square ? 1 : def.H, cell);
             Root.tooltip = def.Name;
 
             if (def.Cooldown > 0)
@@ -27,21 +41,18 @@ namespace GridBattle.UI
                 Fill.pickingMode = PickingMode.Ignore;
                 Root.Insert(0, Fill);
             }
-            var icon = Ui.Lbl(Visuals.Glyph(def), "icon");
+            // Header: the name in small text, then the damage/effect badges under it.
+            var head = Ui.El("head");
+            head.pickingMode = PickingMode.Ignore;
             var name = Ui.Lbl(def.Name, "name");
-            icon.pickingMode = PickingMode.Ignore;
             name.pickingMode = PickingMode.Ignore;
+            head.Add(name);
+            Root.Add(head);
+            var icon = Ui.Lbl(Visuals.Glyph(def), "icon");
+            icon.pickingMode = PickingMode.Ignore;
             Root.Add(icon);
-            Root.Add(name);
-            if (cooldownMs > 0)
-            {
-                var cd = Ui.Lbl(Ui.Seconds(cooldownMs), fasterCd ? "cd buffed" : "cd");
-                cd.pickingMode = PickingMode.Ignore;
-                Root.Add(cd);
-                Root.AddToClassList("has-cd");
-            }
 
-            // Stat badges along the top edge, always visible.
+            // Stat badges under the name, always visible.
             var badges = Ui.El("stat-badges");
             badges.pickingMode = PickingMode.Ignore;
             foreach (var sb in Visuals.StatBadges(def, preview))
@@ -50,7 +61,15 @@ namespace GridBattle.UI
                 badge.pickingMode = PickingMode.Ignore;
                 badges.Add(badge);
             }
-            if (badges.childCount > 0) Root.Add(badges);
+            // Cooldown: bottom-left tab; on 1x1 tiles it joins the badge row so the initials fit.
+            if (cooldownMs > 0)
+            {
+                var cd = Ui.Lbl(Ui.Seconds(cooldownMs), (fasterCd ? "cd buffed" : "cd") + (small ? " inline" : ""));
+                cd.pickingMode = PickingMode.Ignore;
+                if (small) badges.Add(cd); else Root.Add(cd);
+                Root.AddToClassList("has-cd");
+            }
+            if (badges.childCount > 0) head.Add(badges);
 
             // Level pips, bottom right.
             var pips = Ui.El("level-pips");
@@ -62,6 +81,14 @@ namespace GridBattle.UI
                 pips.Add(pip);
             }
             Root.Add(pips);
+            // ^^: taking this item merges it into one you own (level up).
+            if (upgrades)
+            {
+                var up = Ui.Lbl("^^", "upgrade-mark");
+                up.pickingMode = PickingMode.Ignore;
+                Root.Add(up);
+                Root.AddToClassList("upgrades");
+            }
             if (level > 1) Root.AddToClassList("leveled");
             Root.tooltip = level > 1 ? $"{def.Name} (level {level})" : def.Name;
         }

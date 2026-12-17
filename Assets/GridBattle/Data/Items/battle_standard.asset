@@ -23,16 +23,19 @@ MonoBehaviour:
   minAct: 1
   usesPerBattle: 0
   bossOnly: 0
-  description: When an adjacent item fires, gain 4 Shield.
+  consumable: 0
+  description: When an adjacent item fires, gain 2 Shield.
   effects:
   - trigger: 2
     action: 1
-    amount: 4
+    amount: 2
     ms: 0
     pct: 0
     target: 0
     filterByTag: 0
     targetTag: 0
+    filterByTag2: 0
+    targetTag2: 0
     requireAdjacent: 0
     adjacentTag: 0
     threshold: 0

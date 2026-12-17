@@ -1,0 +1,240 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1cbef2a7cdef1994ea1875566049b64f, type: 3}
+  m_Name: SkillTree
+  m_EditorClassIdentifier: GridBattle.Content::GridBattle.Content.SkillTreeAsset
+  nodes:
+  - id: more_hp
+    displayName: More HP
+    branch: 0
+    keystone: 0
+    costs: 010000000100000001000000
+    effect: 1
+    values: 0a000000140000001e000000
+    description: +{0} Max HP.
+    condition: 0
+    conditionCount: 0
+    requires: []
+    position: {x: 0, y: 220}
+  - id: shield_gain
+    displayName: Bonus Shield Gain
+    branch: 3
+    keystone: 0
+    costs: 010000000100000001000000
+    effect: 2
+    values: 010000000200000003000000
+    description: Shield items give +{0} shield.
+    condition: 0
+    conditionCount: 0
+    requires:
+    - more_hp
+    position: {x: 200, y: 220}
+  - id: natural_damage
+    displayName: Natural Damage
+    branch: 0
+    keystone: 0
+    costs: 010000000100000001000000
+    effect: 3
+    values: 010000000200000003000000
+    description: Natural weapons deal +{0} damage.
+    condition: 0
+    conditionCount: 0
+    requires:
+    - more_hp
+    position: {x: 0, y: 440}
+  - id: duelist
+    displayName: Duelist
+    branch: 1
+    keystone: 0
+    costs: 020000000200000002000000
+    effect: 4
+    values: 320000004b00000064000000
+    description: With exactly one Blade, it deals +{0}% damage.
+    condition: 0
+    conditionCount: 0
+    requires:
+    - shield_gain
+    position: {x: 200, y: 110}
+  - id: keen_edge
+    displayName: Keen Edge
+    branch: 1
+    keystone: 0
+    costs: 020000000200000002000000
+    effect: 6
+    values: 0a000000140000001e000000
+    description: Blades get +{0}% crit chance.
+    condition: 0
+    conditionCount: 0
+    requires:
+    - shield_gain
+    position: {x: 400, y: 220}
+  - id: thorns
+    displayName: Thorns
+    branch: 0
+    keystone: 0
+    costs: 0200000002000000
+    effect: 7
+    values: 0200000004000000
+    description: While you have shield, enemies take {0} damage each time they hit
+      you.
+    condition: 0
+    conditionCount: 0
+    requires:
+    - shield_gain
+    - natural_damage
+    position: {x: 200, y: 440}
+  - id: resources
+    displayName: More Resources
+    branch: 0
+    keystone: 0
+    costs: 0200000002000000
+    effect: 16
+    values: 0a00000014000000
+    description: +{0}% chance of crafting materials from fights.
+    condition: 0
+    conditionCount: 0
+    requires:
+    - natural_damage
+    position: {x: 0, y: 550}
+  - id: shield_charge
+    displayName: Shields Charge Weapons
+    branch: 3
+    keystone: 0
+    costs: 0200000002000000
+    effect: 5
+    values: f4010000e8030000
+    description: When a Shield item fires, adjacent weapons charge {0}.
+    condition: 0
+    conditionCount: 0
+    requires:
+    - duelist
+    position: {x: 200, y: 0}
+  - id: blade_damage
+    displayName: Bonus Blade Damage
+    branch: 1
+    keystone: 0
+    costs: 020000000200000002000000
+    effect: 8
+    values: 010000000200000003000000
+    description: Blades deal +{0} damage.
+    condition: 0
+    conditionCount: 0
+    requires:
+    - keen_edge
+    position: {x: 400, y: 110}
+  - id: heal_between_fights
+    displayName: Heal Between Fights
+    branch: 0
+    keystone: 0
+    costs: 0200000002000000
+    effect: 9
+    values: 050000000a000000
+    description: Heal {0}% of Max HP after each win.
+    condition: 0
+    conditionCount: 0
+    requires:
+    - keen_edge
+    position: {x: 600, y: 220}
+  - id: overrun
+    displayName: Overrun
+    branch: 0
+    keystone: 0
+    costs: 0200000002000000
+    effect: 10
+    values: 0100000002000000
+    description: Every weapon deals +{0} damage for each Natural item on your grid.
+    condition: 1
+    conditionCount: 3
+    requires:
+    - keen_edge
+    position: {x: 400, y: 330}
+  - id: shield_wall
+    displayName: Shield Wall
+    branch: 3
+    keystone: 0
+    costs: 020000000200000002000000
+    effect: 15
+    values: 320000004b00000064000000
+    description: Shield items next to another Shield item give +{0}% shield.
+    condition: 2
+    conditionCount: 3
+    requires:
+    - thorns
+    position: {x: 200, y: 550}
+  - id: serrated
+    displayName: Serrated
+    branch: 1
+    keystone: 0
+    costs: 0200000002000000
+    effect: 14
+    values: 0100000002000000
+    description: Blades apply {0} Bleed when they fire.
+    condition: 0
+    conditionCount: 0
+    requires:
+    - overrun
+    - thorns
+    position: {x: 400, y: 440}
+  - id: bonus_xp
+    displayName: +1 XP From Fights
+    branch: 0
+    keystone: 0
+    costs: 02000000
+    effect: 17
+    values: 01000000
+    description: +{0} XP from every fight won.
+    condition: 0
+    conditionCount: 0
+    requires:
+    - resources
+    position: {x: 0, y: 660}
+  - id: martial_law
+    displayName: Martial Law
+    branch: 3
+    keystone: 0
+    costs: 03000000
+    effect: 11
+    values: e8030000
+    description: While you have no Natural or Magic items, each non-weapon item that
+      fires charges a random weapon {0}.
+    condition: 0
+    conditionCount: 0
+    requires:
+    - heal_between_fights
+    position: {x: 800, y: 220}
+  - id: call_of_the_wild
+    displayName: Call of the Wild
+    branch: 3
+    keystone: 0
+    costs: 03000000
+    effect: 13
+    values: 01000000
+    description: Natural weapons deal extra damage equal to the enemy's Bleed.
+    condition: 0
+    conditionCount: 0
+    requires:
+    - heal_between_fights
+    - overrun
+    position: {x: 600, y: 330}
+  - id: dancing_blades
+    displayName: Dancing Blades
+    branch: 1
+    keystone: 0
+    costs: 03000000
+    effect: 12
+    values: f4010000
+    description: When a Blade fires, adjacent Blades are hasted for {0}.
+    condition: 3
+    conditionCount: 2
+    requires:
+    - martial_law
+    position: {x: 800, y: 110}

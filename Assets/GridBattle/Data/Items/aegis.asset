@@ -18,21 +18,24 @@ MonoBehaviour:
   height: 2
   tags: 04000000
   rarity: 2
-  cooldownMs: 5000
+  cooldownMs: 5300
   price: 10
   minAct: 2
   usesPerBattle: 0
   bossOnly: 0
-  description: Gain 18 Shield. Charge adjacent Weapons by 1.5s.
+  consumable: 0
+  description: Gain 6 Shield. Charge adjacent Weapons by 1.5s.
   effects:
   - trigger: 0
     action: 1
-    amount: 18
+    amount: 6
     ms: 0
     pct: 0
     target: 0
     filterByTag: 0
     targetTag: 0
+    filterByTag2: 0
+    targetTag2: 0
     requireAdjacent: 0
     adjacentTag: 0
     threshold: 0
@@ -49,6 +52,8 @@ MonoBehaviour:
     target: 4
     filterByTag: 1
     targetTag: 0
+    filterByTag2: 0
+    targetTag2: 0
     requireAdjacent: 0
     adjacentTag: 0
     threshold: 0

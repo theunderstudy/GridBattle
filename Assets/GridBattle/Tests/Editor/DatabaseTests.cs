@@ -25,6 +25,7 @@ namespace GridBattle.Tests
         {
             Items.ResetToDefaults();
             Enemies.ResetToDefaults();
+            Skills.ResetToDefaults();
         }
 
         [Test]
@@ -64,12 +65,28 @@ namespace GridBattle.Tests
         }
 
         [Test]
+        public void DatabaseItemsMatchTheBuiltInTagsAndTuning()
+        {
+            // The game plays the database, so tag and tuning changes must reach the assets, not just Items.cs.
+            foreach (var d in Items.Defaults)
+            {
+                var a = Items.Get(d.Id);
+                CollectionAssert.AreEquivalent(d.Tags, a.Tags, $"{d.Id} tags");
+                Assert.AreEqual(d.Consumable, a.Consumable, $"{d.Id} consumable");
+            }
+            Assert.AreEqual(15, Items.Get("wolf_tail").Effects[0].Action.Pct);
+            Assert.AreEqual(1000, Items.Get("ring_of_haste").Effects[0].Action.Ms);
+            var trophy = Items.Get("hunters_trophy").Effects[0];
+            Assert.AreEqual((Tag?)Tag.Weapon, trophy.TargetTag);
+            Assert.AreEqual((Tag?)Tag.Natural, trophy.TargetTag2);
+        }
+
+        [Test]
         public void CodeReferencedContentExists()
         {
-            Assert.IsTrue(Enemies.All.Any(e => e.Id == Enemies.FirstFight), "the opening fight is missing");
-            foreach (var slot in MetaData.GearSlots)
-                foreach (var id in slot.Options.Where(o => o != "")) Assert.IsTrue(Items.Exists(id), $"gear option {id}");
-            foreach (var (id, _) in MetaData.ItemUnlocks) Assert.IsTrue(Items.Exists(id), $"unlock {id}");
+            foreach (var id in Enemies.OpeningFights) Assert.IsTrue(Enemies.All.Any(e => e.Id == id), $"opening fight {id} is missing");
+            foreach (var id in MetaData.FreeItems) Assert.IsTrue(Items.Exists(id), $"free item {id}");
+            foreach (var u in MetaData.Unlocks) Assert.IsTrue(Items.Exists(u.ItemId), $"unlock {u.ItemId}");
         }
 
         [Test]

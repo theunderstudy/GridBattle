@@ -114,9 +114,11 @@ namespace GridBattle.UI
             {
                 case ActionType.Damage: return "dmg";
                 case ActionType.Shield: return "shield";
-                case ActionType.Heal: return "heal";
+                case ActionType.Heal:
+                case ActionType.HealPerBleed: return "heal";
                 case ActionType.Burn: return "burn";
                 case ActionType.Poison: return "poison";
+                case ActionType.Bleed: return "bleed";
                 case ActionType.Haste:
                 case ActionType.Slow:
                 case ActionType.Freeze:
@@ -160,6 +162,16 @@ namespace GridBattle.UI
                     amount[ActionType.Damage] += p.BonusDamage;
                     buffed.Add(ActionType.Damage);
                 }
+                if (p.DamagePct != 0 && amount.ContainsKey(ActionType.Damage))
+                {
+                    amount[ActionType.Damage] = JsMath.Round(amount[ActionType.Damage] * (100 + p.DamagePct) / 100.0);
+                    buffed.Add(ActionType.Damage);
+                }
+                if ((p.BonusShield != 0 || p.ShieldPct != 0) && amount.ContainsKey(ActionType.Shield))
+                {
+                    amount[ActionType.Shield] = JsMath.Round((amount[ActionType.Shield] + p.BonusShield) * (100 + p.ShieldPct) / 100.0);
+                    buffed.Add(ActionType.Shield);
+                }
             }
 
             var list = new System.Collections.Generic.List<StatBadge>();
@@ -176,7 +188,7 @@ namespace GridBattle.UI
                 {
                     var a = e.Action;
                     if (a.Type == ActionType.MaxHp) list.Add(new StatBadge { Text = "+" + a.Amount, Kind = "heal" });
-                    else if (a.Type == ActionType.BonusDamage) list.Add(new StatBadge { Text = "+" + a.Amount, Kind = "dmg" });
+                    else if (a.Type == ActionType.BonusDamage || a.Type == ActionType.FadingBonusDamage) list.Add(new StatBadge { Text = "+" + a.Amount, Kind = "dmg" });
                     else if (a.Type == ActionType.Crit) list.Add(new StatBadge { Text = a.Pct + "%", Kind = "dmg" });
                     else if (a.Type == ActionType.ChargeSpeed) list.Add(new StatBadge { Text = a.Pct + "%", Kind = "time" });
                     else if (a.Type == ActionType.GrantOnFire && a.Granted != null && a.Granted.Amount > 0)
@@ -200,6 +212,7 @@ namespace GridBattle.UI
                 case ActionType.Cleanse: return "Remove all Burn and Poison";
                 case ActionType.Burn: return $"Apply {a.Amount} Burn";
                 case ActionType.Poison: return $"Apply {a.Amount} Poison";
+                case ActionType.Bleed: return $"Apply {a.Amount} Bleed";
                 case ActionType.Haste: return $"Haste for {Ui.Seconds(a.Ms)}";
                 case ActionType.Slow: return $"Slow for {Ui.Seconds(a.Ms)}";
                 case ActionType.Freeze: return $"Freeze for {Ui.Seconds(a.Ms)}";
@@ -209,6 +222,8 @@ namespace GridBattle.UI
                 case ActionType.Crit: return $"+{a.Pct}% crit chance";
                 case ActionType.MaxHp: return $"+{a.Amount} Max HP";
                 case ActionType.GrantOnFire: return DescribeAction(a.Granted);
+                case ActionType.HealPerBleed: return $"Heal {a.Amount} per enemy Bleed";
+                case ActionType.FadingBonusDamage: return $"+{a.Amount} damage, -1 per fire";
                 default: return a.Type.ToString();
             }
         }
@@ -221,6 +236,7 @@ namespace GridBattle.UI
                 case Trigger.OnBattleStart: return "BATTLE START";
                 case Trigger.OnAdjacentFire: return "NEIGHBOUR FIRES";
                 case Trigger.OnLowHP: return "LOW HP";
+                case Trigger.OnAllyTrigger: return "ALLY TRIGGERS";
                 default: return "PASSIVE";
             }
         }

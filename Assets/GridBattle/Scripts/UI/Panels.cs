@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System;
 using System.Linq;
 using UnityEngine.UIElements;
@@ -8,6 +9,7 @@ namespace GridBattle.UI
     /// <summary>Stateless builders for the side panels, overlays and full screens. Each one rebuilds its root.</summary>
     public static class Panels
     {
+        /// <summary>Size of the one-cell item tiles in the landing gear picker.</summary>
         // ---------------------------------------------------------------------------
         // Path
         // ---------------------------------------------------------------------------
@@ -58,7 +60,7 @@ namespace GridBattle.UI
                 else if (node.type == NodeType.Shop)
                 {
                     body.Add(Lbl("Merchant", "c-name"));
-                    body.Add(Lbl("Buy items, heal, reroll", "c-sub"));
+                    body.Add(Lbl("Buy items, heal", "c-sub"));
                 }
                 else
                 {
@@ -106,7 +108,7 @@ namespace GridBattle.UI
 
             var head = El("enc-head");
             head.Add(Lbl(Visuals.NodeGlyph(node.type), "map-node enc-icon type-" + node.type.ToString().ToLowerInvariant()));
-            var title = El(null);
+            var title = El("enc-title");
             head.Add(title);
             root.Add(head);
 
@@ -120,7 +122,7 @@ namespace GridBattle.UI
             else if (node.type == NodeType.Shop)
             {
                 title.Add(Lbl("Merchant", "title"));
-                title.Add(Lbl("Buy items, heal, reroll stock.", "muted wrap"));
+                title.Add(Lbl("Buy items and heal.", "muted wrap"));
             }
             else
             {
@@ -138,8 +140,18 @@ namespace GridBattle.UI
                 title.Add(Lbl(def.Name, "title"));
                 title.Add(Lbl(tier, "enc-tier tier-" + def.Tier.ToString().ToLowerInvariant()));
                 var stats = El("enc-stats");
-                stats.Add(Lbl($"HP {enemy.Hp}", "chip enc-hp"));
+                stats.Add(Lbl($"HP {Battle.Preview(enemy, getDef).MaxHp}", "chip enc-hp")); // full HP, item bonuses included
                 stats.Add(Lbl($"+{Run.GoldForWin(def.Tier, act) + (run.mods?.goldPerWinBonus ?? 0)} gold", "chip enc-gold"));
+                var possible = Materials.Possible(def.Id, def.Tier, act);
+                foreach (var m in Materials.All)
+                {
+                    int n = Materials.Get(possible, m);
+                    if (n <= 0) continue;
+                    int pct = m == Material.Gem ? Materials.GemChance(def.Tier, act) : Materials.DropChance(def.Tier, act);
+                    var chip = Lbl($"+{n} {Materials.Name(m, n)}" + (pct < 100 ? $" · {pct}%" : ""), "chip enc-mat mat-" + m.ToString().ToLowerInvariant());
+                    chip.tooltip = pct < 100 ? $"{pct}% chance to drop on a win" : "Always drops on a win";
+                    stats.Add(chip);
+                }
                 root.Add(stats);
                 var prev = El("enemy-preview");
                 prev.Add(GridDraw.Mini(enemy.Grid, getDef, miniCell, idx => h.InspectEnemyItem(enemy, idx)));
@@ -150,16 +162,39 @@ namespace GridBattle.UI
             {
                 bool locked = run.phase != RunPhase.Map;
                 bool reachable = Run.CanReach(run, node);
-                string label = !reachable ? "Out of reach" : node.type == NodeType.Rest ? "Rest" : node.type == NodeType.Shop ? "Visit merchant" : $"Fight {enemy?.Name}";
-                var go = Btn(label, "primary go-btn", () => h.Go(node));
+                string label = !reachable ? "Out of reach" : node.type == NodeType.Rest ? "Rest ▶" : node.type == NodeType.Shop ? "Visit ▶" : "Fight ▶";
+                // Sits in the header, to the right of the encounter's name.
+                var go = Btn(label, "primary go-btn enc-go", () => h.Go(node));
                 go.SetEnabled(!locked && reachable);
-                root.Add(go);
+                head.Add(go);
                 if (locked) root.Add(Lbl("Choose your loot first.", "notice"));
             }
         }
 
+        /// <summary>A row of material chips ("2 Wood" "1 Metal"), or a muted note when the bag is empty.</summary>
+        public static VisualElement MaterialRow(int[] bag, string classes, string emptyText = null, string prefix = "")
+        {
+            var row = El("mat-row " + (classes ?? ""));
+            foreach (var m in Materials.All)
+            {
+                int n = Materials.Get(bag, m);
+                if (n > 0) row.Add(Lbl($"{prefix}{n} {Materials.Name(m, n)}", "chip mat-chip mat-" + m.ToString().ToLowerInvariant()));
+            }
+            if (row.childCount == 0 && emptyText != null) row.Add(Lbl(emptyText, "muted"));
+            return row;
+        }
+
+        /// <summary>A weapon upgrade's cost: a Renown chip, then the material chips.</summary>
+        private static VisualElement UpgradeCostRow(MetaState meta, string id)
+        {
+            var row = MaterialRow(Meta.NextGearUpgradeCost(meta, id), null);
+            int? renown = Meta.NextGearUpgradeRenown(meta, id);
+            if (renown != null) row.Insert(0, Lbl($"{renown} Renown", "chip mat-chip mat-renown"));
+            return row;
+        }
+
         /// <summary>PC character card: portrait, name, HP bar and the numbers that carry into the next fight.</summary>
-        public static void CharacterInfo(VisualElement root, RunState run, DefLookup getDef)
+        public static void CharacterInfo(VisualElement root, RunState run, DefLookup getDef, Action openSkills = null)
         {
             root.Clear();
             var kit = MetaData.Warrior;
@@ -187,6 +222,14 @@ namespace GridBattle.UI
             Stat("WINS", run.stats.fightsWon.ToString());
             Stat("HEAL/WIN", $"{JsMath.Round((run.mods?.postWinHeal ?? Run.PostWinHeal) * 100)}%");
             root.Add(stats);
+            root.Add(MaterialRow(run.materials, "char-mats", "Materials this run: none yet"));
+            if (openSkills != null)
+            {
+                bool ready = SkillPanel.AnyAffordable(run, getDef);
+                var btn = Btn($"Skill tree · {run.xp} XP", "char-skills-btn" + (ready ? " ready" : ""), openSkills);
+                btn.tooltip = ready ? "You can learn a skill" : "Win fights to earn XP";
+                root.Add(El("char-skills", btn));
+            }
         }
 
         // ---------------------------------------------------------------------------
@@ -196,7 +239,7 @@ namespace GridBattle.UI
         public sealed class ShopHandlers
         {
             public Action<int> Inspect, BuyItem;
-            public Action Heal, Reroll, Leave;
+            public Action Heal, Leave;
         }
 
         public static string ShopError(ShopFailure f)
@@ -241,9 +284,8 @@ namespace GridBattle.UI
             int healCost = Run.HealServiceCost(run);
             var heal = Btn(shop.healUsed ? "Healed" : $"Heal +{healAmt} HP · {healCost} g", "svc", () => h.Heal());
             heal.SetEnabled(!shop.healUsed && run.gold >= healCost && healAmt > 0);
-            var reroll = Btn($"Reroll items · {Run.RerollCost(shop)} g", "svc last", () => h.Reroll());
-            reroll.SetEnabled(run.gold >= Run.RerollCost(shop));
-            root.Add(El("services", heal, reroll));
+            heal.AddToClassList("last");
+            root.Add(El("services", heal));
 
             root.Add(Lbl(message, "shop-msg"));
             root.Add(Btn("Leave shop ▶", "primary go-btn", () => h.Leave()));
@@ -253,6 +295,19 @@ namespace GridBattle.UI
         /// PC merchant, shown in the map area: stock laid out as item tiles at their real size,
         /// each with its price underneath. Services go in the side panel. Click a tile to inspect it.
         /// </summary>
+        /// <summary>
+        /// The largest cell size (up to <paramref name="cell"/>) that fits every shop item on one row. A slot is the
+        /// tile (or the price button, if wider) plus its padding, border and margin.
+        /// </summary>
+        private static float ShelfCell(List<int> widths, float avail, float cell)
+        {
+            if (float.IsNaN(avail) || avail <= 0) return cell;
+            const float chrome = 2 * 5 + 2 * 2 + 2 * 4, minSlot = 52;
+            for (float c = cell; c > 28; c -= 1)
+                if (widths.Sum(w => Math.Max(w * c + 4, minSlot) + chrome) <= avail - 8) return c;
+            return 28;
+        }
+
         public static void ShopPc(VisualElement root, VisualElement side, RunState run, int? inspected, string message, DefLookup getDef, float cell, ShopHandlers h)
         {
             root.Clear();
@@ -266,6 +321,7 @@ namespace GridBattle.UI
             root.Add(head);
 
             var shelf = El("shop-shelf");
+            cell = ShelfCell(shop.items.Select(o => getDef(o.defId).W).ToList(), root.contentRect.width, cell);
             for (int i = 0; i < shop.items.Count; i++)
             {
                 var o = shop.items[i];
@@ -274,7 +330,7 @@ namespace GridBattle.UI
                 var slot = El("shop-slot" + (o.sold ? " sold" : "") + (inspected == i ? " inspected" : ""));
                 var box = El("container mini shop-box");
                 GridDraw.Cells(box, def.W, def.H, cell);
-                var tile = new Tile(def, 0, 0, cell);
+                var tile = new Tile(def, 0, 0, cell, upgrades: !o.sold && Visuals.WouldMerge(run.board, o.defId));
                 tile.Root.RegisterCallback<ClickEvent>(_ => h.Inspect(index));
                 box.Add(tile.Root);
                 box.RegisterCallback<ClickEvent>(_ => h.Inspect(index));
@@ -294,10 +350,9 @@ namespace GridBattle.UI
             int healCost = Run.HealServiceCost(run);
             var heal = Btn(shop.healUsed ? "Healed" : $"Heal +{healAmt} HP · {healCost} g", "svc", () => h.Heal());
             heal.SetEnabled(!shop.healUsed && run.gold >= healCost && healAmt > 0);
-            var reroll = Btn($"Reroll items · {Run.RerollCost(shop)} g", "svc last", () => h.Reroll());
-            reroll.SetEnabled(run.gold >= Run.RerollCost(shop));
+            heal.AddToClassList("last");
             side.Add(Lbl("SERVICES", "zone-label"));
-            side.Add(El("services", heal, reroll));
+            side.Add(El("services", heal));
 
             if (!string.IsNullOrEmpty(message)) root.Add(Lbl(message, "shop-msg"));
         }
@@ -332,7 +387,8 @@ namespace GridBattle.UI
                 if (eff != def.Cooldown) cd.AddToClassList("buffed");
                 chips.Add(cd);
             }
-            if (def.UsesPerBattle > 0) chips.Add(Lbl($"{def.UsesPerBattle}× per battle", "chip"));
+            if (def.Consumable) chips.Add(Lbl("Used up when it fires", "chip"));
+            else if (def.UsesPerBattle > 0) chips.Add(Lbl($"{def.UsesPerBattle}× per battle", "chip"));
             root.Add(chips);
             if (!string.IsNullOrEmpty(def.Description)) root.Add(Lbl(def.Description, "wrap d-desc"));
 
@@ -341,9 +397,14 @@ namespace GridBattle.UI
             {
                 string text = Visuals.DescribeAction(e.Action);
                 var line = El("effect");
-                if (e.Action.Type == ActionType.Damage && p != null && p.BonusDamage != 0)
+                if (e.Action.Type == ActionType.Damage && p != null && (p.BonusDamage != 0 || p.DamagePct != 0))
                 {
-                    text = $"Deal {e.Action.Amount + p.BonusDamage} damage";
+                    text = $"Deal {JsMath.Round((e.Action.Amount + p.BonusDamage) * (100 + p.DamagePct) / 100.0)} damage";
+                    line.AddToClassList("buffed");
+                }
+                else if (e.Action.Type == ActionType.Shield && p != null && (p.BonusShield != 0 || p.ShieldPct != 0))
+                {
+                    text = $"Gain {JsMath.Round((e.Action.Amount + p.BonusShield) * (100 + p.ShieldPct) / 100.0)} Shield";
                     line.AddToClassList("buffed");
                 }
                 line.Add(Lbl(Visuals.TriggerLabel(e.Trigger), "trig"));
@@ -353,7 +414,10 @@ namespace GridBattle.UI
             if (p != null)
             {
                 var bonuses = new System.Collections.Generic.List<string>();
-                if (p.BonusDamage != 0) bonuses.Add($"+{p.BonusDamage} damage from neighbours");
+                if (p.BonusDamage != 0) bonuses.Add($"+{p.BonusDamage} damage from neighbours and skills");
+                if (p.DamagePct != 0) bonuses.Add($"+{p.DamagePct}% damage from skills");
+                if (p.BonusShield != 0) bonuses.Add($"+{p.BonusShield} shield from skills");
+                if (p.ShieldPct != 0) bonuses.Add($"+{p.ShieldPct}% shield from skills");
                 if (p.SpeedPct != 0) bonuses.Add($"+{p.SpeedPct}% charge speed from neighbours");
                 int selfCrit = def.Effects.Where(e => e.Trigger == Trigger.Passive && e.Action.Type == ActionType.Crit &&
                                                      (e.Target == Target.ThisItem || e.Target == Target.Default)).Sum(e => e.Action.Pct);
@@ -388,44 +452,57 @@ namespace GridBattle.UI
 
         public sealed class LootHandlers
         {
-            /// <summary>Return false if the item didn't fit anywhere.</summary>
-            public Func<int, bool> Take;
-            public Action Skip, Rearrange;
+            public Action<int> Inspect, Take;
+            public Action Pass;
+            /// <summary>Makes a reward tile draggable onto the board (tap inspects it).</summary>
+            public Func<int, IManipulator> Dragger;
         }
 
-        public static void LootPick(VisualElement overlay, RunState run, DefLookup getDef, LootHandlers h)
+        /// <summary>Loot choice drawn in place (where the map was), not as a modal: the rewards sit on one
+        /// grid as real-shaped tiles. Click to inspect in the item panel; Take adds it, or drag it onto the board.</summary>
+        public static void LootInline(VisualElement root, RunState run, DefLookup getDef, float cell, int? inspected, string message, LootHandlers h)
         {
-            overlay.Clear();
-            var card = Modal("loot");
-            card.Add(Lbl("Loot: choose one", "modal-title"));
-            var msg = Lbl("", "loot-msg");
-            var list = El("loot-cards");
+            root.Clear();
+            var card = El("loot-inline");
+            var take = Btn("Take", "primary loot-take", () => { if (inspected.HasValue) h.Take(inspected.Value); });
+            take.SetEnabled(inspected.HasValue);
+            if (inspected.HasValue) take.text = $"Take {getDef(run.loot[inspected.Value].defId).Name}";
+            card.Add(El("loot-head", Lbl("Victory! Choose your reward", "loot-title"), El("spacer"), take,
+                Btn("Pass", "loot-skip", () => h.Pass())));
+            if (run.lastXp > 0)
+                card.Add(Lbl($"+{run.lastXp} XP · {run.xp} to spend on the skill tree", "loot-xp"));
+            if (!Materials.IsEmpty(run.lastMaterials))
+                card.Add(El("loot-mats", Lbl("Materials found:", "muted"), MaterialRow(run.lastMaterials, null, null, "+")));
+            if (run.lastConsumed != null && run.lastConsumed.Count > 0)
+                card.Add(Lbl("Used up: " + string.Join(", ", run.lastConsumed), "loot-used"));
+            card.Add(Lbl("Click a reward to inspect it, or drag it onto your grid or bench. ^^ upgrades an item you own.", "muted loot-sub"));
+
+            // One grid, items side by side with a free column between them.
+            int width = 0, height = 1;
+            foreach (var o in run.loot)
+            {
+                var d = getDef(o.defId);
+                width += d.W;
+                height = Math.Max(height, d.H);
+            }
+            width += Math.Max(0, run.loot.Count - 1);
+            height = Math.Max(height, 2);
+            var grid = El("container loot-grid");
+            GridDraw.Cells(grid, width, height, cell);
+            int x = 0;
             for (int i = 0; i < run.loot.Count; i++)
             {
                 var o = run.loot[i];
                 var def = getDef(o.defId);
-                int index = i;
-                var c = Btn("", "loot-card " + Visuals.RarityClass(def.Rarity) + (i == run.loot.Count - 1 ? " last" : ""), null);
-                c.clicked += () =>
-                {
-                    if (!h.Take(index)) msg.text = "No room for that. Rearrange or discard something first.";
-                };
-                c.Add(Lbl(Visuals.Glyph(def), "l-icon " + Visuals.CatClass(def)));
-                var body = El("l-body");
-                body.Add(Lbl(def.Name, "l-name"));
-                body.Add(Lbl($"{def.Rarity} · {def.W}×{def.H}", "rarity-label " + Visuals.RarityClass(def.Rarity)));
-                body.Add(Lbl(def.Description, "l-desc"));
-                if (Visuals.WouldMerge(run.board, o.defId)) body.Add(Lbl("MERGES WITH YOURS: LEVEL 2", "l-merge"));
-                if (o.IsDrop) body.Add(Lbl($"DROPPED BY {o.droppedBy.ToUpperInvariant()}", "l-drop"));
-                c.Add(body);
-                list.Add(c);
+                var tile = new Tile(def, x, 0, cell, upgrades: Visuals.WouldMerge(run.board, o.defId));
+                if (inspected == i) tile.Root.AddToClassList("selected");
+                tile.Root.AddManipulator(h.Dragger(i));
+                grid.Add(tile.Root);
+                x += def.W + 1;
             }
-            card.Add(list);
-            card.Add(msg);
-            card.Add(El("modal-row", Btn("Rearrange first", null, () => h.Rearrange()),
-                Btn($"Skip (+{Run.SkipLootGold} gold)", "last", () => h.Skip())));
-            overlay.Add(card);
-            Show(overlay, true);
+            card.Add(El("loot-grid-wrap", grid));
+            card.Add(Lbl(message ?? "", "loot-msg"));
+            root.Add(card);
         }
 
         public static void HideOverlay(VisualElement overlay)
@@ -455,6 +532,7 @@ namespace GridBattle.UI
             Stat("Act reached", run.act, true);
             card.Add(stats);
             if (run.settled) card.Add(Lbl($"+{run.renownEarned} Renown", "summary-renown"));
+            if (run.settled && !Materials.IsEmpty(run.materials)) card.Add(MaterialRow(run.materials, "summary-mats", null, "+"));
             card.Add(Lbl("FINAL BUILD", "zone-label"));
             card.Add(GridDraw.Mini(run.board.grid, getDef, miniCell));
             card.Add(Btn("Continue to camp", "primary wide", onContinue));
@@ -468,11 +546,33 @@ namespace GridBattle.UI
         public sealed class HubHandlers
         {
             public Action DevRenown;
+            /// <summary>Erase all progress (Renown, materials, crafted items, upgrades, stats). Asked to confirm first.</summary>
+            public Action ResetProgress;
             public Action<string> StartAdventure;
-            public Action<int, string> SelectGear, UnlockGear;
             public Action<UpgradeId> BuyUpgrade;
-            public Action<string> UnlockItem;
+            /// <summary>Craft a locked item into the first free backpack spot; upgrade an owned weapon.</summary>
+            public Action<string> Craft, UpgradeGear;
+            /// <summary>Build a drag-and-drop view over the starting grid (Grid) and backpack (Bench) elements.</summary>
+            public Func<VisualElement, VisualElement, BoardView> MakeBoard;
+            /// <summary>Select a not-yet-crafted item (Craft tab) to show it in the details panel.</summary>
+            public Action<string> SelectLocked;
+            /// <summary>Open or close the forge menu; switch its tab; select an owned item by id (upgrade list).</summary>
+            public Action ToggleForge;
+            public Action<ForgeTab> SetForgeTab;
+            public Action<string> SelectOwned;
         }
+
+        public enum ForgeTab { Craft, Upgrade, Renown }
+
+        /// <summary>What's selected on the landing screen: an owned item on the board, or a not-yet-crafted item in the forge.</summary>
+        public sealed class HubSelection
+        {
+            public ItemRef? Owned;
+            public string Locked;
+        }
+
+        /// <summary>Hub grid cell size: a 6-wide backpack fits the left column, and 1×1 tiles keep their initials.</summary>
+        public const float HubCell = 52;
 
         private static VisualElement Section(string title, string hint)
         {
@@ -481,13 +581,30 @@ namespace GridBattle.UI
             return s;
         }
 
+        /// <summary>Small bar of what the profile holds: Renown, then each material (zeros dimmed). extra adds materials not yet banked (found this run).</summary>
+        public static VisualElement Inventory(MetaState meta, int[] extra = null)
+        {
+            var bar = El("inventory-bar");
+            bar.Add(Lbl($"{meta.renown} Renown", "inv-item inv-renown"));
+            var bag = extra == null ? meta.materials : Materials.Add(meta.materials, extra);
+            foreach (var m in Materials.All)
+            {
+                int n = Materials.Get(bag, m);
+                bar.Add(Lbl($"{n} {Materials.Name(m, n)}", "inv-item mat-" + m.ToString().ToLowerInvariant() + (n == 0 ? " inv-zero" : "")));
+            }
+            return bar;
+        }
+
         /// <summary>
-        /// Landing screen: pick starting gear (left), choose an adventure (centre), buy upgrades and unlocks (right).
+        /// Landing screen. Left: inventory and the backpack of owned items. Centre: adventures, then the Warrior's
+        /// starting grid; while the forge is open, the forge menu (Craft, Upgrade, Renown tabs) covers it. Right: the
+        /// Forge button, then details of the selected item. Drag items between the backpack and starting grid.
         /// Stacks into one column in portrait.
         /// </summary>
-        public static void Hub(VisualElement root, MetaState meta, string message, DefLookup getDef, float miniCell, HubHandlers h)
+        public static void Hub(VisualElement root, MetaState meta, string message, DefLookup getDef, HubSelection sel,
+            bool forgeOpen, ForgeTab tab, HubHandlers h)
         {
-            // Reuse the scroll view so re-rendering (picking gear, buying upgrades) keeps the scroll position.
+            // Reuse the scroll view so re-rendering (dragging, crafting, upgrades) keeps the scroll position.
             var scroll = root.Q<ScrollView>(className: "hub-scroll");
             if (scroll == null)
             {
@@ -499,104 +616,227 @@ namespace GridBattle.UI
             else scroll.Clear();
             var wrap = El("hub landing");
 
-            var st = meta.stats;
-            wrap.Add(El("hub-head",
-                El(null, Lbl("Grid Battle", "hub-title"),
-                    Lbl($"Runs {st.runs} · Wins {st.wins} · Best act {(st.bestAct > 0 ? st.bestAct.ToString() : "–")}", "muted")),
-                Lbl($"{meta.renown} Renown", "renown")));
-            wrap.Add(Lbl(message ?? "", "hub-msg"));
+            // Only shown when there's something to say (e.g. "Not enough materials.").
+            if (!string.IsNullOrEmpty(message)) wrap.Add(Lbl(message, "hub-msg"));
 
             var cols = El("landing-cols");
+            var startEl = El("container start-grid");
+            var packEl = El("container backpack-grid");
 
-            // ---- gear ----
-            var gear = El("panel landing-col gear-col");
-            var kit = MetaData.Warrior;
-            gear.Add(Lbl("YOUR GEAR", "hs-label"));
-            gear.Add(Lbl(kit.Name, "hs-name"));
-            gear.Add(El("gear-preview", GridDraw.Mini(new ItemGrid(3, 3, Meta.Kit(meta)), getDef, Math.Max(miniCell, 44))));
-            for (int slot = 0; slot < MetaData.GearSlots.Length; slot++)
-            {
-                var def = MetaData.GearSlots[slot];
-                string chosen = Meta.Gear(meta, slot);
-                gear.Add(Lbl(def.Name.ToUpperInvariant(), "zone-label gear-slot-label"));
-                var row = El("gear-options");
-                foreach (var id in def.Options)
-                {
-                    bool empty = string.IsNullOrEmpty(id);
-                    var item = empty ? null : getDef(id);
-                    bool available = Meta.GearAvailable(meta, slot, id);
-                    int cost = def.CostOf(id);
-                    int s2 = slot;
-                    string itemId = id;
-                    var b = Btn("", "gear-opt " + (empty ? "gear-empty" : Visuals.RarityClass(item.Rarity)) + (id == chosen ? " chosen" : "") + (available ? "" : " locked"),
-                        () => { if (available) h.SelectGear(s2, itemId); else h.UnlockGear(s2, itemId); });
-                    b.Add(Lbl(empty ? "–" : Visuals.Glyph(item), "gear-glyph " + (empty ? "" : Visuals.CatClass(item))));
-                    b.Add(Lbl(empty ? "None" : item.Name, "gear-name"));
-                    if (!available) b.Add(Lbl($"{cost} R", "gear-cost"));
-                    b.tooltip = empty ? "Leave this slot empty." : item.Description;
-                    if (!available) b.SetEnabled(meta.renown >= cost);
-                    row.Add(b);
-                }
-                gear.Add(row);
-                gear.Add(Lbl(string.IsNullOrEmpty(chosen) ? "Empty. Unlock a trinket with Renown." : getDef(chosen).Description, "gear-desc"));
-            }
-            cols.Add(gear);
+            // ---- backpack ----
+            var left = El("panel landing-col gear-col");
+            left.Add(Inventory(meta));
+            left.Add(El("section-head", Lbl("Backpack", "section-title"), Lbl("Everything you own", "muted")));
+            left.Add(El("hub-grid-wrap", packEl));
+            cols.Add(left);
 
-            // ---- adventures ----
-            var adv = El("landing-col adventure-col");
-            adv.Add(Lbl("CHOOSE YOUR ADVENTURE", "hs-label adv-heading"));
-            foreach (var a in Adventures.All)
-            {
-                string id = a.Id;
-                var card = El("panel adventure-card available");
-                card.Add(Lbl("♣", "adv-art"));
-                card.Add(Lbl(a.Name, "adv-name"));
-                card.Add(Lbl(string.Join("  ·  ", a.ActNames), "adv-acts"));
-                card.Add(Lbl(a.Description, "muted wrap adv-desc"));
-                card.Add(Btn("Embark ▶", "primary adv-go", () => h.StartAdventure(id)));
-                adv.Add(card);
-            }
-            var soon = El("panel adventure-card soon");
-            soon.Add(Lbl("?", "adv-art"));
-            soon.Add(Lbl("More adventures", "adv-name"));
-            soon.Add(Lbl("Coming soon.", "muted"));
-            adv.Add(soon);
-            cols.Add(adv);
+            // ---- adventures and the starting grid, or the forge menu over them ----
+            // The starting grid is built either way so the board view has both containers; while the forge is open
+            // it isn't attached, so nothing can be dropped onto it.
+            var mid = El("landing-col adventure-col");
+            var hero = El("panel start-panel");
+            hero.Add(El("section-head", Lbl(MetaData.Warrior.Name, "hs-name"), Lbl("Starting grid: what you begin each run with", "muted")));
+            hero.Add(El("hub-grid-wrap", startEl));
+            cols.Add(mid);
 
-            // ---- upgrades ----
+            // ---- forge button, then item details ----
             var right = El("landing-col upgrade-col");
-            var ups = Section("Upgrades", "Permanent, apply to every run");
-            foreach (var u in MetaData.Upgrades)
+            var forgeBtn = Btn(forgeOpen ? "Close forge  ✕" : "⚒  Forge", "forge-btn" + (forgeOpen ? " open" : ""), () => h.ToggleForge());
+            right.Add(forgeBtn);
+            var details = El("panel details hub-details");
+            right.Add(details);
+            if (!forgeOpen)
             {
-                int lv = Meta.Level(meta, u.Id);
-                var cost = Meta.NextUpgradeCost(meta, u.Id);
-                var pips = El("pips");
-                for (int i = 0; i < u.Costs.Length; i++) pips.Add(El("pip" + (i < lv ? " on" : "")));
-                var uid = u.Id;
-                var btn = Btn(cost == null ? "Max" : $"{cost} R", "up-buy", () => h.BuyUpgrade(uid));
-                btn.SetEnabled(cost != null && meta.renown >= cost.Value);
-                ups.Add(El("up-row", El("up-text", Lbl(u.Name, "up-name"), Lbl(u.PerLevel, "muted"), pips), btn));
+                right.Add(Btn("Dev: +50 Renown, +materials", "dev-btn", () => h.DevRenown()));
+                right.Add(ResetRow(h));
             }
-            right.Add(ups);
-
-            var unlocks = Section("Item unlocks", "Adds them to shops and loot");
-            foreach (var (itemId, cost) in MetaData.ItemUnlocks)
-            {
-                var def = getDef(itemId);
-                bool owned = meta.items.Contains(itemId);
-                var btn = Btn(owned ? "Unlocked" : $"{cost} R", "up-buy", () => h.UnlockItem(itemId));
-                btn.SetEnabled(!owned && meta.renown >= cost);
-                unlocks.Add(El("up-row " + Visuals.RarityClass(def.Rarity),
-                    Lbl(Visuals.Glyph(def), "l-icon " + Visuals.CatClass(def)),
-                    El("up-text", Lbl(def.Name, "up-name"), Lbl($"{def.Rarity} · {def.Description}", "muted wrap")),
-                    btn));
-            }
-            right.Add(unlocks);
-            right.Add(Btn("Dev: +50 Renown", "dev-btn", () => h.DevRenown()));
             cols.Add(right);
+
+            // The board view renders both grids and handles dragging between them.
+            var view = h.MakeBoard(startEl, packEl);
+
+            if (!forgeOpen)
+            {
+                foreach (var a in Adventures.All)
+                {
+                    string id = a.Id;
+                    var card = El("panel adventure-card available");
+                    card.Add(Lbl("♣", "adv-art"));
+                    card.Add(Lbl(a.Name, "adv-name"));
+                    card.Add(Lbl(string.Join("  ·  ", a.ActNames), "adv-acts"));
+                    card.Add(Lbl(a.Description, "muted wrap adv-desc"));
+                    card.Add(Btn("Embark ▶", "primary adv-go", () => h.StartAdventure(id)));
+                    mid.Add(card);
+                }
+                mid.Add(hero);
+            }
+            else mid.Add(Forge(meta, view, getDef, sel, tab, h));
 
             wrap.Add(cols);
             scroll.Add(wrap);
+
+            HubDetails(details, meta, view.State, getDef, sel, h);
+            // After a hover preview, the controller puts the selection's details back with this.
+            details.userData = (Action)(() => HubDetails(details, meta, view.State, getDef, sel, h));
+        }
+
+        /// <summary>"Reset progress" that asks for a second click (with Cancel) before erasing anything.</summary>
+        private static VisualElement ResetRow(HubHandlers h)
+        {
+            var row = El("reset-row");
+            Button reset = null, cancel = null;
+            Label warn = null;
+            bool armed = false;
+            reset = Btn("Reset progress", "reset-btn", () =>
+            {
+                if (armed) { h.ResetProgress(); return; }
+                armed = true;
+                reset.text = "Erase everything";
+                reset.AddToClassList("confirm");
+                Ui.Show(cancel, true);
+                Ui.Show(warn, true);
+            });
+            cancel = Btn("Cancel", "reset-btn", () =>
+            {
+                armed = false;
+                reset.text = "Reset progress";
+                reset.RemoveFromClassList("confirm");
+                Ui.Show(cancel, false);
+                Ui.Show(warn, false);
+            });
+            warn = Lbl("Renown, materials, crafted items, upgrades and stats. This can't be undone.", "reset-warn");
+            Ui.Show(cancel, false);
+            Ui.Show(warn, false);
+            row.Add(reset);
+            row.Add(cancel);
+            row.Add(warn);
+            return row;
+        }
+
+        /// <summary>The forge menu: tabs for crafting new items, upgrading weapons, and Renown upgrades.</summary>
+        private static VisualElement Forge(MetaState meta, BoardView view, DefLookup getDef, HubSelection sel, ForgeTab tab, HubHandlers h)
+        {
+            var forge = El("panel forge");
+            var tabs = El("forge-tabs");
+            foreach (ForgeTab t in Enum.GetValues(typeof(ForgeTab)))
+            {
+                var tt = t;
+                string label = t == ForgeTab.Craft ? "Craft" : t == ForgeTab.Upgrade ? "Upgrade" : "Renown";
+                tabs.Add(Btn(label, "forge-tab" + (t == tab ? " on" : ""), () => h.SetForgeTab(tt)));
+            }
+            forge.Add(tabs);
+            var body = El("forge-body");
+            forge.Add(body);
+
+            if (tab == ForgeTab.Craft)
+            {
+                var craftable = Meta.Craftable(meta);
+                body.Add(Lbl("Crafted items go into your backpack.", "muted wrap forge-hint"));
+                if (craftable.Count == 0) { body.Add(Lbl(MetaData.Unlocks.Length == 0 ? "Nothing to craft yet." : "Everything is crafted.", "muted")); return forge; }
+                // Grouped by category in a fixed order; cheapest first within each.
+                foreach (var cat in CraftOrder)
+                {
+                    var items = craftable.Where(u => Visuals.CategoryOf(getDef(u.ItemId)) == cat.cat)
+                        .OrderBy(u => u.Cost.Sum()).ThenBy(u => getDef(u.ItemId).Name).ToList();
+                    if (items.Count == 0) continue;
+                    body.Add(Lbl(cat.name, "forge-cat"));
+                    foreach (var u in items)
+                    {
+                        var def = getDef(u.ItemId);
+                        string id = u.ItemId;
+                        bool afford = Materials.CanAfford(meta.materials, u.Cost);
+                        var info = El("forge-up-text", El("forge-up-title", Lbl(def.Name, "up-name"), Lbl($"{def.W}×{def.H}", "muted")), MaterialRow(u.Cost, null));
+                        var btn = Btn("Craft", "up-buy", () => h.Craft(id));
+                        btn.SetEnabled(afford);
+                        var row = El("up-row forge-up-row" + (afford ? " affordable" : ""), Lbl(Visuals.Glyph(def), "d-icon forge-up-icon " + Visuals.CatClass(def)), info, btn);
+                        if (sel?.Locked == id) row.AddToClassList("selected");
+                        row.RegisterCallback<ClickEvent>(e => { if (!(e.target is Button)) h.SelectLocked(id); });
+                        body.Add(row);
+                    }
+                }
+            }
+            else if (tab == ForgeTab.Upgrade)
+            {
+                body.Add(Lbl("Upgraded weapons start every run at their new level.", "muted wrap forge-hint"));
+                var weapons = Meta.Owned(meta).Where(id => Meta.Upgradable(id, getDef)).ToList();
+                if (weapons.Count == 0) body.Add(Lbl("Craft a weapon first.", "muted"));
+                foreach (var id in weapons)
+                {
+                    var def = getDef(id);
+                    int lv = Meta.GearLevel(meta, id);
+                    var cost = Meta.NextGearUpgradeCost(meta, id);
+                    var pips = El("pips");
+                    for (int i = 1; i < ItemLevels.MaxLevel; i++) pips.Add(El("pip" + (i < lv ? " on" : "")));
+                    var info = El("forge-up-text", El("forge-up-title", Lbl(def.Name, "up-name"), Lbl(cost == null ? $"Level {lv} (max)" : $"Level {lv} → {lv + 1}", "muted"), pips));
+                    var btn = Btn(cost == null ? "Max" : "Upgrade", "up-buy", () => h.UpgradeGear(id));
+                    btn.SetEnabled(Meta.CanAffordGearUpgrade(meta, id));
+                    if (cost != null) info.Add(UpgradeCostRow(meta, id));
+                    var row = El("up-row forge-up-row", Lbl(Visuals.Glyph(def), "d-icon forge-up-icon " + Visuals.CatClass(def)), info, btn);
+                    if (sel?.Owned.HasValue == true && Board.GetItem(view.State, sel.Owned.Value)?.defId == id) row.AddToClassList("selected");
+                    row.RegisterCallback<ClickEvent>(e => { if (!(e.target is Button)) h.SelectOwned(id); });
+                    body.Add(row);
+                }
+            }
+            else
+            {
+                body.Add(Lbl("Permanent upgrades bought with Renown. They apply to every run.", "muted wrap forge-hint"));
+                foreach (var u in MetaData.Upgrades)
+                {
+                    int lv = Meta.Level(meta, u.Id);
+                    var cost = Meta.NextUpgradeCost(meta, u.Id);
+                    var pips = El("pips");
+                    for (int i = 0; i < u.Costs.Length; i++) pips.Add(El("pip" + (i < lv ? " on" : "")));
+                    var uid = u.Id;
+                    var btn = Btn(cost == null ? "Max" : $"{cost} R", "up-buy", () => h.BuyUpgrade(uid));
+                    btn.SetEnabled(cost != null && meta.renown >= cost.Value);
+                    body.Add(El("up-row", El("up-text", Lbl(u.Name, "up-name"), Lbl(u.PerLevel, "muted"), pips), btn));
+                }
+                body.Add(Btn("Dev: +50 Renown, +materials", "dev-btn", () => h.DevRenown()));
+            }
+            return forge;
+        }
+
+        private static readonly (Category cat, string name)[] CraftOrder =
+        {
+            (Category.Weapon, "Weapons"), (Category.Shield, "Shields"), (Category.Armor, "Armour"),
+            (Category.Jewelry, "Trinkets"), (Category.Potion, "Potions"),
+        };
+
+        /// <summary>Details of the selected landing-screen item, with Upgrade (owned weapons) or Craft (locked items).</summary>
+        private static void HubDetails(VisualElement root, MetaState meta, BoardState layout, DefLookup getDef, HubSelection sel, HubHandlers h)
+        {
+            root.Clear();
+            var owned = sel?.Owned.HasValue == true ? Board.GetItem(layout, sel.Owned.Value) : null;
+            if (owned != null)
+            {
+                string id = owned.defId;
+                bool inGrid = sel.Owned.Value.Container == ContainerId.Grid;
+                VisualElement action = null;
+                int[] next = null;
+                if (Meta.Upgradable(id, getDef))
+                {
+                    next = Meta.NextGearUpgradeCost(meta, id);
+                    var up = Btn(next == null ? "Max level" : $"Upgrade to Lv {owned.Level + 1}", "gear-upgrade", () => h.UpgradeGear(id));
+                    up.SetEnabled(Meta.CanAffordGearUpgrade(meta, id));
+                    action = up;
+                }
+                ItemDetails(root, ItemLevels.ForItem(owned, getDef), null,
+                    inGrid ? "In your starting grid." : "In your backpack. Drag it into your starting grid to take it on runs.", owned.Level, action);
+                if (next != null) root.Add(El("gear-upgrade-cost", Lbl("Upgrade costs", "muted"), UpgradeCostRow(meta, id)));
+                return;
+            }
+            var locked = sel?.Locked != null ? MetaData.Unlock(sel.Locked) : null;
+            if (locked != null && !Meta.IsOwned(meta, locked.ItemId))
+            {
+                string id = locked.ItemId;
+                var craft = Btn("Craft", "primary gear-upgrade", () => h.Craft(id));
+                craft.SetEnabled(Materials.CanAfford(meta.materials, locked.Cost));
+                ItemDetails(root, getDef(id), null, "Not crafted yet. Press Craft to make it; it goes into your backpack.", 1, craft);
+                root.Add(El("gear-upgrade-cost", Lbl("Craft costs", "muted"), MaterialRow(locked.Cost, null)));
+                return;
+            }
+            root.Add(Lbl("Item details", "section-title"));
+            root.Add(Lbl("Click an item to see it here. Drag items between your backpack and starting grid.", "muted wrap hub-hint"));
         }
     }
 }

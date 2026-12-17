@@ -23,7 +23,8 @@ MonoBehaviour:
   minAct: 1
   usesPerBattle: 1
   bossOnly: 0
-  description: Once per battle, when below 40% HP, heal 25.
+  consumable: 1
+  description: 'When below 40% HP, heal 25. Used up: lost for the rest of the run.'
   effects:
   - trigger: 3
     action: 2
@@ -33,6 +34,8 @@ MonoBehaviour:
     target: 0
     filterByTag: 0
     targetTag: 0
+    filterByTag2: 0
+    targetTag2: 0
     requireAdjacent: 0
     adjacentTag: 0
     threshold: 0.4

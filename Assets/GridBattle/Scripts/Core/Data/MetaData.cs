@@ -21,38 +21,34 @@ namespace GridBattle
         public PlacedItem[] Items;
     }
 
-    /// <summary>
-    /// A starting-gear slot on the landing screen. Each slot sits at a fixed spot in the 3×3 starting grid;
-    /// options with a cost must be unlocked with Renown first. An empty id ("") means the slot is left empty.
-    /// </summary>
-    public sealed class GearSlotDef
+    /// <summary>An item that starts locked: crafted from materials on the landing screen, then owned for good.</summary>
+    public sealed class UnlockDef
     {
-        public string Name;
-        public int X, Y;
-        /// <summary>Item ids; the first is the free default.</summary>
-        public string[] Options;
-        /// <summary>Renown to unlock each option (0 = free from the start).</summary>
-        public int[] Costs;
+        public string ItemId;
+        /// <summary>Materials to craft it, indexed by Material.</summary>
+        public int[] Cost;
+        /// <summary>Also kept out of shops and the general loot table until crafted (enemies may still drop it).</summary>
+        public bool PoolLocked;
 
-        public int CostOf(string id)
+        public UnlockDef(string itemId, int[] cost, bool poolLocked = false)
         {
-            int i = System.Array.IndexOf(Options, id);
-            return i < 0 ? 0 : Costs[i];
+            ItemId = itemId;
+            Cost = cost;
+            PoolLocked = poolLocked;
         }
     }
 
-    /// <summary>Between-run progression content: permanent upgrades and item unlocks. Costs are in Renown,
-    /// earned at the end of every run (win or lose).</summary>
+    /// <summary>Between-run progression content: Renown upgrades, and items crafted from materials.</summary>
     public static class MetaData
     {
         public static readonly UpgradeDef[] Upgrades =
         {
-            new UpgradeDef { Id = UpgradeId.Vigor, Name = "Vigor", PerLevel = "+10 Max HP", Costs = new[] { 10, 15, 20, 30, 40 } },
-            new UpgradeDef { Id = UpgradeId.Purse, Name = "Coin Purse", PerLevel = "+4 starting gold", Costs = new[] { 8, 12, 18 } },
-            new UpgradeDef { Id = UpgradeId.Bench, Name = "Pack Mule", PerLevel = "+1 bench column", Costs = new[] { 15, 30 } },
-            new UpgradeDef { Id = UpgradeId.Recovery, Name = "Field Medic", PerLevel = "+5% heal after each win", Costs = new[] { 12, 25 } },
-            new UpgradeDef { Id = UpgradeId.Bounty, Name = "Bounty Hunter", PerLevel = "+1 gold per win", Costs = new[] { 10, 20, 30 } },
-            new UpgradeDef { Id = UpgradeId.BroadShoulders, Name = "Broad Shoulders", PerLevel = "Start runs with a 4×3 grid", Costs = new[] { 120 } },
+            new UpgradeDef { Id = UpgradeId.Vigor, Name = "Vigor", PerLevel = "+10 Max HP", Costs = new[] { 7, 15, 20, 30, 40 } },
+            new UpgradeDef { Id = UpgradeId.Purse, Name = "Coin Purse", PerLevel = "+4 starting gold", Costs = new[] { 5, 12, 18 } },
+            new UpgradeDef { Id = UpgradeId.Bench, Name = "Pack Mule", PerLevel = "+1 bench column", Costs = new[] { 12, 30 } },
+            new UpgradeDef { Id = UpgradeId.Recovery, Name = "Field Medic", PerLevel = "+5% heal after each win", Costs = new[] { 9, 25 } },
+            new UpgradeDef { Id = UpgradeId.Bounty, Name = "Bounty Hunter", PerLevel = "+1 gold per win", Costs = new[] { 7, 20, 30 } },
+            new UpgradeDef { Id = UpgradeId.BroadShoulders, Name = "Broad Shoulders", PerLevel = "Start runs with a 4×3 grid", Costs = new[] { 117 } },
         };
 
         public static UpgradeDef Upgrade(UpgradeId id)
@@ -70,36 +66,45 @@ namespace GridBattle
             Items = new[] { new PlacedItem("iron_sword", 0, 0), new PlacedItem("buckler", 1, 0) },
         };
 
+        /// <summary>Owned from the start.</summary>
+        public static readonly string[] FreeItems = { "iron_sword", "buckler" };
+
+        /// <summary>A new profile's starting grid: the basic sword and shield.</summary>
+        public static readonly PlacedItem[] DefaultStartGrid = { new PlacedItem("iron_sword", 0, 0), new PlacedItem("buckler", 1, 0) };
+
+        /// <summary>The landing-screen backpack: owned items not in the starting grid.</summary>
+        public const int BackpackWidth = 6, BackpackHeight = 6;
+
         /// <summary>
-        /// Weapon (1×3 at the left), off-hand (up to 2×2), trinket (1×1). Only the basic sword and shield are free;
-        /// everything else is bought with Renown on the landing screen. The trinket slot starts empty.
+        /// Everything that can be crafted on the landing screen, in workshop order. Crafted items go in the backpack
+        /// and can be dragged into the starting grid. Empty for now: the Warrior starts with only the basic sword and
+        /// shield, whose upgrade trees come later. Tests swap in their own list with <see cref="LoadUnlocks"/>.
         /// </summary>
-        public static readonly GearSlotDef[] GearSlots =
-        {
-            new GearSlotDef { Name = "Weapon", X = 0, Y = 0,
-                Options = new[] { "iron_sword", "spear", "shortbow", "blood_blade" }, Costs = new[] { 0, 10, 10, 25 } },
-            new GearSlotDef { Name = "Off-hand", X = 1, Y = 0,
-                Options = new[] { "buckler", "wooden_shield", "spiked_shield", "aegis" }, Costs = new[] { 0, 8, 15, 30 } },
-            new GearSlotDef { Name = "Trinket", X = 1, Y = 2,
-                Options = new[] { "", "whetstone", "lucky_charm", "healing_potion", "iron_helm", "fire_bomb", "mend_ring" },
-                Costs = new[] { 0, 6, 8, 8, 8, 12, 20 } },
-        };
+        public static UnlockDef[] Unlocks { get; private set; } = DefaultUnlocks();
 
-        /// <summary>Items that start locked out of the shop and the general loot table. Enemies may still drop them.</summary>
-        public static readonly (string itemId, int cost)[] ItemUnlocks =
-        {
-            ("fire_bomb", 10),
-            ("blood_blade", 15),
-            ("spiked_shield", 15),
-            ("war_totem", 15),
-            ("mend_ring", 20),
-            ("dragonbone_bow", 30),
-            ("aegis", 30),
-        };
+        private static UnlockDef[] DefaultUnlocks() => new UnlockDef[0];
 
-        public const int RenownPerFight = 2;
-        public const int RenownPerElite = 4;
-        public const int RenownPerBoss = 10;
-        public const int RenownVictory = 30;
+        public static void LoadUnlocks(UnlockDef[] unlocks) => Unlocks = unlocks ?? new UnlockDef[0];
+        public static void ResetUnlocks() => Unlocks = DefaultUnlocks();
+
+        public static UnlockDef Unlock(string itemId)
+        {
+            foreach (var u in Unlocks) if (u.ItemId == itemId) return u;
+            return null;
+        }
+
+        /// <summary>
+        /// Materials to raise an owned weapon to level 2, then level 3 (ItemLevels.MaxLevel). The run then starts
+        /// with the weapon at that level. Index 0 is the cost of level 2.
+        /// </summary>
+        public static readonly int[][] GearUpgradeCosts = { Materials.Of(2, 2, 1), Materials.Of(3, 3, 2, 1) };
+
+        /// <summary>Renown each weapon upgrade costs on top of its materials (same order as GearUpgradeCosts).</summary>
+        public static readonly int[] GearUpgradeRenown = { 5, 12 };
+
+        public const int RenownPerFight = 1;
+        public const int RenownPerElite = 2;
+        public const int RenownPerBoss = 5;
+        public const int RenownVictory = 15;
     }
 }

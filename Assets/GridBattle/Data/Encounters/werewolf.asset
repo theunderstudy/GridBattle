@@ -21,7 +21,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 3e47052667aa4ef448bbae634ffc530d, type: 2}
   - {fileID: 11400000, guid: d4805754b12eee145a5b6ceede6bdbc3, type: 2}
   - {fileID: 11400000, guid: 7359a0527c97cfd459ce2aebaaad66eb, type: 2}
-  - {fileID: 11400000, guid: 183b20edaf0e8f4468dc17dc9720d4bf, type: 2}
+  - {fileID: 11400000, guid: 8805e02088ecd314fa507f8692870f6f, type: 2}
   - {fileID: 11400000, guid: 37388fede1380c7468e9969665708e0c, type: 2}
   - {fileID: 11400000, guid: fd4a026b19a0efa41be547bf7b2e4d37, type: 2}
   loadouts:
@@ -30,30 +30,30 @@ MonoBehaviour:
     - item: {fileID: 11400000, guid: 3e47052667aa4ef448bbae634ffc530d, type: 2}
       x: 0
       y: 0
-    - item: {fileID: 11400000, guid: fd4a026b19a0efa41be547bf7b2e4d37, type: 2}
-      x: 0
-      y: 2
-    - item: {fileID: 11400000, guid: 183b20edaf0e8f4468dc17dc9720d4bf, type: 2}
-      x: 1
-      y: 2
     - item: {fileID: 11400000, guid: 7359a0527c97cfd459ce2aebaaad66eb, type: 2}
       x: 2
       y: 0
     - item: {fileID: 11400000, guid: d4805754b12eee145a5b6ceede6bdbc3, type: 2}
-      x: 2
-      y: 2
-    - item: {fileID: 11400000, guid: d4805754b12eee145a5b6ceede6bdbc3, type: 2}
-      x: 3
-      y: 0
-    - item: {fileID: 11400000, guid: d4805754b12eee145a5b6ceede6bdbc3, type: 2}
-      x: 3
-      y: 1
-    - item: {fileID: 11400000, guid: 7359a0527c97cfd459ce2aebaaad66eb, type: 2}
       x: 4
       y: 0
     - item: {fileID: 11400000, guid: 37388fede1380c7468e9969665708e0c, type: 2}
       x: 5
       y: 0
+    - item: {fileID: 11400000, guid: d4805754b12eee145a5b6ceede6bdbc3, type: 2}
+      x: 2
+      y: 1
+    - item: {fileID: 11400000, guid: 7359a0527c97cfd459ce2aebaaad66eb, type: 2}
+      x: 3
+      y: 1
+    - item: {fileID: 11400000, guid: fd4a026b19a0efa41be547bf7b2e4d37, type: 2}
+      x: 0
+      y: 2
+    - item: {fileID: 11400000, guid: 8805e02088ecd314fa507f8692870f6f, type: 2}
+      x: 1
+      y: 2
+    - item: {fileID: 11400000, guid: d4805754b12eee145a5b6ceede6bdbc3, type: 2}
+      x: 2
+      y: 2
     - item: {fileID: 11400000, guid: 53fa68300e4617740baaa7cf01aa58d3, type: 2}
       x: 5
       y: 2

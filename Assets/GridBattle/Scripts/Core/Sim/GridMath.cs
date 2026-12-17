@@ -96,6 +96,7 @@ namespace GridBattle
                     if (!passiveAction && e.Trigger == Trigger.Passive) P($"{e.Action.Type} cannot be passive");
                     if (e.Trigger == Trigger.OnFire && d.Cooldown == 0) P("OnFire effect but no cooldown");
                     if (e.Trigger == Trigger.OnLowHP && (e.Threshold <= 0 || e.Threshold >= 1)) P("OnLowHP needs threshold in (0,1)");
+                    if (e.Trigger == Trigger.OnAllyTrigger && !e.TriggerTag.HasValue && !e.TriggerTag2.HasValue) P("OnAllyTrigger needs a trigger tag");
                 }
             }
             return problems;

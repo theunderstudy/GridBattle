@@ -29,9 +29,9 @@ namespace GridBattle.Tests
         [Test]
         public void MapForSeedMatches()
         {
-            const string expected = "wolf,wild_boar/wolf,rest/shop/wild_boar,wild_boar/poacher,hedge_witch/alpha_wolf,shop,tree_ent," +
-                "highwayman/druid,spider_swarm/highwayman,rest/shop/highwayman,highwayman/dire_wolf,forest_troll/spider_queen,shop,hollow_hag," +
-                "forest_ogre/night_stalker,night_stalker/wisp_swarm,rest/shop/wisp_swarm,forest_ogre/ranger,wild_hunt_knight/elder_druid,shop,heartwood_ancient";
+            const string expected = "old_tree,wolf/poacher/wild_boar,outlaw/giant_spider/old_tree,poacher/wild_boar,shop,hedge_witch/alpha_wolf,rest,tree_ent," +
+                "highwayman/charcoal_burner/vampire_bats,mounted_bandit/brown_bear/herbalist,bog_witch/shop,druid/spider_swarm/dire_wolf,shop,forest_troll/spider_queen,rest,hollow_hag," +
+                "siege_crew/night_stalker/wisp_swarm,swordmaster/blighted_treant/werewolf,forest_ogre/ranger,werewolf/siege_crew,shop,elder_druid/wild_hunt_knight,rest,heartwood_ancient";
             var map = Run.New(5).map;
             string actual = string.Join(",", map.Select(s => string.Join("/",
                 s.choices.Select(c => c.HasEnemy ? c.enemyId : c.type.ToString().ToLowerInvariant()))));
@@ -47,14 +47,14 @@ namespace GridBattle.Tests
             Assert.AreEqual((0, 18000, 72, 35, 0), (r.Winner, r.DurationMs, r.Events.Count, r.Final[0].Hp, r.Final[1].Hp));
         }
 
-        [TestCase(1u, "1:dead:1:6:0:24:4:4:iron_sword@0,0;buckler@1,0|dagger;fire_bomb;battle_standard")]
-        [TestCase(2u, "2:dead:1:6:0:24:4:4:iron_sword@0,0;buckler@1,0^2|wolf_tail;thick_bark;tree_sap")]
-        [TestCase(3u, "3:dead:1:4:0:17:3:3:iron_sword@0,0;buckler@1,0|wolf_tail;shortbow;gnarled_branch")]
-        [TestCase(4u, "4:dead:1:4:0:17:3:3:iron_sword@0,0;buckler@1,0|poison_vial;tar_flask;gnarled_branch")]
-        [TestCase(5u, "5:dead:1:4:0:17:3:3:iron_sword@0,0;buckler@1,0|spiked_shield;wolf_fang;boar_tusk")]
-        [TestCase(6u, "6:dead:1:6:0:24:4:4:iron_sword@0,0;buckler@1,0|throwing_axes;dagger")]
-        [TestCase(7u, "7:dead:1:4:0:17:3:3:iron_sword@0,0;buckler@1,0|frost_ring;whetstone;tree_sap")]
-        [TestCase(8u, "8:dead:1:4:0:17:3:3:iron_sword@0,0;buckler@1,0|spiked_shield;oaken_club;boar_tusk")]
+        [TestCase(1u, "1:dead:1:1:0:8:1:3:iron_sword@0,0;buckler@1,0;wooden_shield@1,2|")]
+        [TestCase(2u, "2:dead:1:1:0:8:1:3:iron_sword@0,0;buckler@1,0|thick_bark")]
+        [TestCase(3u, "3:dead:1:2:0:11:2:3:iron_sword@0,0;buckler@1,0;wolf_tail@1,2|shortbow")]
+        [TestCase(4u, "4:dead:1:2:0:11:2:3:iron_sword@0,0;buckler@1,0|scabbard;throwing_axes")]
+        [TestCase(5u, "5:dead:1:1:0:8:1:3:iron_sword@0,0;buckler@1,0|oaken_club")]
+        [TestCase(6u, "6:dead:1:2:0:11:2:3:iron_sword@0,0;buckler@1,0|throwing_axes;gnarled_branch")]
+        [TestCase(7u, "7:dead:1:1:0:8:1:3:iron_sword@0,0;buckler@1,0;ember_gem@1,2|")]
+        [TestCase(8u, "8:dead:1:1:0:8:1:3:iron_sword@0,0;buckler@1,0|war_totem")]
         public void WholeBotRunMatches(uint seed, string expected)
         {
             var r = H.PlayBot(seed);

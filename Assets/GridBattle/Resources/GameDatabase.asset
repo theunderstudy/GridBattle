@@ -65,6 +65,13 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 902e8298937ed4743971c9d7b229f322, type: 2}
   - {fileID: 11400000, guid: 5b4dfc7f0cc0f984abc07ed03d47fe18, type: 2}
   - {fileID: 11400000, guid: 34826235b758127468fccecb8c0df88c, type: 2}
+  - {fileID: 11400000, guid: 8805e02088ecd314fa507f8692870f6f, type: 2}
+  - {fileID: 11400000, guid: 2f4c2db2c108ded40b585ff07a97ca5a, type: 2}
+  - {fileID: 11400000, guid: 6589d3b02b7e6b24a91e1fcaee78709c, type: 2}
+  - {fileID: 11400000, guid: c21da0e0cc077d142bd1da322981ae8e, type: 2}
+  - {fileID: 11400000, guid: 6c01d5f989f180a418bc7a67f8c9b284, type: 2}
+  - {fileID: 11400000, guid: 481a7a74bf40bfc4d95951c8d2ffd946, type: 2}
+  - {fileID: 11400000, guid: c21b11f41bb934a448f49b371b75c3a8, type: 2}
   enemies:
   - {fileID: 11400000, guid: ca329d6ba9171c94586836e20d86108a, type: 2}
   - {fileID: 11400000, guid: 39c334e8cd2decc43ace865e6380d47b, type: 2}
@@ -93,3 +100,10 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 453aff0e561effb44b18bf3ae4c01b57, type: 2}
   - {fileID: 11400000, guid: 397d6dee71670dc4babc46c70b87babf, type: 2}
   - {fileID: 11400000, guid: c0d3a9c4492bf24499d9945a8e6191cb, type: 2}
+  - {fileID: 11400000, guid: 8c5b505f3692dba4398c16629bd79fcd, type: 2}
+  - {fileID: 11400000, guid: 0f3728b870a66654f9c486b7ea368ecf, type: 2}
+  - {fileID: 11400000, guid: b58ae80b220d4bc46906323a220e7ca5, type: 2}
+  - {fileID: 11400000, guid: ca5c4a15fad9abf4aa8d2308ec020573, type: 2}
+  - {fileID: 11400000, guid: f7d3e99010d13b745a9f3813acd64fe7, type: 2}
+  - {fileID: 11400000, guid: 7c4d7681f706c6f439b305495d92a45b, type: 2}
+  skillTree: {fileID: 11400000, guid: e52423fc09fcd7549bf47160094fa56f, type: 2}

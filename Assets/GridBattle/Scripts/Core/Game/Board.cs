@@ -106,6 +106,39 @@ namespace GridBattle
             return null;
         }
 
+        /// <summary>
+        /// Fix a saved board after item sizes change: items that still fit keep their place (grid first, then bench);
+        /// any that don't go to the first free bench spot, then the first free grid spot. Returns the ids of items that
+        /// fit nowhere (left out). Order and levels are kept for everything that stays.
+        /// </summary>
+        public static List<string> Repair(BoardState state, DefLookup getDef)
+        {
+            var lost = new List<string>();
+            var homeless = new List<PlacedItem>();
+            foreach (var g in new[] { state.grid, state.bench })
+            {
+                var items = new List<PlacedItem>(g.items);
+                g.items.Clear();
+                foreach (var p in items)
+                    if (GridMath.CanPlace(g, p, getDef)) g.items.Add(p); else homeless.Add(p);
+            }
+            foreach (var p in homeless)
+            {
+                bool placed = false;
+                foreach (var g in new[] { state.bench, state.grid })
+                {
+                    var spot = FindFreeSpot(g, p.defId, getDef);
+                    if (spot == null) continue;
+                    var moved = p.Clone(); moved.x = spot.Value.x; moved.y = spot.Value.y;
+                    g.items.Add(moved);
+                    placed = true;
+                    break;
+                }
+                if (!placed) lost.Add(p.defId);
+            }
+            return lost;
+        }
+
         /// <summary>Add a new item to a container at the first free spot. Null if it doesn't fit.</summary>
         public static MoveResult AddItem(BoardState state, ContainerId c, string defId, DefLookup getDef)
         {
@@ -163,12 +196,14 @@ namespace GridBattle
         }
 
         /// <summary>
-        /// Add a new level-1 item (bench first, then grid) and merge. With no free space it can still go in if it
-        /// merges straight into an identical level-1 item. Null if it fits nowhere.
+        /// Add a new level-1 item (bench first, then grid; or grid first if <paramref name="gridFirst"/>) and merge.
+        /// With no free space it can still go in if it merges straight into an identical level-1 item. Null if it fits nowhere.
         /// </summary>
-        public static MoveResult AddAndMerge(BoardState state, string defId, DefLookup getDef)
+        public static MoveResult AddAndMerge(BoardState state, string defId, DefLookup getDef, bool gridFirst = false)
         {
-            var placed = AddItem(state, ContainerId.Bench, defId, getDef) ?? AddItem(state, ContainerId.Grid, defId, getDef);
+            var first = gridFirst ? ContainerId.Grid : ContainerId.Bench;
+            var second = gridFirst ? ContainerId.Bench : ContainerId.Grid;
+            var placed = AddItem(state, first, defId, getDef) ?? AddItem(state, second, defId, getDef);
             if (placed != null)
             {
                 var m = AutoMerge(placed.State, placed.Ref);
@@ -185,6 +220,34 @@ namespace GridBattle
                 return new MoveResult { State = m.State, Ref = m.Ref ?? new ItemRef(c, i) };
             }
             return null;
+        }
+
+        /// <summary>
+        /// Add a new level-1 item at (x, y) in a container, then merge. If the spot is taken by exactly one identical
+        /// level-1 item, the new one merges straight into it. Null if it can't go there.
+        /// </summary>
+        public static MoveResult AddAt(BoardState state, ContainerId c, string defId, int x, int y, DefLookup getDef)
+        {
+            var item = new PlacedItem(defId, x, y);
+            var grid = state.Get(c);
+            if (GridMath.CanPlace(grid, item, getDef))
+            {
+                var next = state.Clone();
+                var items = next.Get(c).items;
+                items.Add(item);
+                var placed = new ItemRef(c, items.Count - 1);
+                var m = AutoMerge(next, placed);
+                return new MoveResult { State = m.State, Ref = m.Ref ?? placed };
+            }
+            var rect = GridMath.RectOf(item, getDef);
+            int hit = -1, hits = 0;
+            for (int i = 0; i < grid.items.Count; i++)
+                if (GridMath.Overlaps(rect, GridMath.RectOf(grid.items[i], getDef))) { hits++; hit = i; }
+            if (hits != 1 || grid.items[hit].defId != defId || grid.items[hit].Level != 1) return null;
+            var merged = state.Clone();
+            merged.Get(c).items[hit].level = 2;
+            var mm = AutoMerge(merged, new ItemRef(c, hit));
+            return new MoveResult { State = mm.State, Ref = mm.Ref ?? new ItemRef(c, hit) };
         }
 
         public static BoardState RemoveItem(BoardState state, ItemRef r)

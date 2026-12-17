@@ -91,7 +91,8 @@ namespace GridBattle.UI
 
         // ---------------- drag & drop ----------------
 
-        internal void Tap(ItemRef r) => Selected?.Invoke(_selected.HasValue && _selected.Value.Equals(r) ? (ItemRef?)null : r);
+        // Clicking the selected item keeps it selected; click an empty cell to deselect.
+        internal void Tap(ItemRef r) => Selected?.Invoke(r);
 
         internal void Drop(MoveResult result) => Moved?.Invoke(result);
 
@@ -109,11 +110,21 @@ namespace GridBattle.UI
         internal DropTarget? FindTarget(ItemRef r, Vector2 pointer, Vector2 grabOffset)
         {
             var item = Board.GetItem(_state, r);
-            var def = _getDef(item.defId);
+            return FindTarget(_getDef(item.defId), pointer, grabOffset, (cid, x, y) => Board.TryMove(_state, r, cid, x, y, _getDef));
+        }
+
+        /// <summary>Drop target for an item that isn't on the board yet (a reward being dragged in).</summary>
+        internal DropTarget? FindNewTarget(string defId, Vector2 pointer, Vector2 grabOffset) =>
+            FindTarget(_getDef(defId), pointer, grabOffset, (cid, x, y) => Board.AddAt(_state, cid, defId, x, y, _getDef));
+
+        private DropTarget? FindTarget(ItemDef def, Vector2 pointer, Vector2 grabOffset, Func<ContainerId, int, int, MoveResult> attempt)
+        {
             foreach (var cid in new[] { ContainerId.Grid, ContainerId.Bench })
             {
                 var el = ContainerEl(cid);
                 var rect = el.worldBound;
+                // A container that isn't on screen (e.g. the starting grid while the forge menu covers it) takes no drops.
+                if (el.panel == null || float.IsNaN(rect.width) || rect.width <= 0) continue;
                 var g = _state.Get(cid);
                 float pad = _cell / 2; // forgiving edges: half a cell
                 if (pointer.x < rect.xMin - pad || pointer.x > rect.xMax + pad || pointer.y < rect.yMin - pad || pointer.y > rect.yMax + pad) continue;
@@ -121,7 +132,7 @@ namespace GridBattle.UI
                 var local = el.WorldToLocal(pointer - grabOffset);
                 int x = Mathf.Clamp(Mathf.RoundToInt((local.x - 2) / _cell), 0, g.width - def.W);
                 int y = Mathf.Clamp(Mathf.RoundToInt((local.y - 2) / _cell), 0, g.height - def.H);
-                return new DropTarget { Container = cid, X = x, Y = y, Result = Board.TryMove(_state, r, cid, x, y, _getDef) };
+                return new DropTarget { Container = cid, X = x, Y = y, Result = attempt(cid, x, y) };
             }
             return null;
         }
@@ -252,6 +263,127 @@ namespace GridBattle.UI
             _active = true;
             var item = Board.GetItem(_view.State, _ref);
             _ghost = new Tile(ItemLevels.ForItem(item, _view.GetDef), 0, 0, _view.Cell, -1, item.Level).Root;
+            _ghost.AddToClassList("ghost");
+            _ghost.pickingMode = PickingMode.Ignore;
+            _ghost.usageHints = UsageHints.DynamicTransform;
+            _view.DragLayer.Add(_ghost);
+            target.AddToClassList("dragging");
+        }
+
+        private void End()
+        {
+            int id = _pointerId;
+            _pointerId = -1;
+            _active = false;
+            _target = null;
+            _ghost?.RemoveFromHierarchy();
+            _ghost = null;
+            target.RemoveFromClassList("dragging");
+            _view.ClearPreview();
+            if (id >= 0 && target.HasPointerCapture(id)) target.ReleasePointer(id);
+        }
+    }
+
+    /// <summary>
+    /// Drags a reward tile onto the board: tap to inspect, drag past a small threshold to place it where it's
+    /// dropped (grid or bench). Works for mouse and touch.
+    /// </summary>
+    public sealed class RewardDragger : PointerManipulator
+    {
+        private const float DragThreshold = 6f;
+        private readonly BoardView _view;
+        private readonly string _defId;
+        private readonly Action _onTap;
+        private readonly Action<ContainerId, int, int> _onDrop;
+        private int _pointerId = -1;
+        private Vector2 _start;
+        private Vector2 _grab;
+        private bool _active;
+        private VisualElement _ghost;
+        private BoardView.DropTarget? _target;
+
+        public RewardDragger(BoardView view, string defId, Action onTap, Action<ContainerId, int, int> onDrop)
+        {
+            _view = view;
+            _defId = defId;
+            _onTap = onTap;
+            _onDrop = onDrop;
+            activators.Add(new ManipulatorActivationFilter { button = MouseButton.LeftMouse });
+        }
+
+        protected override void RegisterCallbacksOnTarget()
+        {
+            target.RegisterCallback<PointerDownEvent>(OnDown);
+            target.RegisterCallback<PointerMoveEvent>(OnMove);
+            target.RegisterCallback<PointerUpEvent>(OnUp);
+            target.RegisterCallback<PointerCaptureOutEvent>(OnCaptureOut);
+        }
+
+        protected override void UnregisterCallbacksFromTarget()
+        {
+            target.UnregisterCallback<PointerDownEvent>(OnDown);
+            target.UnregisterCallback<PointerMoveEvent>(OnMove);
+            target.UnregisterCallback<PointerUpEvent>(OnUp);
+            target.UnregisterCallback<PointerCaptureOutEvent>(OnCaptureOut);
+        }
+
+        private void OnDown(PointerDownEvent e)
+        {
+            if (_pointerId >= 0 || !CanStartManipulation(e)) return;
+            _pointerId = e.pointerId;
+            _start = e.position;
+            _active = false;
+            target.CapturePointer(e.pointerId);
+            e.StopPropagation();
+        }
+
+        private void OnMove(PointerMoveEvent e)
+        {
+            if (e.pointerId != _pointerId || !target.HasPointerCapture(e.pointerId)) return;
+            Vector2 p = e.position;
+            if (!_active)
+            {
+                if ((p - _start).magnitude < DragThreshold) return;
+                BeginDrag(p);
+            }
+            var local = _view.DragLayer.WorldToLocal(p - _grab);
+            _ghost.style.left = local.x;
+            _ghost.style.top = local.y;
+
+            var t = _view.FindNewTarget(_defId, p, _grab);
+            bool same = t.HasValue && _target.HasValue && t.Value.Container == _target.Value.Container && t.Value.X == _target.Value.X && t.Value.Y == _target.Value.Y;
+            if (same) return;
+            _target = t;
+            if (t.HasValue) _view.ShowPreview(t.Value, _view.GetDef(_defId));
+            else _view.ClearPreview();
+            e.StopPropagation();
+        }
+
+        private void OnUp(PointerUpEvent e)
+        {
+            if (e.pointerId != _pointerId) return;
+            bool wasActive = _active;
+            var t = _target;
+            End();
+            e.StopPropagation();
+            if (!wasActive) _onTap();
+            else if (t.HasValue && t.Value.Result != null) _onDrop(t.Value.Container, t.Value.X, t.Value.Y);
+            // Dropped off the board or on an invalid spot: the reward stays on offer.
+        }
+
+        private void OnCaptureOut(PointerCaptureOutEvent e)
+        {
+            if (_pointerId >= 0) End();
+        }
+
+        private void BeginDrag(Vector2 pointer)
+        {
+            _active = true;
+            // The ghost is drawn at the board's cell size; keep the pointer at the same relative spot on it.
+            var b = target.worldBound;
+            float scale = b.width > 0 ? _view.Cell * _view.GetDef(_defId).W / b.width : 1;
+            _grab = (pointer - b.position) * scale;
+            _ghost = new Tile(_view.GetDef(_defId), 0, 0, _view.Cell).Root;
             _ghost.AddToClassList("ghost");
             _ghost.pickingMode = PickingMode.Ignore;
             _ghost.usageHints = UsageHints.DynamicTransform;

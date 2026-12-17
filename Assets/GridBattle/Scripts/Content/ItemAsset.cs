@@ -17,8 +17,16 @@ namespace GridBattle.Content
         public Target target = Target.Default;
         [Tooltip("Only affect items with Target Tag")] public bool filterByTag;
         public Tag targetTag;
+        [Tooltip("Also require Target Tag 2 (e.g. Natural + Weapon)")] public bool filterByTag2;
+        public Tag targetTag2;
         [Tooltip("Only active when this item is next to an item with Adjacent Tag")] public bool requireAdjacent;
         public Tag adjacentTag;
+        [Tooltip("Leave out items with Exclude Tag")] public bool excludeByTag;
+        public Tag excludeTag;
+        [Tooltip("OnAllyTrigger: the triggering item needs Trigger Tag (or Trigger Tag 2, if set)")] public bool filterTrigger;
+        public Tag triggerTag;
+        public bool filterTrigger2;
+        public Tag triggerTag2;
         [Tooltip("OnLowHP: fraction of max HP (0..1)")] public double threshold;
 
         [Header("GrantOnFire only")]
@@ -34,7 +42,11 @@ namespace GridBattle.Content
                 : new GameAction { Type = action, Amount = amount, Ms = ms, Pct = pct },
             Target = target,
             TargetTag = filterByTag ? targetTag : (Tag?)null,
+            TargetTag2 = filterByTag2 ? targetTag2 : (Tag?)null,
             AdjacentTag = requireAdjacent ? adjacentTag : (Tag?)null,
+            ExcludeTag = excludeByTag ? excludeTag : (Tag?)null,
+            TriggerTag = filterTrigger ? triggerTag : (Tag?)null,
+            TriggerTag2 = filterTrigger2 ? triggerTag2 : (Tag?)null,
             Threshold = threshold,
         };
 
@@ -44,7 +56,11 @@ namespace GridBattle.Content
             {
                 trigger = e.Trigger, action = e.Action.Type, amount = e.Action.Amount, ms = e.Action.Ms, pct = e.Action.Pct,
                 target = e.Target, filterByTag = e.TargetTag.HasValue, targetTag = e.TargetTag ?? default,
+                filterByTag2 = e.TargetTag2.HasValue, targetTag2 = e.TargetTag2 ?? default,
                 requireAdjacent = e.AdjacentTag.HasValue, adjacentTag = e.AdjacentTag ?? default, threshold = e.Threshold,
+                excludeByTag = e.ExcludeTag.HasValue, excludeTag = e.ExcludeTag ?? default,
+                filterTrigger = e.TriggerTag.HasValue, triggerTag = e.TriggerTag ?? default,
+                filterTrigger2 = e.TriggerTag2.HasValue, triggerTag2 = e.TriggerTag2 ?? default,
             };
             if (e.Action.Granted != null)
             {
@@ -72,20 +88,21 @@ namespace GridBattle.Content
         [Tooltip("Earliest act it appears in shops and loot")] [Range(1, 3)] public int minAct = 1;
         [Tooltip("Max triggers per battle; 0 = unlimited")] [Min(0)] public int usesPerBattle;
         public bool bossOnly;
+        [Tooltip("Used up when it fires: removed from the player's grid for the rest of the run")] public bool consumable;
         [TextArea(2, 4)] public string description;
         public List<EffectData> effects = new List<EffectData>();
 
         public ItemDef ToDef() => new ItemDef
         {
             Id = id, Name = displayName, W = width, H = height, Tags = (tags ?? Array.Empty<Tag>()).ToArray(), Rarity = rarity,
-            Cooldown = cooldownMs, Price = price, MinAct = minAct, UsesPerBattle = usesPerBattle, BossOnly = bossOnly,
+            Cooldown = cooldownMs, Price = price, MinAct = minAct, UsesPerBattle = usesPerBattle, Consumable = consumable, BossOnly = bossOnly,
             Description = description, Effects = effects.Select(e => e.ToEffect()).ToArray(),
         };
 
         public void CopyFrom(ItemDef d)
         {
             id = d.Id; displayName = d.Name; width = d.W; height = d.H; tags = d.Tags.ToArray(); rarity = d.Rarity;
-            cooldownMs = d.Cooldown; price = d.Price; minAct = d.MinAct; usesPerBattle = d.UsesPerBattle; bossOnly = d.BossOnly;
+            cooldownMs = d.Cooldown; price = d.Price; minAct = d.MinAct; usesPerBattle = d.UsesPerBattle; consumable = d.Consumable; bossOnly = d.BossOnly;
             description = d.Description; effects = d.Effects.Select(EffectData.From).ToList();
         }
     }

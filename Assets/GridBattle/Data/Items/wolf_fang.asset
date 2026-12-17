@@ -16,14 +16,15 @@ MonoBehaviour:
   displayName: Wolf Fang
   width: 1
   height: 1
-  tags: 0000000001000000
+  tags: 000000000800000009000000
   rarity: 0
   cooldownMs: 3000
   price: 3
   minAct: 1
   usesPerBattle: 0
   bossOnly: 0
-  description: Deal 2 damage.
+  consumable: 0
+  description: Deal 2 damage and apply 1 Bleed.
   effects:
   - trigger: 0
     action: 0
@@ -33,8 +34,40 @@ MonoBehaviour:
     target: 0
     filterByTag: 0
     targetTag: 0
+    filterByTag2: 0
+    targetTag2: 0
     requireAdjacent: 0
     adjacentTag: 0
+    excludeByTag: 0
+    excludeTag: 0
+    filterTrigger: 0
+    triggerTag: 0
+    filterTrigger2: 0
+    triggerTag2: 0
+    threshold: 0
+    grantedAction: 0
+    grantedAmount: 0
+    grantedMs: 0
+    grantedPct: 0
+    grantedTarget: 0
+  - trigger: 0
+    action: 15
+    amount: 1
+    ms: 0
+    pct: 0
+    target: 0
+    filterByTag: 0
+    targetTag: 0
+    filterByTag2: 0
+    targetTag2: 0
+    requireAdjacent: 0
+    adjacentTag: 0
+    excludeByTag: 0
+    excludeTag: 0
+    filterTrigger: 0
+    triggerTag: 0
+    filterTrigger2: 0
+    triggerTag2: 0
     threshold: 0
     grantedAction: 0
     grantedAmount: 0

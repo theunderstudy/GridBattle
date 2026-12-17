@@ -16,13 +16,14 @@ MonoBehaviour:
   displayName: Phoenix Feather
   width: 1
   height: 1
-  tags: 05000000
+  tags: 0500000008000000
   rarity: 3
   cooldownMs: 0
   price: 14
   minAct: 3
   usesPerBattle: 1
   bossOnly: 0
+  consumable: 0
   description: Once per battle, below 25% HP, heal 45.
   effects:
   - trigger: 3
@@ -33,6 +34,8 @@ MonoBehaviour:
     target: 0
     filterByTag: 0
     targetTag: 0
+    filterByTag2: 0
+    targetTag2: 0
     requireAdjacent: 0
     adjacentTag: 0
     threshold: 0.25

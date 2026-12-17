@@ -18,7 +18,18 @@ namespace GridBattle
         public int HasteMs, SlowMs, FreezeMs;
         public int SpeedPct;   // bonus % charge speed from passives
         public int BonusDamage;
+        /// <summary>Bonus damage that drops by 1 each time this item fires (Scabbard).</summary>
+        public int FadingBonus;
         public int CritPct;
+        /// <summary>+ flat shield on this item's shield actions (skills).</summary>
+        public int BonusShield;
+        /// <summary>+ % on this item's shield actions (skills).</summary>
+        public int ShieldPct;
+        /// <summary>+ % on this item's damage actions (skills).</summary>
+        public int DamagePct;
+        /// <summary>Charges waiting to be applied, one every <see cref="SimConstants.ChargeIntervalMs"/>: (ms, source uid).</summary>
+        public readonly Queue<(int ms, int source)> ChargeQueue = new Queue<(int, int)>();
+        public int NextChargeAt;
         public readonly List<Effect> ExtraOnFire = new List<Effect>();
         /// <summary>-1 = unlimited.</summary>
         public int UsesLeft;
@@ -30,9 +41,10 @@ namespace GridBattle
     {
         public int Side;
         public string Name;
-        public int Hp, MaxHp, Shield, Burn, Poison;
+        public int Hp, MaxHp, Shield, Burn, Poison, Bleed;
         public List<ItemState> Items; // sorted left→right, top→bottom
         public int StartShield;
+        public FighterSkills Skills = new FighterSkills();
     }
 
     public sealed class BattleOptions
@@ -66,7 +78,11 @@ namespace GridBattle
             foreach (var f in Fighters) ApplyPassives(f);
             ApplyBuffs(Fighters[0], a.Buffs);
             ApplyBuffs(Fighters[1], b.Buffs);
+            ApplySkills(Fighters[0], a.Skills);
+            ApplySkills(Fighters[1], b.Skills);
             foreach (var f in Fighters) f.Hp = Math.Min(f.Hp, f.MaxHp);
+            if (a.StartFull) Fighters[0].Hp = Fighters[0].MaxHp;
+            if (b.StartFull) Fighters[1].Hp = Fighters[1].MaxHp;
         }
 
         public bool Over => Winner.HasValue;
@@ -107,6 +123,36 @@ namespace GridBattle
             f.StartShield = buffs.startShield;
         }
 
+        private static void ApplySkills(FighterState f, FighterSkills s)
+        {
+            if (s == null) return;
+            f.Skills = s;
+            f.MaxHp += s.MaxHp;
+            int naturals = f.Items.Count(i => i.Def.HasTag(Tag.Natural));
+            var blades = f.Items.Where(i => i.Def.HasTag(Tag.Blade)).ToList();
+            foreach (var i in f.Items)
+            {
+                bool weapon = i.Def.HasTag(Tag.Weapon), blade = i.Def.HasTag(Tag.Blade), shield = i.Def.HasTag(Tag.Shield);
+                if (shield) i.BonusShield += s.ShieldGain;
+                if (shield && s.ShieldWallPct > 0 && i.Adjacent.Any(o => o.Def.HasTag(Tag.Shield))) i.ShieldPct += s.ShieldWallPct;
+                if (weapon && i.Def.HasTag(Tag.Natural)) i.BonusDamage += s.NaturalDamage;
+                if (blade) i.BonusDamage += s.BladeDamage;
+                if (blade) i.CritPct += s.BladeCritPct;
+                if (weapon) i.BonusDamage += s.OverrunPerNatural * naturals;
+                if (shield && s.ShieldChargeMs > 0)
+                    i.ExtraOnFire.Add(new Effect { Trigger = Trigger.OnFire, Action = GameAction.Charge(s.ShieldChargeMs), Target = Target.Adjacent, TargetTag = Tag.Weapon });
+                if (blade && s.SerratedBleed > 0)
+                    i.ExtraOnFire.Add(new Effect { Trigger = Trigger.OnFire, Action = GameAction.Bleed(s.SerratedBleed), Target = Target.Enemy });
+                if (blade && s.DancingBladesMs > 0)
+                    i.ExtraOnFire.Add(new Effect { Trigger = Trigger.OnFire, Action = GameAction.Haste(s.DancingBladesMs), Target = Target.Adjacent, TargetTag = Tag.Blade });
+            }
+            if (blades.Count == 1) blades[0].DamagePct += s.DuelistPct;
+        }
+
+        /// <summary>Martial Law only works while the grid has no Natural or Magic items.</summary>
+        private static bool MartialLawActive(FighterState f) =>
+            f.Skills.MartialLawMs > 0 && !f.Items.Any(i => i.Def.HasTag(Tag.Natural) || i.Def.HasTag(Tag.Magic));
+
         private static Target DefaultTarget(GameAction a)
         {
             switch (a.Type)
@@ -114,9 +160,11 @@ namespace GridBattle
                 case ActionType.Damage:
                 case ActionType.Burn:
                 case ActionType.Poison:
+                case ActionType.Bleed:
                     return Target.Enemy;
                 case ActionType.Shield:
                 case ActionType.Heal:
+                case ActionType.HealPerBleed:
                 case ActionType.MaxHp:
                 case ActionType.Cleanse:
                     return Target.Self;
@@ -134,7 +182,8 @@ namespace GridBattle
             var enemy = Fighters[1 - src.Side];
             var target = e.Target == Target.Default ? DefaultTarget(e.Action) : e.Target;
             List<ItemState> ByTag(IEnumerable<ItemState> list) =>
-                e.TargetTag.HasValue ? list.Where(i => i.Def.HasTag(e.TargetTag.Value)).ToList() : list.ToList();
+                list.Where(i => (!e.TargetTag.HasValue || i.Def.HasTag(e.TargetTag.Value)) && (!e.TargetTag2.HasValue || i.Def.HasTag(e.TargetTag2.Value))
+                                && (!e.ExcludeTag.HasValue || !i.Def.HasTag(e.ExcludeTag.Value))).ToList();
             switch (target)
             {
                 case Target.ThisItem: return new List<ItemState> { src };
@@ -167,6 +216,7 @@ namespace GridBattle
                         switch (a.Type)
                         {
                             case ActionType.BonusDamage: t.BonusDamage += a.Amount; break;
+                            case ActionType.FadingBonusDamage: t.FadingBonus += a.Amount; break;
                             case ActionType.ChargeSpeed: t.SpeedPct += a.Pct; break;
                             case ActionType.Crit: t.CritPct += a.Pct; break;
                             case ActionType.GrantOnFire:
@@ -194,8 +244,12 @@ namespace GridBattle
             }
             foreach (var f in Fighters)
                 foreach (var item in f.Items)
+                {
+                    bool triggered = false;
                     foreach (var e in item.Def.Effects)
-                        if (e.Trigger == Trigger.OnBattleStart) Resolve(e, item);
+                        if (e.Trigger == Trigger.OnBattleStart) { Resolve(e, item); triggered = true; }
+                    if (triggered) Triggered(item);
+                }
             CheckEnd();
             RecordFrame();
         }
@@ -235,6 +289,15 @@ namespace GridBattle
                 foreach (var i in f.Items)
                 {
                     if (i.Cooldown <= 0) continue;
+                    // Queued charge: one every ChargeIntervalMs. Charge beyond full is lost; later queued charges
+                    // count towards the next activation.
+                    if (i.ChargeQueue.Count > 0 && T >= i.NextChargeAt)
+                    {
+                        var (ms, source) = i.ChargeQueue.Dequeue();
+                        i.Progress = Math.Min(i.Cooldown, i.Progress + ms);
+                        i.NextChargeAt = T + ChargeIntervalMs;
+                        Events.Add(new SimEvent { T = T, Type = SimEventType.Charge, Side = i.Side, Uid = i.Uid, Ms = ms, SourceUid = source });
+                    }
                     if (i.FreezeMs <= 0)
                     {
                         double mult = (BaseSpeed + i.SpeedPct) / (double)BaseSpeed;
@@ -275,6 +338,7 @@ namespace GridBattle
         {
             bool burnTick = T % BurnIntervalMs == 0;
             bool poisonTick = T % PoisonIntervalMs == 0;
+            bool bleedTick = T % BleedIntervalMs == 0;
             foreach (var f in Fighters)
             {
                 if (burnTick && f.Burn > 0)
@@ -283,6 +347,7 @@ namespace GridBattle
                     f.Burn -= 1;
                 }
                 if (poisonTick && f.Poison > 0) DealDamage(f, f.Poison, DamageKind.Poison, true, false);
+                if (bleedTick && f.Bleed > 0) DealDamage(f, f.Bleed, DamageKind.Bleed, true, false);
             }
         }
 
@@ -304,9 +369,34 @@ namespace GridBattle
             Events.Add(new SimEvent { T = T, Type = SimEventType.Fire, Side = item.Side, Uid = item.Uid });
             foreach (var e in item.Def.Effects) if (e.Trigger == Trigger.OnFire) Resolve(e, item);
             foreach (var e in item.ExtraOnFire) Resolve(e, item);
+            if (item.FadingBonus > 0) item.FadingBonus -= 1;
+            Triggered(item);
             foreach (var adj in item.Adjacent)
+            {
+                bool triggered = false;
                 foreach (var e in adj.Def.Effects)
-                    if (e.Trigger == Trigger.OnAdjacentFire) Resolve(e, adj);
+                    if (e.Trigger == Trigger.OnAdjacentFire) { Resolve(e, adj); triggered = true; }
+                if (triggered) Triggered(adj);
+            }
+            var owner = Fighters[item.Side];
+            if (!item.Def.HasTag(Tag.Weapon) && MartialLawActive(owner))
+            {
+                var weapon = _rng.Pick(owner.Items.Where(i => i.Cooldown > 0 && i.Def.HasTag(Tag.Weapon)).ToList());
+                if (weapon != null) ApplyItemAction(GameAction.Charge(owner.Skills.MartialLawMs), weapon, item);
+            }
+        }
+
+        /// <summary>An item triggered: friendly items watching for its tags (OnAllyTrigger) react. Not recursive.</summary>
+        private void Triggered(ItemState item)
+        {
+            foreach (var o in Fighters[item.Side].Items)
+            {
+                if (o == item) continue;
+                foreach (var e in o.Def.Effects)
+                    if (e.Trigger == Trigger.OnAllyTrigger &&
+                        ((e.TriggerTag.HasValue && item.Def.HasTag(e.TriggerTag.Value)) || (e.TriggerTag2.HasValue && item.Def.HasTag(e.TriggerTag2.Value))))
+                        Resolve(e, o);
+            }
         }
 
         private void Resolve(Effect e, ItemState src)
@@ -330,18 +420,29 @@ namespace GridBattle
             {
                 case ActionType.Damage:
                 {
-                    int amount = a.Amount + src.BonusDamage;
+                    int amount = a.Amount + src.BonusDamage + src.FadingBonus;
+                    if (owner.Skills.CallOfTheWild && src.Def.HasTag(Tag.Natural) && src.Def.HasTag(Tag.Weapon) && who == enemy) amount += enemy.Bleed;
+                    if (src.DamagePct != 0) amount = JsMath.Round(amount * (100 + src.DamagePct) / 100.0);
                     bool crit = src.CritPct > 0 && _rng.Chance(src.CritPct);
                     if (crit) amount *= 2;
+                    bool thorns = who == enemy && who.Skills.Thorns > 0 && who.Shield > 0;
                     DealDamage(who, amount, DamageKind.Hit, false, crit, src.Uid);
+                    if (thorns) DealDamage(owner, who.Skills.Thorns, DamageKind.Thorns, false, false);
                     break;
                 }
                 case ActionType.Shield:
-                    who.Shield += a.Amount;
-                    Events.Add(new SimEvent { T = T, Type = SimEventType.Shield, Side = who.Side, Amount = a.Amount, SourceUid = src.Uid });
+                {
+                    int amount = a.Amount + src.BonusShield;
+                    if (src.ShieldPct != 0) amount = JsMath.Round(amount * (100 + src.ShieldPct) / 100.0);
+                    who.Shield += amount;
+                    Events.Add(new SimEvent { T = T, Type = SimEventType.Shield, Side = who.Side, Amount = amount, SourceUid = src.Uid });
                     break;
+                }
                 case ActionType.Heal:
                     Heal(who, a.Amount, src.Uid);
+                    break;
+                case ActionType.HealPerBleed:
+                    if (enemy.Bleed > 0) Heal(owner, a.Amount * enemy.Bleed, src.Uid);
                     break;
                 case ActionType.Cleanse:
                     if (who.Burn > 0 || who.Poison > 0)
@@ -359,6 +460,10 @@ namespace GridBattle
                     Events.Add(new SimEvent { T = T, Type = SimEventType.DotApplied, Side = who.Side, DotIsPoison = poison, Amount = a.Amount, SourceUid = src.Uid });
                     break;
                 }
+                case ActionType.Bleed:
+                    who.Bleed += a.Amount;
+                    Events.Add(new SimEvent { T = T, Type = SimEventType.DotApplied, Side = who.Side, DotIsBleed = true, Amount = a.Amount, SourceUid = src.Uid });
+                    break;
             }
         }
 
@@ -376,8 +481,8 @@ namespace GridBattle
                     status = ItemStatus.Freeze;
                     break;
                 case ActionType.Charge:
-                    t.Progress = Math.Min(t.Cooldown, t.Progress + a.Ms);
-                    Events.Add(new SimEvent { T = T, Type = SimEventType.Charge, Side = t.Side, Uid = t.Uid, Ms = a.Ms, SourceUid = src.Uid });
+                    // Applied in the charge phase, at most one every ChargeIntervalMs.
+                    t.ChargeQueue.Enqueue((a.Ms, src.Uid));
                     return;
                 default:
                     return;
@@ -388,7 +493,14 @@ namespace GridBattle
         private void DealDamage(FighterState f, int amount, DamageKind kind, bool ignoreShield, bool crit, int sourceUid = 0)
         {
             int blocked = ignoreShield ? 0 : Math.Min(f.Shield, amount);
-            f.Shield -= blocked;
+            int shieldLost = blocked;
+            if (kind == DamageKind.Burn && !ignoreShield)
+            {
+                // Fire burns through shield: each point of Burn takes BurnShieldMultiplier shield.
+                blocked = Math.Min(amount, (f.Shield + BurnShieldMultiplier - 1) / BurnShieldMultiplier);
+                shieldLost = Math.Min(f.Shield, blocked * BurnShieldMultiplier);
+            }
+            f.Shield -= shieldLost;
             f.Hp -= amount - blocked;
             Events.Add(new SimEvent { T = T, Type = SimEventType.Damage, Side = f.Side, Kind = kind, Amount = amount, Blocked = blocked, Crit = crit, SourceUid = sourceUid });
             CheckLowHp(f);
@@ -399,6 +511,12 @@ namespace GridBattle
             int actual = Math.Max(0, Math.Min(amount, f.MaxHp - f.Hp));
             f.Hp += actual;
             Events.Add(new SimEvent { T = T, Type = SimEventType.Heal, Side = f.Side, Amount = actual, SourceUid = sourceUid });
+            if (amount > 0 && f.Bleed > 0)
+            {
+                int removed = Math.Min(f.Bleed, (int)Math.Ceiling(f.Bleed * BleedHealReduction));
+                f.Bleed -= removed;
+                Events.Add(new SimEvent { T = T, Type = SimEventType.BleedReduced, Side = f.Side, Amount = removed, SourceUid = sourceUid });
+            }
             foreach (var i in f.Items)
             {
                 var low = i.Def.Effects.FirstOrDefault(e => e.Trigger == Trigger.OnLowHP);
@@ -419,6 +537,7 @@ namespace GridBattle
                 if (i.UsesLeft > 0) i.UsesLeft -= 1;
                 Events.Add(new SimEvent { T = T, Type = SimEventType.Fire, Side = f.Side, Uid = i.Uid });
                 foreach (var e in effects) Resolve(e, i);
+                Triggered(i);
             }
         }
 
@@ -448,6 +567,7 @@ namespace GridBattle
             Shield = f.Shield,
             Burn = f.Burn,
             Poison = f.Poison,
+            Bleed = f.Bleed,
             Items = f.Items.Select(i => new ItemSnapshot
             {
                 Uid = i.Uid,
@@ -497,7 +617,10 @@ namespace GridBattle
                 {
                     Index = i.Index,
                     EffectiveCooldown = i.Cooldown > 0 ? JsMath.Round(i.Cooldown * (double)BaseSpeed / (BaseSpeed + i.SpeedPct)) : 0,
-                    BonusDamage = i.BonusDamage,
+                    BonusDamage = i.BonusDamage + i.FadingBonus,
+                    DamagePct = i.DamagePct,
+                    BonusShield = i.BonusShield,
+                    ShieldPct = i.ShieldPct,
                     SpeedPct = i.SpeedPct,
                     CritPct = i.CritPct,
                     ExtraOnFire = i.ExtraOnFire.ToList(),
@@ -516,6 +639,10 @@ namespace GridBattle
         /// <summary>Effective time between fires in ms after passive speed bonuses (0 = never fires).</summary>
         public int EffectiveCooldown;
         public int BonusDamage;
+        /// <summary>+ % on damage (skills, e.g. Duelist).</summary>
+        public int DamagePct;
+        /// <summary>+ flat and + % on shield actions (skills).</summary>
+        public int BonusShield, ShieldPct;
         public int SpeedPct;
         public int CritPct;
         public List<Effect> ExtraOnFire;

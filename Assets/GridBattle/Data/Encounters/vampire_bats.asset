@@ -1,0 +1,49 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 53e06cef765576e46bb11f58648aaa62, type: 3}
+  m_Name: vampire_bats
+  m_EditorClassIdentifier: GridBattle.Content::GridBattle.Content.EnemyAsset
+  id: vampire_bats
+  displayName: Vampire Bats
+  tier: 0
+  acts: 02000000
+  theme: Bites & blood
+  pool:
+  - {fileID: 11400000, guid: c21da0e0cc077d142bd1da322981ae8e, type: 2}
+  - {fileID: 11400000, guid: d4805754b12eee145a5b6ceede6bdbc3, type: 2}
+  - {fileID: 11400000, guid: 184d88b863e0f6f49b8275294cec40f1, type: 2}
+  - {fileID: 11400000, guid: 8805e02088ecd314fa507f8692870f6f, type: 2}
+  - {fileID: 11400000, guid: 7359a0527c97cfd459ce2aebaaad66eb, type: 2}
+  loadouts:
+  - width: 5
+    items:
+    - item: {fileID: 11400000, guid: d4805754b12eee145a5b6ceede6bdbc3, type: 2}
+      x: 0
+      y: 0
+    - item: {fileID: 11400000, guid: c21da0e0cc077d142bd1da322981ae8e, type: 2}
+      x: 1
+      y: 0
+    - item: {fileID: 11400000, guid: d4805754b12eee145a5b6ceede6bdbc3, type: 2}
+      x: 2
+      y: 0
+    - item: {fileID: 11400000, guid: 8805e02088ecd314fa507f8692870f6f, type: 2}
+      x: 1
+      y: 1
+    - item: {fileID: 11400000, guid: 7359a0527c97cfd459ce2aebaaad66eb, type: 2}
+      x: 3
+      y: 0
+    - item: {fileID: 11400000, guid: 184d88b863e0f6f49b8275294cec40f1, type: 2}
+      x: 3
+      y: 1
+    - item: {fileID: 11400000, guid: c21da0e0cc077d142bd1da322981ae8e, type: 2}
+      x: 4
+      y: 1

@@ -14,25 +14,28 @@ MonoBehaviour:
   m_EditorClassIdentifier: GridBattle.Content::GridBattle.Content.ItemAsset
   id: wolf_tail
   displayName: Wolf Tail
-  width: 1
-  height: 2
-  tags: 05000000
+  width: 2
+  height: 1
+  tags: 0500000008000000
   rarity: 0
   cooldownMs: 0
   price: 3
   minAct: 1
   usesPerBattle: 0
   bossOnly: 0
-  description: Adjacent Weapons charge 20% faster.
+  consumable: 0
+  description: Adjacent Weapons charge 15% faster.
   effects:
   - trigger: 4
     action: 11
     amount: 0
     ms: 0
-    pct: 20
+    pct: 15
     target: 4
     filterByTag: 1
     targetTag: 0
+    filterByTag2: 0
+    targetTag2: 0
     requireAdjacent: 0
     adjacentTag: 0
     threshold: 0

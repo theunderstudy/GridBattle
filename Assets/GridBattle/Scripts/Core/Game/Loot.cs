@@ -18,7 +18,8 @@ namespace GridBattle
     /// <summary>Post-fight loot: 3 distinct offers, each slot either the enemy's own gear or the general table.</summary>
     public static class Loot
     {
-        public const int Offers = 3;
+        /// <summary>Items offered after a won fight (take one or pass).</summary>
+        public const int Offers = 2;
 
         /// <summary>Chance per slot (0..1) that the offer is taken from the defeated enemy's equipped gear.</summary>
         public static double EnemyDropChance(EnemyTier t) => t == EnemyTier.Normal ? 0.25 : t == EnemyTier.Elite ? 0.4 : 0.5;

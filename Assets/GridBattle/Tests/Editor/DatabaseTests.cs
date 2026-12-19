@@ -86,7 +86,6 @@ namespace GridBattle.Tests
         {
             foreach (var id in Enemies.OpeningFights) Assert.IsTrue(Enemies.All.Any(e => e.Id == id), $"opening fight {id} is missing");
             foreach (var id in MetaData.FreeItems) Assert.IsTrue(Items.Exists(id), $"free item {id}");
-            foreach (var u in MetaData.Unlocks) Assert.IsTrue(Items.Exists(u.ItemId), $"unlock {u.ItemId}");
         }
 
         [Test]

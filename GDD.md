@@ -7,7 +7,7 @@
 
 ## 1. Pitch
 
-A short roguelike auto-battler. You arrange weapons, shields and trinkets on a small grid; fights play out on their own. Between fights you pick a path, take loot, shop, and merge duplicate items into stronger ones. A run is 3 acts and takes about 15–25 minutes. Between runs you keep the crafting materials you found and spend them on weapon upgrades.
+A short roguelike auto-battler. You arrange weapons, shields and trinkets on a small grid; fights play out on their own. Between fights you pick a path, take loot, shop, and merge duplicate items into stronger ones. A run is 3 acts and takes about 15–25 minutes. Between runs the XP you earned raises your Camp Level, which unlocks loadout talents.
 
 **Pillars**
 1. **The grid is the build.** Where an item sits matters: many items buff or trigger their neighbours.
@@ -45,7 +45,7 @@ Only one hero for now: **the Warrior**. Starts with a basic Iron Sword and Buckl
 - **Effects:** damage, shield, heal, burn (ticks every 0.5 s), poison (ticks every 1 s), haste, slow, freeze, charge, cleanse, plus passive auras (bonus damage, charge speed, crit, Max HP).
 - **Bleed:** works like poison (stack count as damage every 3 s, ignores shield, doesn't wear off), but each time the bleeding fighter heals, 15% of their Bleed (rounded up) is removed. Cleanse doesn't remove it. Wolf Fang, Boar Tusk and Bear Claw apply 1 Bleed per hit.
 - **Charge:** an item takes at most one charge every 0.2 s; extra charges queue. Charge beyond what's needed to fire is lost, but charges still in the queue count towards the next activation.
-- **Sudden death** from 30 s, so fights always end.
+- **Sudden death** from 30 s, so fights always end. Its damage hits shield first, then HP (since 2026-12-19).
 - Replay controls: pause and 1×/2× speed. When the fight ends, Continue leaves the replay.
 
 > **⚠ NEEDS WORK:** combat readability. Floating numbers overlap, and there is no clear cue for *why* something happened (which neighbour buffed what). Needs hit effects, sound, and trigger highlights.
@@ -118,8 +118,7 @@ Every win gives XP: 1 per fight, 2 per elite, 3 per boss. XP is spent during the
 | Shields Charge Weapons | a Shield item firing charges adjacent weapons 0.5 / 1 s | Duelist |
 | Keen Edge | Blades +10 / 20 / 30% crit | Bonus Shield Gain |
 | Thorns | 2 / 4 damage to an enemy that hits you while you have shield | Bonus Shield Gain and Natural Damage |
-| More Resources | +10 / 20% material drop chance | Natural Damage |
-| +1 XP From Fights | +1 XP per win | More Resources |
+| +1 XP From Fights | +1 XP per win | Natural Damage |
 | Bonus Blade Damage | Blades +1 / 2 / 3 damage | Keen Edge |
 | Heal Between Fights | heal 5 / 10% Max HP after each win | Keen Edge |
 | Overrun | every weapon +1 / 2 damage per Natural item (unlock: own 3 Natural weapons) | Keen Edge |
@@ -139,37 +138,29 @@ Every win gives XP: 1 per fight, 2 per elite, 3 per boss. XP is spent during the
 
 ## 8. Meta progression (Camp)
 
-There is no Renown (removed 2026-12-18): the run skill tree replaced its permanent upgrades, and weapon upgrades cost materials only. Every run starts from the same base: 125 Max HP, 5 gold, a 4-wide bench and a 3×3 grid.
+Every run starts from the same base: 125 Max HP, 5 gold, a 4-wide bench and a 3×3 grid. **Materials, crafting, weapon levels and the sword and buckler upgrade trees were removed on 2026-12-19** (design note 20; the old version is tagged `gear-trees` in git). Old saves keep their layout and stats; everything from the old system is discarded.
 
-**Crafting materials** (Wood, Metal, Leather, Gems) can drop from every fight (since 2026-12-19) and are kept between runs, win or lose. What an enemy drops is shown before the fight:
-- **Wood:** trees, druids and archers, plus witches, herbalists, the Charcoal Burner, wisps and the Siege Crew.
-- **Metal:** armed people and brutes with forged weapons (including the Hedge Knight and Swordmaster).
-- **Leather:** furred and hided beasts (wolves, boar, bear, werewolf), spiders, bats, the Night Stalker and the Mounted Bandit.
-- **A 1-material upgrade for each material**, so any single drop buys something: Gem → Balanced Grip (sword), Metal → Honed Blade or Serrated Edge (sword), Leather → Shield Bash (buckler), Wood → Thick Rim (buckler).
-- **Camp highlight:** when something at the forge is affordable, the Forge button glows and reads "Forge · upgrade ready", and the item's tab (or the Upgrade tab) gets a ● dot.
-- Drops are a chance, higher in later acts and tougher fights. A drop is 1 of the enemy's material for a normal fight, 2 for an elite, 3 for a boss. The fight preview shows what can drop and the chance.
+**Camp Level** comes from lifetime XP: every XP point earned in a run counts once the run ends, win or lose, spent or not. Level 2 at 15 XP, Level 3 at 40 XP. A run uses the Camp Level it started with.
 
-| Chance | Act 1 | Act 2 | Act 3 |
+**Loadout talents:** each Camp Level unlocks a column of free, passive talents. A talent only works while your grid meets its condition (and its parent's), checked whenever the grid changes and at the start of every battle, on all items. Swapping items switches talents on and off. All active talents stack. "Blade" means any Blade weapon; weapon types for Variety are Blade, Ranged, Magic, Natural and other Melee.
+
+| Line | Level 1 | Level 2 | Level 3 |
 |---|---|---|---|
-| Normal fight | 35% | 50% | 65% |
-| Elite | 70% | 85% | 100% |
-| Boss | 100% | 100% | 100% |
-| **Gem** from a boss | 50% | 75% | 100% |
-| **Gem** from an elite | – | 10% | 20% |
+| Shield | **Has a Shield:** Shield items +1 shield | **No Weapons** (after Has a Shield): +2 | **Three Shields** (3+ Shield items, after No Weapons): +3 |
+| Sword and Board | — | **Sword and Board** (only Weapon a Blade, only Shield or Armor a Shield; after Has a Shield and Has a Blade): Shield items also deal 2 damage when they fire, Blades +2 damage | — |
+| Blade | **Has a Blade:** Blades +1 damage | **Paired Blades** (2 Blades touching): Blades apply 1 Bleed when they fire | **Blade Wall** (3 Blades touching): +2 more Bleed |
+| Lone Blade | — | **Lone Blade** (only Weapon a Blade, no Shield or Armor; after Has a Blade): Blades +2 damage | **Wide Blade** (a Blade 2+ tiles wide, after Lone Blade): Blades +3 damage |
+| Variety | **Versatile** (2 weapon types): all Weapons +1 damage | **Arsenal** (3 types touching): +2 | **Armoury** (4 types touching): +3 |
 
-**Landing screen:** the backpack (left, 6×6) holds every owned item; the Forest panel sits in the middle with the starting grid below it; the right column has a big Forge button and the details of the selected item. Returning to camp after a run opens it fresh: nothing selected, forge closed. Hovering an item previews its details; clicking the selected item keeps it selected. Drag items between the backpack and the starting grid (any items that fit, anywhere). The Forge button opens the forge menu over the middle column (the button becomes Close forge), with two tabs: Craft (every item not yet crafted, listed by category: Weapons, Shields, Armour, Trinkets, Potions, cheapest first; press Craft to make one and it goes into the backpack), and Upgrade (owned weapons, their next level and cost). Items marked * also stay out of shops and loot until crafted.
+**Where they show:** the camp's **Talents** button (right column, shows your Camp Level) opens the chart in place of the adventure panel: levels as columns, locked columns greyed with the XP they need, each card lit green or red for your starting grid; click one for details. A Camp Level bar with XP progress sits above the backpack. During a run, unlocked talents are small gold circles in the bottom row of the character panel, with a green (active) or red (inactive) dot; hovering shows what it needs and why it's off.
 
-**Crafting list is empty for now (2026-12-18):** starting items were stripped back to the Iron Sword and Buckler. Items crafted before that no longer appear (the save still lists them), materials spent on them aren't refunded, and nothing is held out of shops and loot any more. The crafting code stays for the sword and shield upgrade trees.
-
-Any owned weapon without an upgrade tree can be upgraded so runs start with it at Level 2 (2 Wood, 2 Metal, 1 Leather), then Level 3 (3 Wood, 3 Metal, 2 Leather, 1 Gem).
-
-**Upgrade trees (forge, Upgrade tab):** the Iron Sword has a 7-node tree bought with materials and kept between runs; a node opens once every node pointing into it is owned. Serrated Edge (1/2/3 Bleed), Balanced Grip (+10/20/30% charge speed) and Honed Blade (+2/4/6 damage) are the roots; Pommel Strike (each hit stuns a random enemy item 0.5s) follows Balanced Grip, Keen Point (15/25/35% crit chance) follows Honed Blade, Bloodthirst (receives double charge) follows Serrated Edge, and Twin Strike (cooldown +0.75s, triggers twice) needs Pommel Strike and Bloodthirst. First tiers cost 1–2 materials; the last node costs 15 including 2 Gems. Upgrades apply only to your starting items (marked ⚒ on the tile, listed under Forge upgrades in item details), not to copies found or bought during a run or to enemy items; merging a found copy into a starting item keeps the upgrades on the merged item. The Buckler's tree has the same shape: Shield Bash (also deals 2/4/6 damage), Quick Guard (+10/20/30% charge speed) and Thick Rim (+1/2/3 shield) are the roots; Off-balance (each bash slows a random enemy item 1s) follows Shield Bash, Rally (charge adjacent Weapons 1s) follows Quick Guard, Bulwark (start each battle with 3/6/9 shield) follows Thick Rim, and Aegis (cooldown +1s, triggers twice) needs Rally and Off-balance. The Buckler itself no longer charges weapons.
+**Landing screen:** the backpack (left, 6×6) holds every owned item; the Forest panel sits in the middle with the starting grid below it; the right column has the Talents button and the details of the selected item. Returning to camp after a run opens it fresh: nothing selected, talents closed. Hovering an item previews its details; clicking the selected item keeps it selected. Drag items between the backpack and the starting grid.
 
 > **⚠ NEEDS WORK:** meta is thin and runs out quickly. No long-term goals (achievements, ascension or difficulty levels, new heroes).
 
 ## 9. UI and platform
 
-- Screens: landing screen (backpack, adventure and starting grid, forge menu, item details, reset progress with a confirm step), board (map, shop, item details), loot popup, battle replay with end-of-fight recap, run summary.
+- Screens: landing screen (Camp Level bar, backpack, adventure and starting grid, talents chart, item details, reset progress with a confirm step), board (map, shop, item details), loot popup, battle replay with end-of-fight recap, run summary.
 - Layout switches between landscape (side panel) and portrait (stacked); respects phone safe areas (notches).
 - Saves automatically (PlayerPrefs); quitting mid-fight keeps the result.
 

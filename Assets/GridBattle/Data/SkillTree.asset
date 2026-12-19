@@ -92,19 +92,6 @@ MonoBehaviour:
     - shield_gain
     - natural_damage
     position: {x: 200, y: 440}
-  - id: resources
-    displayName: More Resources
-    branch: 0
-    keystone: 0
-    costs: 0200000002000000
-    effect: 16
-    values: 0a00000014000000
-    description: +{0}% chance of crafting materials from fights.
-    condition: 0
-    conditionCount: 0
-    requires:
-    - natural_damage
-    position: {x: 0, y: 550}
   - id: shield_charge
     displayName: Shields Charge Weapons
     branch: 3
@@ -195,8 +182,8 @@ MonoBehaviour:
     condition: 0
     conditionCount: 0
     requires:
-    - resources
-    position: {x: 0, y: 660}
+    - natural_damage
+    position: {x: 0, y: 550}
   - id: martial_law
     displayName: Martial Law
     branch: 3

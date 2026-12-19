@@ -31,12 +31,6 @@ namespace GridBattle
         public readonly Queue<(int ms, int source)> ChargeQueue = new Queue<(int, int)>();
         public int NextChargeAt;
         public readonly List<Effect> ExtraOnFire = new List<Effect>();
-        /// <summary>Charge it receives is multiplied by this (upgrade trees).</summary>
-        public int ChargeMult = 1;
-        /// <summary>Times its effects resolve each time it fires (upgrade trees).</summary>
-        public int Repeats = 1;
-        /// <summary>A starting item with forge upgrades applied.</summary>
-        public bool Forged;
         /// <summary>-1 = unlimited.</summary>
         public int UsesLeft;
         public bool LowHpArmed = true;
@@ -86,8 +80,8 @@ namespace GridBattle
             ApplyBuffs(Fighters[1], b.Buffs);
             ApplySkills(Fighters[0], a.Skills);
             ApplySkills(Fighters[1], b.Skills);
-            ApplyGear(Fighters[0], a.Gear, a.Grid);
-            ApplyGear(Fighters[1], b.Gear, b.Grid);
+            ApplyTalents(Fighters[0], Talents.ForBattle(a.Grid, a.TalentLevel, opts.GetDef));
+            ApplyTalents(Fighters[1], Talents.ForBattle(b.Grid, b.TalentLevel, opts.GetDef));
             foreach (var f in Fighters) f.Hp = Math.Min(f.Hp, f.MaxHp);
             if (a.StartFull) Fighters[0].Hp = Fighters[0].MaxHp;
             if (b.StartFull) Fighters[1].Hp = Fighters[1].MaxHp;
@@ -171,33 +165,29 @@ namespace GridBattle
             if (bows.Count == 1) bows[0].SpeedPct += s.SteadyAimPct;
         }
 
-        /// <summary>Forge upgrades: only on starting items (and items merged with them), never on found or bought copies.</summary>
-        private static void ApplyGear(FighterState f, List<GearMods> gear, ItemGrid grid)
+        /// <summary>Loadout talents (camp level + grid), summed into per-item bonuses.</summary>
+        private static void ApplyTalents(FighterState f, TalentMods m)
         {
-            if (gear == null) return;
-            foreach (var g in gear)
-                foreach (var i in f.Items.Where(i => i.Def.Id == g.itemId && grid.items[i.Index].starter))
+            if (!m.Any) return;
+            foreach (var i in f.Items)
+            {
+                if (i.Def.HasTag(Tag.Shield))
                 {
-                    i.Forged = true;
-                    i.BonusDamage += g.bonusDamage;
-                    i.SpeedPct += g.speedPct;
-                    i.CritPct += g.critPct;
-                    if (g.bleed > 0)
-                        i.ExtraOnFire.Add(new Effect { Trigger = Trigger.OnFire, Action = GameAction.Bleed(g.bleed), Target = Target.Enemy });
-                    if (g.stunMs > 0)
-                        i.ExtraOnFire.Add(new Effect { Trigger = Trigger.OnFire, Action = GameAction.Freeze(g.stunMs), Target = Target.EnemyRandomItem });
-                    i.BonusShield += g.bonusShield;
-                    f.StartShield += g.startShield;
-                    if (g.bashDamage > 0)
-                        i.ExtraOnFire.Add(new Effect { Trigger = Trigger.OnFire, Action = GameAction.Damage(g.bashDamage), Target = Target.Enemy });
-                    if (g.slowMs > 0)
-                        i.ExtraOnFire.Add(new Effect { Trigger = Trigger.OnFire, Action = GameAction.Slow(g.slowMs), Target = Target.EnemyRandomItem });
-                    if (g.rallyMs > 0)
-                        i.ExtraOnFire.Add(new Effect { Trigger = Trigger.OnFire, Action = GameAction.Charge(g.rallyMs), Target = Target.Adjacent, TargetTag = Tag.Weapon });
-                    if (g.doubleCharge) i.ChargeMult = 2;
-                    if (i.Cooldown > 0) i.Cooldown += g.extraCooldownMs;
-                    i.Repeats = Math.Max(1, g.repeats);
+                    i.BonusShield += m.ShieldBonus;
+                    if (m.ShieldBash > 0)
+                        i.ExtraOnFire.Add(new Effect { Trigger = Trigger.OnFire, Action = GameAction.Damage(m.ShieldBash), Target = Target.Enemy });
                 }
+                if (i.Def.HasTag(Tag.Weapon))
+                {
+                    i.BonusDamage += m.WeaponDamage;
+                    if (i.Def.HasTag(Tag.Blade))
+                    {
+                        i.BonusDamage += m.BladeDamage;
+                        if (m.BladeBleed > 0)
+                            i.ExtraOnFire.Add(new Effect { Trigger = Trigger.OnFire, Action = GameAction.Bleed(m.BladeBleed), Target = Target.Enemy });
+                    }
+                }
+            }
         }
 
         /// <summary>Martial Law only works while the grid has no Natural or Magic items.</summary>
@@ -409,7 +399,8 @@ namespace GridBattle
             if (since % SuddenDeathIntervalMs != 0) return;
             if (since == 0) Events.Add(new SimEvent { T = T, Type = SimEventType.SuddenDeath });
             int n = since / SuddenDeathIntervalMs + 1;
-            foreach (var f in Fighters) DealDamage(f, n * SuddenDeathStep, DamageKind.SuddenDeath, true, false);
+            // Sudden death eats shield first, then HP.
+            foreach (var f in Fighters) DealDamage(f, n * SuddenDeathStep, DamageKind.SuddenDeath, false, false);
         }
 
         // ---------------- effects ----------------
@@ -417,7 +408,7 @@ namespace GridBattle
         private void Fire(ItemState item)
         {
             item.Progress = 0;
-            for (int r = 0; r < item.Repeats; r++) FireOnce(item);
+            FireOnce(item);
         }
 
         private void FireOnce(ItemState item)
@@ -542,7 +533,7 @@ namespace GridBattle
                     break;
                 case ActionType.Charge:
                     // Applied in the charge phase, at most one every ChargeIntervalMs.
-                    t.ChargeQueue.Enqueue((a.Ms * t.ChargeMult, src.Uid));
+                    t.ChargeQueue.Enqueue((a.Ms, src.Uid));
                     return;
                 default:
                     return;
@@ -683,9 +674,6 @@ namespace GridBattle
                     ShieldPct = i.ShieldPct,
                     SpeedPct = i.SpeedPct,
                     CritPct = i.CritPct,
-                    Repeats = i.Repeats,
-                    Forged = i.Forged,
-                    ChargeMult = i.ChargeMult,
                     ExtraOnFire = i.ExtraOnFire.ToList(),
                     Adjacent = i.Adjacent.Select(a => a.Index).ToList(),
                 })
@@ -708,10 +696,6 @@ namespace GridBattle
         public int BonusShield, ShieldPct;
         public int SpeedPct;
         public int CritPct;
-        /// <summary>Times it fires each activation, and its charge multiplier (upgrade trees).</summary>
-        public int Repeats, ChargeMult;
-        /// <summary>A starting item with forge upgrades.</summary>
-        public bool Forged;
         public List<Effect> ExtraOnFire;
         public List<int> Adjacent;
     }

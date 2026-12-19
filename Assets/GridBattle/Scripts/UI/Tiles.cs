@@ -89,14 +89,6 @@ namespace GridBattle.UI
                 Root.Add(up);
                 Root.AddToClassList("upgrades");
             }
-            // ⚒: a starting item carrying forge upgrades.
-            if (preview != null && preview.Forged)
-            {
-                var forge = Ui.Lbl("⚒", "forge-mark");
-                forge.pickingMode = PickingMode.Ignore;
-                Root.Add(forge);
-                Root.AddToClassList("forged");
-            }
             if (level > 1) Root.AddToClassList("leveled");
             Root.tooltip = level > 1 ? $"{def.Name} (level {level})" : def.Name;
         }

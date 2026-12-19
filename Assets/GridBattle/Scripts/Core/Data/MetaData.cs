@@ -9,24 +9,7 @@ namespace GridBattle
         public PlacedItem[] Items;
     }
 
-    /// <summary>An item that starts locked: crafted from materials on the landing screen, then owned for good.</summary>
-    public sealed class UnlockDef
-    {
-        public string ItemId;
-        /// <summary>Materials to craft it, indexed by Material.</summary>
-        public int[] Cost;
-        /// <summary>Also kept out of shops and the general loot table until crafted (enemies may still drop it).</summary>
-        public bool PoolLocked;
-
-        public UnlockDef(string itemId, int[] cost, bool poolLocked = false)
-        {
-            ItemId = itemId;
-            Cost = cost;
-            PoolLocked = poolLocked;
-        }
-    }
-
-    /// <summary>Between-run progression content: the Warrior, items crafted from materials, and weapon upgrades.</summary>
+    /// <summary>Between-run progression content: the Warrior and the camp layout.</summary>
     public static class MetaData
     {
         /// <summary>The Warrior: the only playable character.</summary>
@@ -47,28 +30,5 @@ namespace GridBattle
         /// <summary>The landing-screen backpack: owned items not in the starting grid.</summary>
         public const int BackpackWidth = 6, BackpackHeight = 6;
 
-        /// <summary>
-        /// Everything that can be crafted on the landing screen, in workshop order. Crafted items go in the backpack
-        /// and can be dragged into the starting grid. Empty for now: the Warrior starts with only the basic sword and
-        /// shield, whose upgrade trees come later. Tests swap in their own list with <see cref="LoadUnlocks"/>.
-        /// </summary>
-        public static UnlockDef[] Unlocks { get; private set; } = DefaultUnlocks();
-
-        private static UnlockDef[] DefaultUnlocks() => new UnlockDef[0];
-
-        public static void LoadUnlocks(UnlockDef[] unlocks) => Unlocks = unlocks ?? new UnlockDef[0];
-        public static void ResetUnlocks() => Unlocks = DefaultUnlocks();
-
-        public static UnlockDef Unlock(string itemId)
-        {
-            foreach (var u in Unlocks) if (u.ItemId == itemId) return u;
-            return null;
-        }
-
-        /// <summary>
-        /// Materials to raise an owned weapon to level 2, then level 3 (ItemLevels.MaxLevel). The run then starts
-        /// with the weapon at that level. Index 0 is the cost of level 2.
-        /// </summary>
-        public static readonly int[][] GearUpgradeCosts = { Materials.Of(2, 2, 1), Materials.Of(3, 3, 2, 1) };
     }
 }

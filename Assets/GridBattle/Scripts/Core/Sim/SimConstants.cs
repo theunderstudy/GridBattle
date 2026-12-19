@@ -16,7 +16,7 @@ namespace GridBattle
         public const int BurnShieldMultiplier = 2;
         /// <summary>An item takes at most one charge every this many ms; extra charges wait in a queue.</summary>
         public const int ChargeIntervalMs = 200;
-        /// <summary>Sudden death begins here; both sides take escalating unblockable damage every second.</summary>
+        /// <summary>Sudden death begins here; both sides take escalating damage every second (shield absorbs it first).</summary>
         public const int SuddenDeathMs = 30000;
         public const int SuddenDeathIntervalMs = 1000;
         /// <summary>Damage on the n-th sudden-death tick (1-based) = n * step.</summary>

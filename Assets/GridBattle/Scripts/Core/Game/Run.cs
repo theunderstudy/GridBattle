@@ -171,8 +171,7 @@ namespace GridBattle
         public static BoardState StarterBoard(RunSetup setup)
         {
             var b = Board.Create(setup.GridWidth, setup.BenchWidth);
-            // Kit items are your starting items: forge upgrades apply to them (and whatever merges with them).
-            foreach (var i in setup.Kit) { var c = i.Clone(); c.starter = true; b.grid.items.Add(c); }
+            foreach (var i in setup.Kit) b.grid.items.Add(i.Clone());
             return b;
         }
 
@@ -202,7 +201,7 @@ namespace GridBattle
                 gold = setup.StartGold,
                 mods = new RunMods { postWinHeal = setup.PostWinHeal, goldPerWinBonus = setup.GoldPerWinBonus },
                 itemPool = setup.ItemPool?.ToList() ?? new List<string>(),
-                gear = setup.Gear?.Select(g => g.Clone()).ToList() ?? new List<GearMods>(),
+                talentLevel = setup.TalentLevel,
             };
         }
 
@@ -270,7 +269,7 @@ namespace GridBattle
             BaseMaxHp = run.baseMaxHp,
             Grid = run.board.grid,
             Skills = Skills.ForBattle(run.SkillRanks()),
-            Gear = run.gear,
+            TalentLevel = run.talentLevel,
         };
 
         // ---------------------------------------------------------------------------
@@ -449,9 +448,6 @@ namespace GridBattle
             next.lastXp = XpForWin(run, def.Tier);
             next.xp += next.lastXp;
             next.xpEarned += next.lastXp;
-            next.lastMaterials = Materials.Roll(Seeds.Derive(run.seed, node.id, "materials"), def.Id, def.Tier, run.act,
-                Skills.Value(ranks, SkillEffect.Resources));
-            next.materials = Materials.Add(next.materials, next.lastMaterials);
 
             if (def.Tier == EnemyTier.Boss && run.act == Acts)
             {

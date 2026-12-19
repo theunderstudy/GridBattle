@@ -136,16 +136,6 @@ namespace GridBattle.UI
                 var stats = El("enc-stats");
                 stats.Add(Lbl($"HP {Battle.Preview(enemy, getDef).MaxHp}", "chip enc-hp")); // full HP, item bonuses included
                 stats.Add(Lbl($"+{Run.GoldForWin(def.Tier, act) + (run.mods?.goldPerWinBonus ?? 0)} gold", "chip enc-gold"));
-                var possible = Materials.Possible(def.Id, def.Tier, act);
-                foreach (var m in Materials.All)
-                {
-                    int n = Materials.Get(possible, m);
-                    if (n <= 0) continue;
-                    int pct = m == Material.Gem ? Materials.GemChance(def.Tier, act) : Materials.DropChance(def.Tier, act);
-                    var chip = Lbl($"+{n} {Materials.Name(m, n)}" + (pct < 100 ? $" · {pct}%" : ""), "chip enc-mat mat-" + m.ToString().ToLowerInvariant());
-                    chip.tooltip = pct < 100 ? $"{pct}% chance to drop on a win" : "Always drops on a win";
-                    stats.Add(chip);
-                }
                 root.Add(stats);
                 var prev = El("enemy-preview");
                 prev.Add(GridDraw.Mini(enemy.Grid, getDef, miniCell, idx => h.InspectEnemyItem(enemy, idx)));
@@ -193,11 +183,6 @@ namespace GridBattle.UI
             var stats = El("enc-stats");
             stats.Add(Lbl($"+{Run.GoldForWin(def.Tier, act) + (run.mods?.goldPerWinBonus ?? 0)} gold", "chip enc-gold"));
             if (run.lastXp > 0) stats.Add(Lbl($"+{run.lastXp} XP", "chip enc-xp"));
-            foreach (var m in Materials.All)
-            {
-                int n = Materials.Get(run.lastMaterials, m);
-                if (n > 0) stats.Add(Lbl($"+{n} {Materials.Name(m, n)}", "chip enc-mat mat-" + m.ToString().ToLowerInvariant()));
-            }
             root.Add(stats);
             var grid = El("enemy-preview defeated");
             grid.Add(GridDraw.Mini(enemy.Grid, getDef, miniCell, idx => h.InspectEnemyItem(enemy, idx)));
@@ -206,27 +191,13 @@ namespace GridBattle.UI
             return true;
         }
 
-        /// <summary>A row of material chips ("2 Wood" "1 Metal"), or a muted note when the bag is empty.</summary>
-        public static VisualElement MaterialRow(int[] bag, string classes, string emptyText = null, string prefix = "")
-        {
-            var row = El("mat-row " + (classes ?? ""));
-            foreach (var m in Materials.All)
-            {
-                int n = Materials.Get(bag, m);
-                if (n > 0) row.Add(Lbl($"{prefix}{n} {Materials.Name(m, n)}", "chip mat-chip mat-" + m.ToString().ToLowerInvariant()));
-            }
-            if (row.childCount == 0 && emptyText != null) row.Add(Lbl(emptyText, "muted"));
-            return row;
-        }
-
-        /// <summary>A weapon upgrade's cost: the material chips.</summary>
-        private static VisualElement UpgradeCostRow(MetaState meta, string id) => MaterialRow(Meta.NextGearUpgradeCost(meta, id), null);
-
         /// <summary>PC character card: portrait, name, HP bar and the numbers that carry into the next fight.</summary>
         /// <summary>Character panel: portrait, HP, the skills learned this run, and the Skill tree button.
         /// openSkills opens the tree, with a skill selected when given its id.</summary>
         /// <summary>Mouse over / off a learned skill square in the character panel: the controller shows its details.</summary>
         public static Action<SkillNodeDef, int, string> SkillHovered;
+        /// <summary>Mouse over a talent square in the character panel.</summary>
+        public static Action<TalentStatus> TalentHovered;
         public static Action SkillUnhovered;
 
         private static string Initials(string name)
@@ -289,9 +260,24 @@ namespace GridBattle.UI
             var owned = Skills.All.Where(n => ranks.TryGetValue(n.Id, out int r) && r > 0)
                 .OrderByDescending(n => Skills.ActiveOn(n, run.board.grid, getDef).conditional).ToList();
             var list = El("char-skill-list");
-            if (owned.Count == 0)
-                list.Add(Lbl("No skills yet. Win fights for XP, then learn skills from the tree.", "muted wrap char-skill-empty"));
             var squares = new List<VisualElement>();
+            var talentSquares = new List<VisualElement>();
+            // Loadout talents unlocked by Camp Level come first: always visible, lit only while the grid meets them.
+            foreach (var ts in Talents.Status(run.board.grid, run.talentLevel, getDef).Where(t => t.Unlocked))
+            {
+                var tsq = El("char-skill-sq talent " + (ts.Active ? "active" : "inactive"));
+                tsq.Add(Lbl(ts.Def.Short, "csq-glyph"));
+                var tdot = El("csq-state");
+                tdot.pickingMode = PickingMode.Ignore;
+                tsq.Add(tdot);
+                tsq.tooltip = ts.Def.Name + " · talent · " + (ts.Active ? "active" : "inactive");
+                var cur = ts;
+                tsq.RegisterCallback<PointerEnterEvent>(e => { if (e.pointerType == PointerType.mouse) TalentHovered?.Invoke(cur); });
+                tsq.RegisterCallback<PointerLeaveEvent>(e => { if (e.pointerType == PointerType.mouse) SkillUnhovered?.Invoke(); });
+                talentSquares.Add(tsq);
+            }
+            if (owned.Count == 0 && talentSquares.Count == 0)
+                list.Add(Lbl("No skills yet. Win fights for XP, then learn skills from the tree.", "muted wrap char-skill-empty"));
             foreach (var n in owned)
             {
                 int rank = ranks[n.Id];
@@ -315,22 +301,28 @@ namespace GridBattle.UI
                 sq.RegisterCallback<PointerLeaveEvent>(e => { if (e.pointerType == PointerType.mouse) SkillUnhovered?.Invoke(); });
                 squares.Add(sq);
             }
-            if (squares.Count > 0)
+            if (squares.Count + talentSquares.Count > 0)
             {
-                const float slot = 48; // square + right margin
-                int lastPerRow = -1;
-                void Layout(float width)
+                // Rows from the bottom: small talent squares first, then the skills above them.
+                const float slot = 48, talentSlot = 30; // square + right margin
+                float lastWidth = -1;
+                void Rows(List<VisualElement> items, float w, float width)
                 {
-                    int perRow = float.IsNaN(width) || width < slot ? 6 : Math.Max(1, (int)(width / slot));
-                    if (perRow == lastPerRow) return;
-                    lastPerRow = perRow;
-                    list.Clear();
-                    for (int r = 0; r * perRow < squares.Count; r++)
+                    int perRow = float.IsNaN(width) || width < w ? 6 : Math.Max(1, (int)(width / w));
+                    for (int r = 0; r * perRow < items.Count; r++)
                     {
                         var row = El("char-skill-row");
-                        foreach (var sq in squares.Skip(r * perRow).Take(perRow)) row.Add(sq);
+                        foreach (var sq in items.Skip(r * perRow).Take(perRow)) row.Add(sq);
                         list.Add(row);
                     }
+                }
+                void Layout(float width)
+                {
+                    if (Math.Abs(width - lastWidth) < 1) return;
+                    lastWidth = width;
+                    list.Clear();
+                    Rows(talentSquares, talentSlot, width);
+                    Rows(squares, slot, width);
                 }
                 Layout(root.contentRect.width);
                 list.RegisterCallback<GeometryChangedEvent>(e => Layout(e.newRect.width));
@@ -481,18 +473,6 @@ namespace GridBattle.UI
             root.Add(Lbl("Tap an item to inspect it. Drag items to rearrange your character and bench.", "muted wrap"));
         }
 
-        /// <summary>"Forge upgrades" section for a starting item: what its upgrade tree adds. Nothing when it has none.</summary>
-        public static void ForgeSection(VisualElement root, GearMods g, string note = null)
-        {
-            var lines = GearTrees.Lines(g);
-            if (lines.Count == 0) return;
-            var sec = El("forge-section");
-            sec.Add(Lbl("⚒ FORGE UPGRADES", "forge-section-title"));
-            foreach (var l in lines) sec.Add(Lbl(l, "wrap forge-line"));
-            if (note != null) sec.Add(Lbl(note, "muted wrap forge-line"));
-            root.Add(sec);
-        }
-
         /// <summary>Inspector for any item. p gives effective stats when the item sits in a grid.</summary>
         /// <param name="headAction">Optional control anchored to the right of the name (the Sell button).</param>
         public static void ItemDetails(VisualElement root, ItemDef def, ItemPreview p, string note = null, int level = 1, VisualElement headAction = null)
@@ -549,8 +529,6 @@ namespace GridBattle.UI
                                                      (e.Target == Target.ThisItem || e.Target == Target.Default)).Sum(e => e.Action.Pct);
                 if (p.CritPct - selfCrit > 0) bonuses.Add($"+{p.CritPct - selfCrit}% crit chance");
                 foreach (var x in p.ExtraOnFire) bonuses.Add("Also: " + Visuals.DescribeAction(x.Action));
-                if (p.ChargeMult > 1) bonuses.Add($"Receives {p.ChargeMult}× charge");
-                if (p.Repeats > 1) bonuses.Add($"Triggers {p.Repeats} times each activation");
                 foreach (var b in bonuses)
                 {
                     var line = El("effect bonus");
@@ -603,8 +581,6 @@ namespace GridBattle.UI
                 card.Add(Lbl($"+{run.lastXp} XP · {run.xp} to spend on the skill tree" + (ready ? " · ★ you can learn a skill!" : ""),
                     "loot-xp" + (ready ? " ready" : "")));
             }
-            if (!Materials.IsEmpty(run.lastMaterials))
-                card.Add(El("loot-mats", Lbl("Materials found:", "muted"), MaterialRow(run.lastMaterials, null, null, "+")));
             if (run.lastConsumed != null && run.lastConsumed.Count > 0)
                 card.Add(Lbl("Used up: " + string.Join(", ", run.lastConsumed), "loot-used"));
             card.Add(Lbl("Click a reward to inspect it, or drag it onto your grid or bench. ^^ upgrades an item you own.", "muted loot-sub"));
@@ -663,7 +639,7 @@ namespace GridBattle.UI
             Stat("Bosses", run.stats.bossesWon);
             Stat("Act reached", run.act, true);
             card.Add(stats);
-            if (run.settled && !Materials.IsEmpty(run.materials)) card.Add(MaterialRow(run.materials, "summary-mats", null, "+"));
+            if (run.xpEarned > 0) card.Add(Lbl($"+{run.xpEarned} XP towards your Camp Level", "summary-xp"));
             card.Add(Lbl("FINAL BUILD", "zone-label"));
             card.Add(GridDraw.Mini(run.board.grid, getDef, miniCell));
             card.Add(Btn("Continue to camp", "primary wide", onContinue));
@@ -676,36 +652,23 @@ namespace GridBattle.UI
 
         public sealed class HubHandlers
         {
-            public Action DevMaterials;
-            /// <summary>Erase all progress (materials, crafted items, upgrades, stats). Asked to confirm first.</summary>
+            /// <summary>Erase all progress (Camp Level, layout, stats). Asked to confirm first.</summary>
             public Action ResetProgress;
             public Action<string> StartAdventure;
-            /// <summary>Craft a locked item into the first free backpack spot; upgrade an owned weapon.</summary>
-            public Action<string> Craft, UpgradeGear;
-            /// <summary>Select an upgrade tree node; buy its next tier.</summary>
-            public Action<string> SelectGearNode, BuyGearNode;
             /// <summary>Build a drag-and-drop view over the starting grid (Grid) and backpack (Bench) elements.</summary>
             public Func<VisualElement, VisualElement, BoardView> MakeBoard;
-            /// <summary>Select a not-yet-crafted item (Craft tab) to show it in the details panel.</summary>
-            public Action<string> SelectLocked;
-            /// <summary>Open or close the forge menu; switch its tab; select an owned item by id (upgrade list).</summary>
-            public Action ToggleForge;
-            public Action<ForgeTab> SetForgeTab;
-            /// <summary>Open the upgrade tree tab of this item.</summary>
-            public Action<string> SetForgeTree;
-            public Action<string> SelectOwned;
+            /// <summary>Open or close the talents chart; select a talent in it.</summary>
+            public Action ToggleTalents;
+            public Action<string> SelectTalent;
+            /// <summary>Dev: add lifetime XP.</summary>
+            public Action DevXp;
         }
 
-        /// <summary>Craft, an item's upgrade tree (which item: the tree id), or levelling up weapons without a tree.</summary>
-        public enum ForgeTab { Craft, Upgrade, Tree }
-
-        /// <summary>What's selected on the landing screen: an owned item on the board, or a not-yet-crafted item in the forge.</summary>
+        /// <summary>What's selected on the landing screen: an owned item on the board, or a talent in the chart.</summary>
         public sealed class HubSelection
         {
             public ItemRef? Owned;
-            public string Locked;
-            /// <summary>An upgrade tree node (Upgrade tab).</summary>
-            public string GearNode;
+            public string Talent;
         }
 
         /// <summary>Hub grid cell size: a 6-wide backpack fits the left column, and 1×1 tiles keep their initials.</summary>
@@ -718,29 +681,34 @@ namespace GridBattle.UI
             return s;
         }
 
-        /// <summary>Small bar of what the profile holds: each material (zeros dimmed). extra adds materials not yet banked (found this run).</summary>
-        public static VisualElement Inventory(MetaState meta, int[] extra = null)
+        /// <summary>Camp Level and lifetime XP, with progress to the next level.</summary>
+        public static VisualElement CampBar(MetaState meta)
         {
-            var bar = El("inventory-bar");
-            var bag = extra == null ? meta.materials : Materials.Add(meta.materials, extra);
-            foreach (var m in Materials.All)
-            {
-                int n = Materials.Get(bag, m);
-                bar.Add(Lbl($"{n} {Materials.Name(m, n)}", "inv-item mat-" + m.ToString().ToLowerInvariant() + (n == 0 ? " inv-zero" : "")));
-            }
+            int lv = Meta.CampLevel(meta);
+            int? next = Talents.NextLevelXp(meta.lifetimeXp);
+            var bar = El("camp-bar");
+            bar.Add(Lbl($"Camp Level {lv}", "camp-level"));
+            var track = El("camp-xp-track");
+            var fill = El("camp-xp-fill");
+            int from = Talents.LevelXp[lv - 1];
+            fill.style.width = Length.Percent(next == null ? 100f : 100f * (meta.lifetimeXp - from) / Math.Max(1, next.Value - from));
+            track.Add(fill);
+            bar.Add(track);
+            bar.Add(Lbl(next == null ? $"{meta.lifetimeXp} XP · max" : $"{meta.lifetimeXp} / {next} XP", "muted camp-xp-text"));
+            bar.tooltip = "Earn XP in runs to raise your Camp Level and unlock more talents.";
             return bar;
         }
 
         /// <summary>
-        /// Landing screen. Left: inventory and the backpack of owned items. Centre: adventures, then the Warrior's
-        /// starting grid; while the forge is open, the forge menu (Craft and Upgrade tabs) covers it. Right: the
-        /// Forge button, then details of the selected item. Drag items between the backpack and starting grid.
+        /// Landing screen. Left: Camp Level and the backpack of owned items. Centre: adventures, then the Warrior's
+        /// starting grid; while the talents chart is open, it covers them. Right: the Talents button, then details
+        /// of the selected item or talent. Drag items between the backpack and starting grid.
         /// Stacks into one column in portrait.
         /// </summary>
         public static void Hub(VisualElement root, MetaState meta, string message, DefLookup getDef, HubSelection sel,
-            bool forgeOpen, ForgeTab tab, HubHandlers h, string tree = null)
+            bool talentsOpen, HubHandlers h)
         {
-            // Reuse the scroll view so re-rendering (dragging, crafting, upgrades) keeps the scroll position.
+            // Reuse the scroll view so re-rendering (dragging) keeps the scroll position.
             var scroll = root.Q<ScrollView>(className: "hub-scroll");
             if (scroll == null)
             {
@@ -752,7 +720,7 @@ namespace GridBattle.UI
             else scroll.Clear();
             var wrap = El("hub landing");
 
-            // Only shown when there's something to say (e.g. "Not enough materials.").
+            // Only shown when there's something to say.
             if (!string.IsNullOrEmpty(message)) wrap.Add(Lbl(message, "hub-msg"));
 
             var cols = El("landing-cols");
@@ -761,13 +729,13 @@ namespace GridBattle.UI
 
             // ---- backpack ----
             var left = El("panel landing-col gear-col");
-            left.Add(Inventory(meta));
+            left.Add(CampBar(meta));
             left.Add(El("section-head", Lbl("Backpack", "section-title"), Lbl("Everything you own", "muted")));
             left.Add(El("hub-grid-wrap", packEl));
             cols.Add(left);
 
-            // ---- adventures and the starting grid, or the forge menu over them ----
-            // The starting grid is built either way so the board view has both containers; while the forge is open
+            // ---- adventures and the starting grid, or the talents chart over them ----
+            // The starting grid is built either way so the board view has both containers; while the chart is open
             // it isn't attached, so nothing can be dropped onto it.
             var mid = El("landing-col adventure-col");
             var hero = El("panel start-panel");
@@ -775,19 +743,16 @@ namespace GridBattle.UI
             hero.Add(El("hub-grid-wrap", startEl));
             cols.Add(mid);
 
-            // ---- forge button, then item details ----
+            // ---- talents button, then details ----
             var right = El("landing-col upgrade-col");
-            // With something affordable to upgrade, the closed Forge button glows and says so.
-            bool ready = Meta.CanUpgradeAnything(meta, getDef);
-            var forgeBtn = Btn(forgeOpen ? "Close forge  ✕" : ready ? "⚒  Forge · upgrade ready" : "⚒  Forge",
-                "forge-btn" + (forgeOpen ? " open" : "") + (ready && !forgeOpen ? " ready" : ""), () => h.ToggleForge());
-            if (ready && !forgeOpen) Ui.Breathe(forgeBtn);
-            right.Add(forgeBtn);
+            int lv = Meta.CampLevel(meta);
+            var talentsBtn = Btn(talentsOpen ? "Close talents  ✕" : $"★  Talents · Camp Level {lv}", "forge-btn" + (talentsOpen ? " open" : ""), () => h.ToggleTalents());
+            right.Add(talentsBtn);
             var details = El("panel details hub-details");
             right.Add(details);
-            if (!forgeOpen)
+            if (!talentsOpen)
             {
-                right.Add(Btn("Dev: +materials", "dev-btn", () => h.DevMaterials()));
+                right.Add(Btn("Dev: +10 XP", "dev-btn", () => h.DevXp()));
                 right.Add(ResetRow(h));
             }
             cols.Add(right);
@@ -795,7 +760,7 @@ namespace GridBattle.UI
             // The board view renders both grids and handles dragging between them.
             var view = h.MakeBoard(startEl, packEl);
 
-            if (!forgeOpen)
+            if (!talentsOpen)
             {
                 foreach (var a in Adventures.All)
                 {
@@ -810,7 +775,7 @@ namespace GridBattle.UI
                 }
                 mid.Add(hero);
             }
-            else mid.Add(Forge(meta, view, getDef, sel, tab, tree, h));
+            else mid.Add(TalentChart(meta, view.State.grid, getDef, sel, h));
 
             wrap.Add(cols);
             scroll.Add(wrap);
@@ -844,7 +809,7 @@ namespace GridBattle.UI
                 Ui.Show(cancel, false);
                 Ui.Show(warn, false);
             });
-            warn = Lbl("Materials, crafted items, upgrades and stats. This can't be undone.", "reset-warn");
+            warn = Lbl("Camp Level, layout and stats. This can't be undone.", "reset-warn");
             Ui.Show(cancel, false);
             Ui.Show(warn, false);
             row.Add(reset);
@@ -853,137 +818,84 @@ namespace GridBattle.UI
             return row;
         }
 
-        /// <summary>The forge menu: tabs for crafting new items and upgrading weapons.</summary>
-        private static VisualElement Forge(MetaState meta, BoardView view, DefLookup getDef, HubSelection sel, ForgeTab tab, string tree, HubHandlers h)
+        /// <summary>
+        /// The talents chart: Camp Levels as columns, talent lines as rows (design note 20). Each card shows whether
+        /// it's locked (Camp Level too low), on, or off for your starting grid.
+        /// </summary>
+        private static VisualElement TalentChart(MetaState meta, ItemGrid startGrid, DefLookup getDef, HubSelection sel, HubHandlers h)
         {
-            var forge = El("panel forge");
-            var tabs = El("forge-tabs");
-            // Tabs: Craft, one per owned item with an upgrade tree, and Upgrade only while some weapon can level up.
-            var trees = Meta.Owned(meta).Where(GearTrees.HasTree).ToList();
-            bool levelling = Meta.Owned(meta).Any(id => Meta.Upgradable(id, getDef));
-            if (tab == ForgeTab.Upgrade && !levelling) tab = trees.Count > 0 ? ForgeTab.Tree : ForgeTab.Craft;
-            if (tab == ForgeTab.Tree && !trees.Contains(tree)) { tree = trees.FirstOrDefault(); if (tree == null) tab = ForgeTab.Craft; }
-            tabs.Add(Btn("Craft", "forge-tab" + (tab == ForgeTab.Craft ? " on" : ""), () => h.SetForgeTab(ForgeTab.Craft)));
-            foreach (var id in trees)
+            int lv = Meta.CampLevel(meta);
+            var chart = El("panel forge talent-chart");
+            chart.Add(El("section-head", Lbl("Talents", "section-title"),
+                Lbl("Free bonuses that turn on while your grid meets them. Camp Level unlocks each column.", "muted wrap")));
+            var status = Talents.Status(startGrid, lv, getDef).ToDictionary(t => t.Def.Id);
+            var head = El("talent-row talent-head");
+            for (int c = 1; c <= Talents.MaxLevel; c++)
+                head.Add(Lbl(c <= lv ? $"Level {c}" : $"Level {c} · {Talents.LevelXp[c - 1]} XP", "talent-col-head" + (c <= lv ? "" : " locked")));
+            chart.Add(head);
+            int rows = Talents.All.Max(t => t.Row) + 1;
+            for (int r = 0; r < rows; r++)
             {
-                string tid = id;
-                // A tab whose tree has something affordable gets a dot.
-                bool treeReady = Meta.CanUpgradeTree(meta, id);
-                var tb = Btn(getDef(id).Name + (treeReady ? "  ●" : ""), "forge-tab" + (tab == ForgeTab.Tree && tree == id ? " on" : "") + (treeReady ? " ready" : ""), () => h.SetForgeTree(tid));
-                if (treeReady) tb.tooltip = "Upgrade ready";
-                tabs.Add(tb);
-            }
-            if (levelling)
-            {
-                bool levelReady = Meta.CanLevelAnything(meta, getDef);
-                var ub = Btn("Upgrade" + (levelReady ? "  ●" : ""), "forge-tab" + (tab == ForgeTab.Upgrade ? " on" : "") + (levelReady ? " ready" : ""), () => h.SetForgeTab(ForgeTab.Upgrade));
-                if (levelReady) ub.tooltip = "Upgrade ready";
-                tabs.Add(ub);
-            }
-            forge.Add(tabs);
-            var body = El("forge-body");
-            forge.Add(body);
-
-            if (tab == ForgeTab.Craft)
-            {
-                var craftable = Meta.Craftable(meta);
-                body.Add(Lbl("Crafted items go into your backpack.", "muted wrap forge-hint"));
-                if (craftable.Count == 0) { body.Add(Lbl(MetaData.Unlocks.Length == 0 ? "Nothing to craft yet." : "Everything is crafted.", "muted")); return forge; }
-                // Grouped by category in a fixed order; cheapest first within each.
-                foreach (var cat in CraftOrder)
+                var row = El("talent-row");
+                for (int c = 0; c < Talents.MaxLevel; c++)
                 {
-                    var items = craftable.Where(u => Visuals.CategoryOf(getDef(u.ItemId)) == cat.cat)
-                        .OrderBy(u => u.Cost.Sum()).ThenBy(u => getDef(u.ItemId).Name).ToList();
-                    if (items.Count == 0) continue;
-                    body.Add(Lbl(cat.name, "forge-cat"));
-                    foreach (var u in items)
-                    {
-                        var def = getDef(u.ItemId);
-                        string id = u.ItemId;
-                        bool afford = Materials.CanAfford(meta.materials, u.Cost);
-                        var info = El("forge-up-text", El("forge-up-title", Lbl(def.Name, "up-name"), Lbl($"{def.W}×{def.H}", "muted")), MaterialRow(u.Cost, null));
-                        var btn = Btn("Craft", "up-buy", () => h.Craft(id));
-                        btn.SetEnabled(afford);
-                        var row = El("up-row forge-up-row" + (afford ? " affordable" : ""), Lbl(Visuals.Glyph(def), "d-icon forge-up-icon " + Visuals.CatClass(def)), info, btn);
-                        if (sel?.Locked == id) row.AddToClassList("selected");
-                        row.RegisterCallback<ClickEvent>(e => { if (!(e.target is Button)) h.SelectLocked(id); });
-                        body.Add(row);
-                    }
+                    var t = Talents.All.FirstOrDefault(x => x.Row == r && x.Col == c);
+                    if (t == null) { row.Add(El("talent-card empty")); continue; }
+                    row.Add(TalentCard(status[t.Id], sel?.Talent == t.Id, h.SelectTalent));
                 }
+                chart.Add(row);
             }
-            else if (tab == ForgeTab.Tree)
-                body.Add(GearTreeView.Build(meta, tree, getDef, sel?.GearNode, h.SelectGearNode));
-            else
-            {
-                // Weapons without a tree level up (Level 2, 3).
-                var weapons = Meta.Owned(meta).Where(id => Meta.Upgradable(id, getDef)).ToList();
-                if (weapons.Count > 0) body.Add(Lbl("Upgraded weapons start every run at their new level.", "muted wrap forge-hint"));
-                foreach (var id in weapons)
-                {
-                    var def = getDef(id);
-                    int lv = Meta.GearLevel(meta, id);
-                    var cost = Meta.NextGearUpgradeCost(meta, id);
-                    var pips = El("pips");
-                    for (int i = 1; i < ItemLevels.MaxLevel; i++) pips.Add(El("pip" + (i < lv ? " on" : "")));
-                    var info = El("forge-up-text", El("forge-up-title", Lbl(def.Name, "up-name"), Lbl(cost == null ? $"Level {lv} (max)" : $"Level {lv} → {lv + 1}", "muted"), pips));
-                    var btn = Btn(cost == null ? "Max" : "Upgrade", "up-buy", () => h.UpgradeGear(id));
-                    btn.SetEnabled(Meta.CanAffordGearUpgrade(meta, id));
-                    if (cost != null) info.Add(UpgradeCostRow(meta, id));
-                    var row = El("up-row forge-up-row", Lbl(Visuals.Glyph(def), "d-icon forge-up-icon " + Visuals.CatClass(def)), info, btn);
-                    if (sel?.Owned.HasValue == true && Board.GetItem(view.State, sel.Owned.Value)?.defId == id) row.AddToClassList("selected");
-                    row.RegisterCallback<ClickEvent>(e => { if (!(e.target is Button)) h.SelectOwned(id); });
-                    body.Add(row);
-                }
-            }
-            return forge;
+            chart.Add(Lbl("Checked against your starting grid here, and against your current grid during a run.", "muted wrap forge-hint"));
+            return chart;
         }
 
-        private static readonly (Category cat, string name)[] CraftOrder =
+        private static VisualElement TalentCard(TalentStatus s, bool selected, Action<string> select)
         {
-            (Category.Weapon, "Weapons"), (Category.Shield, "Shields"), (Category.Armor, "Armour"),
-            (Category.Jewelry, "Trinkets"), (Category.Potion, "Potions"),
-        };
+            var t = s.Def;
+            string state = !s.Unlocked ? "locked" : s.Active ? "active" : "inactive";
+            var card = El("talent-card " + state + (selected ? " selected" : ""));
+            var top = El("talent-card-top", Lbl(t.Name, "talent-name"));
+            var dot = El("csq-state");
+            dot.pickingMode = PickingMode.Ignore;
+            top.Add(dot);
+            card.Add(top);
+            card.Add(Lbl(t.Condition, "muted wrap talent-cond"));
+            card.Add(Lbl(t.Effect, "wrap talent-effect"));
+            if (t.Parents.Length > 0) card.Add(Lbl("After " + string.Join(" + ", t.Parents.Select(p => Talents.Get(p).Name)), "muted wrap talent-after"));
+            card.tooltip = s.Active ? "Active" : s.Reason;
+            string id = t.Id;
+            card.RegisterCallback<ClickEvent>(_ => select?.Invoke(id));
+            return card;
+        }
 
-        /// <summary>Details of the selected landing-screen item, with Upgrade (owned weapons) or Craft (locked items).</summary>
+        /// <summary>A talent in a details panel: what it needs, what it does, and whether it's on.</summary>
+        public static void TalentDetails(VisualElement root, TalentStatus s)
+        {
+            root.Clear();
+            var t = s.Def;
+            var icon = Lbl(Initials(t.Name), "d-icon talent-icon");
+            root.Add(El("d-head", icon, El("d-title", Lbl(t.Name, "d-name"), Lbl($"Talent · Camp Level {t.Level}", "rarity-label muted"))));
+            root.Add(Lbl(t.Effect + ".", "wrap d-desc"));
+            root.Add(Lbl("Needs: " + t.Condition + (t.Parents.Length > 0 ? " (and " + string.Join(", ", t.Parents.Select(p => Talents.Get(p).Name)) + ")" : "") + ".", "muted wrap d-desc"));
+            root.Add(Lbl(s.Active ? "Active with your grid." : "Inactive: " + s.Reason + ".", "wrap skill-status " + (s.Active ? "on" : "off")));
+        }
+
+        /// <summary>Details of the selected landing-screen item or talent.</summary>
         private static void HubDetails(VisualElement root, MetaState meta, BoardState layout, DefLookup getDef, HubSelection sel, HubHandlers h)
         {
             root.Clear();
             var owned = sel?.Owned.HasValue == true ? Board.GetItem(layout, sel.Owned.Value) : null;
             if (owned != null)
             {
-                string id = owned.defId;
                 bool inGrid = sel.Owned.Value.Container == ContainerId.Grid;
-                VisualElement action = null;
-                int[] next = null;
-                if (Meta.Upgradable(id, getDef))
-                {
-                    next = Meta.NextGearUpgradeCost(meta, id);
-                    var up = Btn(next == null ? "Max level" : $"Upgrade to Lv {owned.Level + 1}", "gear-upgrade", () => h.UpgradeGear(id));
-                    up.SetEnabled(Meta.CanAffordGearUpgrade(meta, id));
-                    action = up;
-                }
                 ItemDetails(root, ItemLevels.ForItem(owned, getDef), null,
-                    inGrid ? "In your starting grid." : "In your backpack. Drag it into your starting grid to take it on runs.", owned.Level, action);
-                ForgeSection(root, Meta.Gear(meta).FirstOrDefault(g => g.itemId == id),
-                    inGrid ? null : "Only applies while it's in your starting grid.");
-                if (next != null) root.Add(El("gear-upgrade-cost", Lbl("Upgrade costs", "muted"), UpgradeCostRow(meta, id)));
+                    inGrid ? "In your starting grid." : "In your backpack. Drag it into your starting grid to take it on runs.", owned.Level);
                 return;
             }
-            var locked = sel?.Locked != null ? MetaData.Unlock(sel.Locked) : null;
-            if (locked != null && !Meta.IsOwned(meta, locked.ItemId))
+            if (sel?.Talent != null)
             {
-                string id = locked.ItemId;
-                var craft = Btn("Craft", "primary gear-upgrade", () => h.Craft(id));
-                craft.SetEnabled(Materials.CanAfford(meta.materials, locked.Cost));
-                ItemDetails(root, getDef(id), null, "Not crafted yet. Press Craft to make it; it goes into your backpack.", 1, craft);
-                root.Add(El("gear-upgrade-cost", Lbl("Craft costs", "muted"), MaterialRow(locked.Cost, null)));
-                return;
-            }
-            var gear = sel?.GearNode != null ? GearTrees.All.FirstOrDefault(n => n.Id == sel.GearNode) : null;
-            if (gear != null)
-            {
-                GearTreeView.Details(root, meta, gear, getDef, h.BuyGearNode);
-                return;
+                var s = Talents.Status(layout.grid, Meta.CampLevel(meta), getDef).FirstOrDefault(t => t.Def.Id == sel.Talent);
+                if (s.Def != null) { TalentDetails(root, s); return; }
             }
             root.Add(Lbl("Item details", "section-title"));
             root.Add(Lbl("Click an item to see it here. Drag items between your backpack and starting grid.", "muted wrap hub-hint"));

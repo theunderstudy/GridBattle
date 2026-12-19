@@ -32,12 +32,8 @@ namespace GridBattle.UI
         private bool _inHub;
         private string _hubMsg = "";
         private Panels.HubSelection _hubSel = new Panels.HubSelection();
-        private bool _forgeOpen;
-        private VisualElement _runInventory;
+        private bool _talentsOpen;
         private Button _benchSell;
-        private Panels.ForgeTab _forgeTab = Panels.ForgeTab.Craft;
-        /// <summary>Which item's upgrade tree the forge shows (ForgeTab.Tree).</summary>
-        private string _forgeTree;
         private ItemRef? _selected;
         private int _pathSel;
         private (FighterInput enemy, int index)? _inspectEnemy;
@@ -245,12 +241,10 @@ namespace GridBattle.UI
             _dockRight.AddToClassList("pc-dock-side");
             _dockRight.AddToClassList("right");
             _pcDock = El("pc-dock");
-            // Same inventory bar as the landing screen: materials (including what this run has found).
-            _runInventory = El("run-inventory");
             // Sells the selected item (grid or bench). Disabled until something of yours is selected.
             _benchSell = new Button(SellSelected);
             _benchSell.AddToClassList("bench-sell");
-            _benchZone = El("zone bench-zone", _runInventory, benchLabel, benchEl, _benchSell);
+            _benchZone = El("zone bench-zone", benchLabel, benchEl, _benchSell);
             _loot = El("panel loot-panel");
             _path = El("panel");
             _details = El("panel details");
@@ -259,6 +253,7 @@ namespace GridBattle.UI
             Tile.Unhovered = EndHover;
             Panels.SkillHovered = ShowSkillHover;
             Panels.SkillUnhovered = EndSkillHover;
+            Panels.TalentHovered = ShowTalentHover;
             _devTools = BuildDevTools();
             _mapView = new MapView();
 
@@ -491,8 +486,6 @@ namespace GridBattle.UI
             _statGold.text = $"{_run.gold} gold";
             _goldAmount.text = _run.gold.ToString();
             UpdateBenchSell();
-            _runInventory.Clear();
-            _runInventory.Add(Panels.Inventory(_meta, _run.settled ? null : _run.materials));
             _statAct.text = Run.IsOver(_run) ? "Run over" : $"Act {_run.act} · {_run.step + 1}/{Run.StepsPerAct}";
             _statSize.text = $"{_run.board.grid.width}×{_run.board.grid.height}";
             bool ready = !_inHub && !Run.IsOver(_run) && SkillPanel.AnyAffordable(_run, GetDef);
@@ -510,50 +503,20 @@ namespace GridBattle.UI
             if (_inHub)
             {
                 Panels.HideOverlay(_overlay);
-                Panels.Hub(_hubScreen, _meta, _hubMsg, GetDef, _hubSel, _forgeOpen, _forgeTab, new Panels.HubHandlers
+                Panels.Hub(_hubScreen, _meta, _hubMsg, GetDef, _hubSel, _talentsOpen, new Panels.HubHandlers
                 {
-                    ToggleForge = () => { _forgeOpen = !_forgeOpen; _hubMsg = ""; Render(); },
-                    SetForgeTab = t => { _forgeTab = t; if (_hubSel.GearNode != null) _hubSel = new Panels.HubSelection(); _hubMsg = ""; Render(); },
-                    SetForgeTree = id =>
-                    {
-                        _forgeTab = Panels.ForgeTab.Tree;
-                        _forgeTree = id;
-                        if (_hubSel.GearNode != null) _hubSel = new Panels.HubSelection();
-                        _hubMsg = "";
-                        Render();
-                    },
-                    SelectOwned = id =>
-                    {
-                        var layout = Meta.Layout(_meta, GetDef);
-                        int gi = layout.grid.items.FindIndex(p => p.defId == id);
-                        int bi = layout.bench.items.FindIndex(p => p.defId == id);
-                        _hubSel = new Panels.HubSelection
-                        {
-                            Owned = gi >= 0 ? new ItemRef(ContainerId.Grid, gi) : bi >= 0 ? new ItemRef(ContainerId.Bench, bi) : (ItemRef?)null,
-                        };
-                        _hubMsg = "";
-                        Render();
-                    },
+                    ToggleTalents = () => { _talentsOpen = !_talentsOpen; if (_hubSel.Talent != null) _hubSel = new Panels.HubSelection(); _hubMsg = ""; Render(); },
+                    SelectTalent = id => { _hubSel = new Panels.HubSelection { Talent = id }; _hubMsg = ""; Render(); },
                     StartAdventure = StartNewRun,
-                    Craft = id => CraftAt(id, null, 0, 0),
-                    UpgradeGear = id => ApplyMeta(Meta.UpgradeGear(_meta, id, GetDef)),
-                    SelectGearNode = id => { _hubSel = new Panels.HubSelection { GearNode = id }; _hubMsg = ""; Render(); },
-                    BuyGearNode = id => ApplyMeta(Meta.BuyGearNode(_meta, id)),
                     MakeBoard = MakeHubBoard,
-                    SelectLocked = id =>
-                    {
-                        _hubSel = new Panels.HubSelection { Locked = id };
-                        _hubMsg = "";
-                        Render();
-                    },
                     ResetProgress = ResetProgress,
-                    DevMaterials = () =>
+                    DevXp = () =>
                     {
                         var m = _meta.Clone();
-                        m.materials = Materials.Add(m.materials, Materials.Of(10, 10, 10, 3));
-                        ApplyMeta((m, MetaFailure.None));
+                        m.lifetimeXp += 10;
+                        ApplyMeta(m);
                     },
-                }, _forgeTree);
+                });
                 ShowScreen(ScreenId.Hub);
                 return;
             }
@@ -633,14 +596,6 @@ namespace GridBattle.UI
             var target = _inHub ? _hubScreen.Q(className: "hub-details") : _details;
             if (target == null || target.panel == null || !(target.userData is Action)) return;
             Panels.ItemDetails(target, t.Def, t.Preview, null, t.Level);
-            // In camp, show the item's forge upgrades too, the same as when it's clicked.
-            if (_inHub)
-            {
-                bool inGrid = false;
-                for (var e = t.Root.parent; e != null && !inGrid; e = e.parent) inGrid = e.ClassListContains("start-grid");
-                Panels.ForgeSection(target, Meta.Gear(_meta).FirstOrDefault(g => g.itemId == t.Def.Id),
-                    inGrid ? null : "Only applies while it's in your starting grid.");
-            }
             target.AddToClassList("hover-preview");
             _hoverTarget = target;
             _hoverTile = t;
@@ -651,6 +606,15 @@ namespace GridBattle.UI
         {
             if (_inBattle || _inHub || _details == null || !(_details.userData is Action)) return;
             Panels.SkillDetails(_details, n, rank, status, status == null || status.StartsWith("Active"));
+            _details.AddToClassList("hover-preview");
+            _skillHover = true;
+        }
+
+        /// <summary>Mousing over a talent square in the character panel shows it until the pointer leaves.</summary>
+        private void ShowTalentHover(TalentStatus s)
+        {
+            if (_inBattle || _inHub || _details == null || !(_details.userData is Action)) return;
+            Panels.TalentDetails(_details, s);
             _details.AddToClassList("hover-preview");
             _skillHover = true;
         }
@@ -793,19 +757,6 @@ namespace GridBattle.UI
         // Actions
         // ---------------------------------------------------------------------------
 
-        private string MetaError(MetaFailure f)
-        {
-            switch (f)
-            {
-                case MetaFailure.Materials: return "Not enough materials.";
-                case MetaFailure.Maxed: return "Already maxed.";
-                case MetaFailure.Owned: return "Already unlocked.";
-                case MetaFailure.Locked: return "Locked.";
-                case MetaFailure.NoRoom: return "No room there. Move something or drop it on an empty spot.";
-                default: return "";
-            }
-        }
-
         /// <summary>Landing-screen board: the starting grid and backpack, with drag and drop between them.</summary>
         private BoardView MakeHubBoard(VisualElement startEl, VisualElement packEl)
         {
@@ -815,7 +766,7 @@ namespace GridBattle.UI
             view.Moved += result =>
             {
                 _hubSel = new Panels.HubSelection { Owned = result.Ref };
-                ApplyMeta((Meta.SetLayout(_meta, result.State), MetaFailure.None));
+                ApplyMeta(Meta.SetLayout(_meta, result.State));
             };
             view.Selected += r =>
             {
@@ -827,23 +778,6 @@ namespace GridBattle.UI
             return view;
         }
 
-        /// <summary>Craft an item into the first free backpack spot (or the starting grid if the backpack is full), and select it.</summary>
-        private void CraftAt(string id, ContainerId? c, int x, int y)
-        {
-            var r = Meta.Craft(_meta, id, c, x, y, GetDef);
-            if (r.error == MetaFailure.None)
-            {
-                var placed = Meta.Layout(r.meta, GetDef);
-                int gi = placed.grid.items.FindIndex(p => p.defId == id);
-                int bi = placed.bench.items.FindIndex(p => p.defId == id);
-                _hubSel = new Panels.HubSelection
-                {
-                    Owned = gi >= 0 ? new ItemRef(ContainerId.Grid, gi) : bi >= 0 ? new ItemRef(ContainerId.Bench, bi) : (ItemRef?)null,
-                };
-            }
-            ApplyMeta(r);
-        }
-
         /// <summary>Start over: a fresh profile and no saved run.</summary>
         private void ResetProgress()
         {
@@ -851,20 +785,16 @@ namespace GridBattle.UI
             SaveMeta();
             ClearRun();
             _hubSel = new Panels.HubSelection();
-            _forgeOpen = false;
-            _forgeTab = Panels.ForgeTab.Craft;
+            _talentsOpen = false;
             _hubMsg = "Progress reset.";
             Render();
         }
 
-        private void ApplyMeta((MetaState meta, MetaFailure error) r)
+        private void ApplyMeta(MetaState meta)
         {
-            _hubMsg = MetaError(r.error);
-            if (r.error == MetaFailure.None)
-            {
-                _meta = r.meta;
-                SaveMeta();
-            }
+            _hubMsg = "";
+            _meta = meta;
+            SaveMeta();
             Render();
         }
 
@@ -926,9 +856,9 @@ namespace GridBattle.UI
         {
             _inHub = true;
             _hubMsg = "";
-            // Camp opens fresh after a run: nothing in the details panel, forge closed.
+            // Camp opens fresh after a run: nothing in the details panel, talents closed.
             _hubSel = new Panels.HubSelection();
-            _forgeOpen = false;
+            _talentsOpen = false;
             _skillsOpen = false;
             _skillSel = null;
             ClearRun();

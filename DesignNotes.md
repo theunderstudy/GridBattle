@@ -29,6 +29,7 @@ Notes 1–12 were approved and built on 2026-12-15 (note 5 with curve A, note 7 
 | 16 | **Buckler upgrade tree**, shaped like the sword's: 3 tiered roots, 2 middle nodes, a crossover and a trade-off capstone. Brings the removed charge back as a node. | Built | Built with the proposed answers |
 | 17 | **Bow talents and new starting points in the skill tree.** Bows branch (8 nodes) from its own root, **Quick Draw**; skills with an item requirement (Shield Wall, Dancing Blades, Overrun, Volley) are **entry points** you can learn with just the items, then work back up the tree from. Fortune branch not built. 17 → 25 nodes. | Built (bows, entry points) | Fortune branch and a Magic root not built |
 | 18 | **Bonus Shield Gain and Shield Wall work on Shield and Armor items** (Battle Standard included). Text uses the keywords Shield and Armor. **Iron Band works on all adjacent Melee weapons**, Blades included. | Built | — |
+| 20 | **Loadout talents replace the camp upgrade trees.** A Camp Level (1–3) from lifetime XP unlocks passive talents that are on or off depending on what's in your grid; swapping weapons changes which ones you have. 12 talents in 4 lines (Shield, Sword, Sword & Board, Weapon variety). Sword and Buckler trees, materials, crafting and weapon levels removed. Pre-change commit tagged `gear-trees`. | Built | Balance pass not done |
 
 **Bot runs before and after (8 seeds; the bot never shops, so this is rough):** fights won 28 → 29, gold left at death 155 → 135. Run strength looks similar for a bot that doesn't buy; the bigger effect will be on players who shop, merge and reroll. Needs a real playtest.
 
@@ -1081,3 +1082,53 @@ Built as planned. Shield Wall's unlock is a new condition, "Own 3 Shield or Armo
 - GDD.md
 
 Answered: Shield Wall's effect counts Armor; wording uses the keywords Shield and Armor; Battle Standard is Armor, so it gets Armor bonuses.
+
+---
+
+## 20. Loadout talents replace the camp upgrade trees — Built (2026-12-19)
+From the user's sketch. The commit before this change is tagged **`gear-trees`** (1609ce9), so the sword and buckler trees can be brought back.
+
+**The idea:** you have a **Camp Level** (1, 2 or 3) that grows with the total XP you've ever earned. Each level unlocks a column of passive talents. A talent has a loadout condition and only works while your grid meets it, so swapping weapons switches talents on and off. Nothing is bought, and talents are free.
+
+**Camp Level** (proposed): lifetime XP, kept between runs (`MetaState.lifetimeXp`, adding each run's `xpEarned` at settle time). Level 2 at **15 XP**, Level 3 at **40 XP**. A run that reaches the Act 1 boss earns about 8–10 XP, so Level 2 comes after 2–3 decent runs and Level 3 after 5–6. Existing saves start at 0, or from their run stats if those hold XP (to check).
+
+**Talents** ("sword" = any **Blade**; "shield" = any **Shield** item; "armour" = Shield or Armor items; "weapon type" = Blade, Ranged, Magic, Natural, or other Melee):
+
+| Line | Level 1 | Level 2 | Level 3 |
+|---|---|---|---|
+| Shield | **Has a shield:** Shield items give +1 shield | **No weapons** (a shield and no Weapon items): Shield items +2 shield | **3 shields:** Shield items +3 shield |
+| Sword & Board | (needs Has a shield and Has a sword) | **One sword, one shield** (your only Weapon is a sword, your only armour is a shield): the shield also deals 2 damage when it fires; the sword +2 damage | — |
+| Sword | **Has a sword:** swords +1 damage | **2 adjacent swords:** swords apply +1 Bleed | **3 adjacent swords:** swords apply +2 Bleed |
+| Lone sword (from Has a sword) | — | **Sword is your only weapon, no armour:** swords +2 damage | **A sword at least 2 tiles wide** (Greataxe, Bear Claw): swords +3 damage |
+| Variety | **2 different weapon types:** all weapons +1 damage | **3 different weapon types, adjacent:** +2 | **4 different weapon types, adjacent:** +3 |
+
+**How it works (proposed):**
+- **Checked at the start of each battle** on your current run grid, all items (not only starting items, unlike the old trees). The camp's starting grid previews which talents would be on.
+- **A higher-level talent needs its parent's condition too.** The arrows in the sketch are prerequisites: Level 2 "No weapons" needs "Has a shield". In practice the child's condition already implies the parent's, except Lone sword L3, which also needs L2's "only weapon, no armour".
+- **Stacking:** every active talent applies, so a full Shield line on 3 shields with no weapons gives +1 +2 +3 = +6 shield per Shield item. **Alternative:** within a line only the highest active tier counts (+3). Question 3.
+- **Shown** in the character panel's conditional row, like Martial Law and Duelist: a green dot when active, a red dot and the reason when not. Camp gets a **Talents** panel in place of the sword and buckler tabs. It is laid out like the sketch, with levels as columns, locked columns greyed out, and each talent lit if your starting grid meets it.
+
+**What goes away:** both upgrade trees (14 nodes), the ⚒ forge mark on starting items, the "Forge upgrades" detail section, and the `starter`-only rule. `GearMods` and `ApplyGear` are replaced by a `Talents.ForBattle(grid, level)` that fills the same kind of per-item bonuses. Saved `gearNodes` stay in the save but are ignored.
+
+**Overlap with the run skill tree:** Has a shield overlaps Bonus Shield Gain, Lone sword overlaps Duelist and Martial Law, and 2 adjacent swords overlaps Dancing Blades. These stack, which could get strong. Worth a balance pass once built.
+
+**Questions:**
+1. **Camp Level source and thresholds:** lifetime XP at 15 / 40? Or the level reached in the current run?
+2. **Materials:** with the trees gone, what are they for? (a) Keep weapon levelling at the forge (Upgrade tab, now including the sword); (b) talents also cost materials to unlock once your level allows; (c) remove materials and drops for now.
+3. **Stacking:** every active talent adds up (+1+2+3), or only the best one per line?
+4. **Refund:** give back materials already spent on tree nodes?
+5. **"Sword" = any Blade** (Dagger, Greataxe, Bear Claw, Venom/Blood Blade, Berserker Axe)? Or only the Iron Sword?
+6. **Weapon types:** are Blade, Ranged, Magic, Natural and other Melee the right five types? (The Iron Sword is Blade + Melee; it counts as Blade only.)
+
+**Would change:** a new `Talents.cs` (defs + conditions + `ForBattle`), `MetaState.lifetimeXp` and settle, Battle (talent bonuses instead of gear), GearTrees and its tests removed, the hub forge (Talents panel), the character panel's conditional row, GDD sections 8–9, and ParityTests snapshots.
+
+**Answers (2026-12-19) and what was built:**
+- Talents show in the character panel's bottom row (small gold circles, green/red dot), inactive ones included; hover for the reason.
+- Talents are checked whenever the grid changes (the panel and camp chart re-read the grid on every change) and at battle start.
+- **Materials are removed**, with drops, the fight-preview chips, the inventory bars, the More Resources skill (+1 XP From Fights now follows Natural Damage), crafting, weapon levels and the forge. Old saves (version 3) migrate to version 4 keeping layout and stats only; materials, crafted items, weapon levels and tree nodes are discarded.
+- **Blades count as swords.**
+- Not answered, built as proposed: lifetime XP at 15 / 40, every active talent stacks, weapon types Blade / Ranged / Magic / Natural / other Melee, and each talent needs its parents' conditions too (so Three Shields needs No Weapons, Wide Blade needs Lone Blade).
+- Talent names: Has a Shield, No Weapons, Three Shields, Sword and Board, Has a Blade, Paired Blades, Blade Wall, Lone Blade, Wide Blade, Versatile, Arsenal, Armoury.
+- Code: `Talents.cs` (defs, conditions, `Status`, `ForBattle`), `Battle.ApplyTalents`, `MetaState.lifetimeXp`, `RunState.talentLevel`; `GearTrees`, `Materials`, `GearTreeView` and their tests deleted; `TalentTests` added. Dev button in camp: +10 XP.
+- Not done: a balance pass. Sword and Board on the starting kit at Camp Level 2 is +3 sword damage and a 2-damage bash, which may make Act 1 noticeably easier.
+

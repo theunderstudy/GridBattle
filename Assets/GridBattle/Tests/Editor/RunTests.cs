@@ -258,20 +258,6 @@ namespace GridBattle.Tests
         }
 
         [Test]
-        public void BeatingAnEnemyThatCarriesMaterialsAddsThemToTheRun()
-        {
-            var run = Winnable(out var node);
-            node.enemyId = "old_tree";
-            run.materials = Materials.Of(2, 0);
-            var after = Run.ResolveFight(run, node, Items.Lookup, Items.All, false).Run;
-            Assert.AreEqual(RunPhase.Loot, after.phase);
-            var rolled = Materials.Roll(Seeds.Derive(run.seed, node.id, "materials"), "old_tree", EnemyTier.Normal, 1);
-            CollectionAssert.AreEqual(rolled, after.lastMaterials);
-            CollectionAssert.AreEqual(Materials.Add(Materials.Of(2, 0), rolled), after.materials);
-            Assert.AreEqual(0, Materials.Get(after.lastMaterials, Material.Metal), "trees never drop metal");
-        }
-
-        [Test]
         public void PassingLootGivesNoGold()
         {
             var run = Winnable(out var node);

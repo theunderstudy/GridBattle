@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using NUnit.Framework;
 using static GridBattle.Tests.H;
@@ -161,6 +162,16 @@ namespace GridBattle.Tests
             Assert.IsTrue(r.Events.Any(e => e.Type == SimEventType.SuddenDeath && e.T == SimConstants.SuddenDeathMs));
             Assert.AreEqual(0, r.Winner);
             Assert.AreEqual(Sides.Draw, Fight(Fighter("A", 40), Fighter("B", 40)).Winner);
+        }
+
+        [Test]
+        public void SuddenDeathHitsShieldFirst()
+        {
+            // The helm's 5 battle-start shield soaks the first sudden death hit before any HP is lost.
+            var r = Fight(Fighter("A", 50, ("iron_helm", 0, 0)), Fighter("B", 50));
+            var first = r.Events.First(e => e.Type == SimEventType.Damage && e.Kind == DamageKind.SuddenDeath && e.Side == 0);
+            Assert.AreEqual(Math.Min(5, first.Amount), first.Blocked);
+            Assert.Greater(first.Blocked, 0);
         }
 
         [Test]

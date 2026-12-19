@@ -6,30 +6,13 @@ namespace GridBattle.Tests
 {
     public class ContentTests
     {
-        /// <summary>The crafting list from before starting items were stripped: the crafting tests run against it.</summary>
-        internal static readonly UnlockDef[] TestUnlocks =
-        {
-            new UnlockDef("spear", Materials.Of(3, 2, 1)),
-            new UnlockDef("shortbow", Materials.Of(4, 0, 2)),
-            new UnlockDef("blood_blade", Materials.Of(2, 5, 2, 1), poolLocked: true),
-            new UnlockDef("aegis", Materials.Of(0, 6, 2, 1), poolLocked: true),
-            new UnlockDef("whetstone", Materials.Of(0, 2)),
-            new UnlockDef("fire_bomb", Materials.Of(2, 2), poolLocked: true),
-        };
-
-        [NUnit.Framework.SetUp] public void UseTestUnlocks() => MetaData.LoadUnlocks(TestUnlocks);
-        [NUnit.Framework.TearDown] public void RestoreUnlocks() => MetaData.ResetUnlocks();
-
         [Test]
-        public void OnlyTheBasicSwordAndShieldAreOwnedAndNothingIsCraftable()
+        public void OnlyTheBasicSwordAndShieldAreOwned()
         {
-            MetaData.ResetUnlocks();
-            CollectionAssert.IsEmpty(MetaData.Unlocks);
             var m = Meta.New();
-            m.gearUnlocks.Add("spear"); // crafted before the strip: no longer shows up
             CollectionAssert.AreEquivalent(new[] { "iron_sword", "buckler" }, Meta.Owned(m));
             CollectionAssert.AreEquivalent(new[] { "iron_sword", "buckler" }, Meta.Layout(m).grid.items.Concat(Meta.Layout(m).bench.items).Select(p => p.defId));
-            Assert.AreEqual(Items.All.Length, Meta.ItemPool(m, Items.All).Count, "nothing is held out of the loot pool");
+            Assert.AreEqual(Items.All.Length, Meta.RunSetup(m, Items.All).ItemPool.Count, "nothing is held out of the loot pool");
         }
 
         [Test]
@@ -66,17 +49,8 @@ namespace GridBattle.Tests
             Assert.IsTrue(GridMath.IsValid(new ItemGrid(3, 3, MetaData.Warrior.Items), Items.Lookup));
 
         [Test]
-        public void TheDefaultStartingGridIsValidAndEveryUnlockFitsTheBackpack()
-        {
+        public void TheDefaultStartingGridIsValid() =>
             Assert.IsTrue(GridMath.IsValid(new ItemGrid(3, 3, MetaData.DefaultStartGrid), Items.Lookup));
-            var pack = new ItemGrid(MetaData.BackpackWidth, MetaData.BackpackHeight);
-            foreach (var u in MetaData.Unlocks)
-            {
-                Assert.IsNotNull(Board.FindFreeSpot(pack, u.ItemId, Items.Lookup), $"{u.ItemId} fits an empty backpack");
-                Assert.IsFalse(Materials.IsEmpty(u.Cost), $"{u.ItemId} has a cost");
-            }
-            Assert.AreEqual(MetaData.Unlocks.Length, MetaData.Unlocks.Select(u => u.ItemId).Distinct().Count(), "no duplicate unlocks");
-        }
 
         [Test]
         public void EveryWeaponDealsTheSameDamagePerSecondPerTile()
@@ -217,9 +191,6 @@ namespace GridBattle.Tests
 
     public class MetaTests
     {
-        [NUnit.Framework.SetUp] public void UseTestUnlocks() => MetaData.LoadUnlocks(ContentTests.TestUnlocks);
-        [NUnit.Framework.TearDown] public void RestoreUnlocks() => MetaData.ResetUnlocks();
-
         [Test]
         public void EveryRunStartsFromTheSameBaseStats()
         {
@@ -237,189 +208,78 @@ namespace GridBattle.Tests
             Assert.IsEmpty(layout.bench.items);
             Assert.AreEqual((3, 3), (layout.grid.width, layout.grid.height));
             Assert.AreEqual((MetaData.BackpackWidth, MetaData.BackpackHeight), (layout.bench.width, layout.bench.height));
-        }
-
-        [Test]
-        public void CraftingCostsMaterialsAndPutsTheItemWhereItWasDropped()
-        {
-            var m = Meta.New();
-            Assert.AreEqual(MetaFailure.Materials, Meta.Craft(m, "spear").error);
-            Assert.AreEqual(MetaFailure.Locked, Meta.Craft(m, "not_an_item").error);
-            Assert.AreEqual(MetaFailure.Locked, Meta.Craft(m, "iron_sword").error, "free items aren't crafted");
-            m.materials = Materials.Of(5, 5, 3);
-
-            // Dropped on an empty starting-grid cell: it goes there.
-            var (m1, e1) = Meta.Craft(m, "whetstone", ContainerId.Grid, 2, 2);
-            Assert.AreEqual(MetaFailure.None, e1);
-            Assert.IsTrue(Meta.Kit(m1).Any(p => p.defId == "whetstone" && p.x == 2 && p.y == 2));
-            CollectionAssert.AreEqual(Materials.Of(5, 3, 3), m1.materials);
-            Assert.AreEqual(MetaFailure.Owned, Meta.Craft(m1, "whetstone").error);
-
-            // Dropped on an occupied cell: refused, nothing paid.
-            var (same, eRoom) = Meta.Craft(m1, "spear", ContainerId.Grid, 0, 0);
-            Assert.AreEqual(MetaFailure.NoRoom, eRoom);
-            Assert.AreSame(m1, same);
-
-            // No spot given: the first free backpack spot.
-            var (m2, e2) = Meta.Craft(m1, "spear");
-            Assert.AreEqual(MetaFailure.None, e2);
-            Assert.IsTrue(Meta.Layout(m2).bench.items.Any(p => p.defId == "spear"));
-            Assert.IsFalse(Meta.Kit(m2).Any(p => p.defId == "spear"), "backpack items don't start runs");
-            Assert.IsTrue(Meta.IsOwned(m2, "spear"));
-            CollectionAssert.DoesNotContain(Meta.Craftable(m2).Select(u => u.ItemId), "spear");
+            Assert.AreEqual(0, m.lifetimeXp);
+            Assert.AreEqual(1, Meta.CampLevel(m));
         }
 
         [Test]
         public void RearrangingMovesItemsBetweenBackpackAndStartingGrid()
         {
             var m = Meta.New();
-            m.materials = Materials.Of(9, 9, 9, 1);
-            m = Meta.Craft(m, "spear").meta;
             var layout = Meta.Layout(m);
-            int spear = layout.bench.items.FindIndex(p => p.defId == "spear");
             int sword = layout.grid.items.FindIndex(p => p.defId == "iron_sword");
-            // Sword to the backpack, spear into its old spot.
             var moved = Board.TryMove(layout, new ItemRef(ContainerId.Grid, sword), ContainerId.Bench, 5, 0, Items.Lookup);
-            var mi = Meta.SetLayout(m, moved.State);
-            var l2 = Meta.Layout(mi);
-            spear = l2.bench.items.FindIndex(p => p.defId == "spear");
-            var moved2 = Board.TryMove(l2, new ItemRef(ContainerId.Bench, spear), ContainerId.Grid, 0, 0, Items.Lookup);
-            var m3 = Meta.SetLayout(mi, moved2.State);
-            CollectionAssert.AreEquivalent(new[] { "spear", "buckler" }, Meta.Kit(m3).Select(p => p.defId));
-            Assert.AreEqual("spear", Meta.RunSetup(m3, Items.All).Kit.First(p => p.x == 0 && p.y == 0).defId);
+            var m1 = Meta.SetLayout(m, moved.State);
+            CollectionAssert.AreEquivalent(new[] { "buckler" }, Meta.Kit(m1).Select(p => p.defId), "backpack items don't start runs");
+            Assert.IsTrue(Meta.Layout(m1).bench.items.Any(p => p.defId == "iron_sword"));
 
             // A broken save (duplicates, unowned items, overlaps) is cleaned up: each owned item once.
-            var broken = m3.Clone();
+            var broken = m.Clone();
+            broken.startGrid.Add(new PlacedItem("iron_sword", 2, 0));
             broken.startGrid.Add(new PlacedItem("spear", 2, 0));
-            broken.startGrid.Add(new PlacedItem("aegis", 1, 1));
-            broken.backpack.Clear();
             var fixedLayout = Meta.Layout(broken);
             var all = fixedLayout.grid.items.Concat(fixedLayout.bench.items).Select(p => p.defId).ToList();
-            CollectionAssert.AreEquivalent(new[] { "spear", "buckler", "iron_sword" }, all);
+            CollectionAssert.AreEquivalent(new[] { "buckler", "iron_sword" }, all);
         }
 
         [Test]
-        public void UpgradingAWeaponStartsRunsWithItAtThatLevel()
+        public void OldProfilesKeepTheirLayoutAndStatsAndDropTheOldUpgrades()
         {
-            var m = Meta.New();
-            Assert.AreEqual(MetaFailure.Locked, Meta.UpgradeGear(m, "buckler").error, "only weapons upgrade");
-            Assert.AreEqual(MetaFailure.Locked, Meta.UpgradeGear(m, "spear").error, "must own it first");
-            Assert.AreEqual(MetaFailure.Locked, Meta.UpgradeGear(m, "iron_sword").error, "the sword has an upgrade tree instead");
-            m.gearUnlocks.Add("spear");
-            m.startGrid = new System.Collections.Generic.List<PlacedItem> { new PlacedItem("iron_sword", 0, 0), new PlacedItem("spear", 1, 0) };
-            Assert.AreEqual(MetaFailure.Materials, Meta.UpgradeGear(m, "spear").error);
-            // Level 2: 2 Wood, 2 Metal, 1 Leather. Level 3: 3 Wood, 3 Metal, 2 Leather, 1 Gem.
-            m.materials = Materials.Of(1, 5, 3, 0);
-            Assert.IsFalse(Meta.CanAffordGearUpgrade(m, "spear"), "one Wood short");
-            m.materials = Materials.Of(5, 5, 3, 0);
-            Assert.IsTrue(Meta.CanAffordGearUpgrade(m, "spear"));
-            var (m1, e1) = Meta.UpgradeGear(m, "spear");
-            Assert.AreEqual(MetaFailure.None, e1);
-            Assert.AreEqual(2, Meta.GearLevel(m1, "spear"));
-            Assert.AreEqual(2, Meta.RunSetup(m1, Items.All).Kit.First(p => p.defId == "spear").Level);
-            Assert.AreEqual(MetaFailure.Materials, Meta.UpgradeGear(m1, "spear").error, "level 3 needs a gem");
-            m1.materials = Materials.Add(m1.materials, Materials.Of(0, 0, 0, 1));
-            var (m2, e2) = Meta.UpgradeGear(m1, "spear");
-            Assert.AreEqual(MetaFailure.None, e2);
-            CollectionAssert.AreEqual(Materials.Of(0, 0, 0, 0), m2.materials);
-            Assert.IsNull(Meta.NextGearUpgradeCost(m2, "spear"));
-            Assert.AreEqual(3, Run.New(1, Meta.RunSetup(m2, Items.All)).board.grid.items.First(p => p.defId == "spear").Level);
-            Assert.AreEqual(MetaFailure.Maxed, Meta.UpgradeGear(m2, "spear").error);
-        }
-
-        [Test]
-        public void OldProfilesMoveTheirChosenGearIntoTheStartingGrid()
-        {
-            var old = new MetaState { version = 2 };
-            old.gear = new System.Collections.Generic.List<string> { "spear", "buckler", "whetstone" };
-            old.gearUnlocks = new System.Collections.Generic.List<string> { "spear", "whetstone" };
-            old.items = new System.Collections.Generic.List<string> { "fire_bomb" };
-            old.materials = null;
-            var m = Meta.Migrate(old);
+            // A version 3 save, with fields that no longer exist (materials, crafted items, weapon levels, tree nodes).
+            const string json = "{\"version\":3,\"items\":[\"fire_bomb\"],\"stats\":{\"runs\":4,\"wins\":1,\"bestAct\":2}," +
+                "\"gearUnlocks\":[\"spear\"],\"startGrid\":[{\"defId\":\"buckler\",\"x\":0,\"y\":0,\"level\":1},{\"defId\":\"iron_sword\",\"x\":2,\"y\":0,\"level\":1}]," +
+                "\"backpack\":[{\"defId\":\"spear\",\"x\":0,\"y\":0,\"level\":1}],\"materials\":[5,4,3,2]," +
+                "\"gearLevels\":[{\"id\":\"spear\",\"level\":3}],\"gearNodes\":[{\"id\":\"sword_damage\",\"rank\":2}]}";
+            var m = Meta.Migrate(UnityEngine.JsonUtility.FromJson<MetaState>(json));
             Assert.AreEqual(Meta.Version, m.version);
+            Assert.AreEqual((4, 1, 2), (m.stats.runs, m.stats.wins, m.stats.bestAct));
+            Assert.AreEqual(0, m.lifetimeXp);
             var kit = Meta.Kit(m);
-            Assert.IsTrue(kit.Any(p => p.defId == "spear" && p.x == 0 && p.y == 0));
-            Assert.IsTrue(kit.Any(p => p.defId == "buckler" && p.x == 1 && p.y == 0));
-            Assert.IsTrue(kit.Any(p => p.defId == "whetstone" && p.x == 1 && p.y == 2));
-            var pack = Meta.Layout(m).bench.items.Select(p => p.defId).ToList();
-            CollectionAssert.AreEquivalent(new[] { "iron_sword", "fire_bomb" }, pack, "other owned items go in the backpack");
-            CollectionAssert.AreEqual(Materials.Empty(), m.materials);
+            Assert.IsTrue(kit.Any(p => p.defId == "buckler" && p.x == 0 && p.y == 0), "layout kept");
+            Assert.IsTrue(kit.Any(p => p.defId == "iron_sword" && p.x == 2 && p.y == 0));
+            Assert.IsTrue(kit.All(p => p.Level == 1), "no weapon levels");
+            CollectionAssert.AreEquivalent(new[] { "iron_sword", "buckler" }, Meta.Layout(m).grid.items.Concat(Meta.Layout(m).bench.items).Select(p => p.defId),
+                "crafted items are gone");
+            var saved = UnityEngine.JsonUtility.ToJson(m);
+            foreach (var gone in new[] { "materials", "gearNodes", "gearLevels", "gearUnlocks" }) StringAssert.DoesNotContain(gone, saved);
+
             Assert.IsNull(Meta.Migrate(new MetaState { version = 1 }), "too old to read");
-            // An old pick that isn't owned falls back to the default.
-            var stale = new MetaState { version = 2, gear = new System.Collections.Generic.List<string> { "blood_blade" } };
-            Assert.AreEqual("iron_sword", Meta.Kit(Meta.Migrate(stale)).First(p => p.x == 0 && p.y == 0).defId);
+            Assert.AreEqual("iron_sword", Meta.Kit(Meta.Migrate(new MetaState { version = 2 })).First(p => p.x == 0 && p.y == 0).defId,
+                "an empty old layout gets the default starting grid");
         }
 
         [Test]
-        public void EveryFightCanDropMaterialsAndTheyAreKeptAfterTheRun()
+        public void CampLevelComesFromLifetimeXpBankedOncePerRun()
         {
-            CollectionAssert.AreEqual(Materials.Of(0, 0, 1), Materials.Possible("giant_spider", EnemyTier.Normal, 1), "spiders drop Leather");
-            CollectionAssert.AreEqual(Materials.Of(0, 0, 1), Materials.Possible("wolf", EnemyTier.Normal, 1));
-            CollectionAssert.AreEqual(Materials.Of(0, 0, 2), Materials.Possible("alpha_wolf", EnemyTier.Elite, 1));
-            CollectionAssert.AreEqual(Materials.Of(1, 0), Materials.Possible("old_tree", EnemyTier.Normal, 1));
-            CollectionAssert.AreEqual(Materials.Of(0, 1), Materials.Possible("outlaw", EnemyTier.Normal, 1));
-            CollectionAssert.AreEqual(Materials.Of(3, 0, 0, 1), Materials.Possible("tree_ent", EnemyTier.Boss, 1));
-            Assert.AreEqual(0, Materials.GemChance(EnemyTier.Normal, 3), "normal fights never drop gems");
-            Assert.AreEqual(0, Materials.GemChance(EnemyTier.Elite, 1), "act 1 elites don't drop gems");
-            int with = Enemies.All.Count(e => !Materials.IsEmpty(Materials.Possible(e.Id, e.Tier, e.Acts.Length > 0 ? e.Acts[0] : 1)));
-            Assert.AreEqual(Enemies.All.Count(), with, "every enemy can drop a material");
+            Assert.AreEqual(new[] { 1, 1, 2, 2, 3, 3 }, new[] { 0, 14, 15, 39, 40, 999 }.Select(Talents.LevelFor).ToArray());
+            Assert.AreEqual(15, Talents.NextLevelXp(0));
+            Assert.IsNull(Talents.NextLevelXp(40));
 
-            // Drops are a chance, rising with act and tier.
-            foreach (var tier in new[] { EnemyTier.Normal, EnemyTier.Elite, EnemyTier.Boss })
-                for (int act = 1; act < 3; act++)
-                {
-                    Assert.That(Materials.DropChance(tier, act + 1), Is.GreaterThanOrEqualTo(Materials.DropChance(tier, act)));
-                    Assert.That(Materials.GemChance(tier, act + 1), Is.GreaterThanOrEqualTo(Materials.GemChance(tier, act)));
-                }
-            Assert.That(Materials.DropChance(EnemyTier.Normal, 1), Is.LessThan(100));
-            Assert.That(Materials.DropChance(EnemyTier.Normal, 3), Is.GreaterThan(Materials.DropChance(EnemyTier.Normal, 1)));
-            Assert.That(Materials.DropChance(EnemyTier.Elite, 1), Is.GreaterThan(Materials.DropChance(EnemyTier.Normal, 1)));
-
-            // Rolls are deterministic and land near the stated chance.
-            CollectionAssert.AreEqual(Materials.Roll(42, "old_tree", EnemyTier.Normal, 1), Materials.Roll(42, "old_tree", EnemyTier.Normal, 1));
-            int hits1 = 0, hits3 = 0;
-            for (uint s = 0; s < 2000; s++)
-            {
-                if (!Materials.IsEmpty(Materials.Roll(s, "old_tree", EnemyTier.Normal, 1))) hits1++;
-                if (!Materials.IsEmpty(Materials.Roll(s, "old_tree", EnemyTier.Normal, 3))) hits3++;
-            }
-            Assert.That(hits1 / 20.0, Is.EqualTo(Materials.DropChance(EnemyTier.Normal, 1)).Within(5));
-            Assert.That(hits3 / 20.0, Is.EqualTo(Materials.DropChance(EnemyTier.Normal, 3)).Within(5));
-            Assert.IsTrue(Materials.IsEmpty(Materials.Roll(7, "no_such_enemy", EnemyTier.Normal, 3)), "unknown enemies drop nothing");
-
-            var run = Run.New(1);
-            run.materials = Materials.Of(2, 1, 1, 1);
-            run.phase = RunPhase.Dead;
-            var meta = Meta.New();
-            meta.materials = Materials.Of(1, 1);
-            var (paid, _) = Meta.SettleRun(meta, run);
-            CollectionAssert.AreEqual(Materials.Of(3, 2, 1, 1), paid.materials);
-        }
-
-        [Test]
-        public void LockedItemsStayOutOfThePoolUntilUnlocked()
-        {
-            var m = Meta.New();
-            Assert.IsFalse(Meta.ItemPool(m, Items.All).Contains("aegis"));
-            m.materials = Materials.Of(0, 6, 2, 1);
-            var (m1, err) = Meta.Craft(m, "aegis");
-            Assert.AreEqual(MetaFailure.None, err);
-            Assert.IsTrue(Meta.ItemPool(m1, Items.All).Contains("aegis"));
-        }
-
-        [Test]
-        public void SettleRunBanksMaterialsOnce()
-        {
             var run = Run.New(1);
             run.stats.fightsWon = 5;
-            run.materials = Materials.Of(2, 1);
+            run.xpEarned = 9;
+            run.xp = 2; // unspent XP doesn't matter: everything earned counts
             run.phase = RunPhase.Dead;
             var (meta, settled) = Meta.SettleRun(Meta.New(), run);
-            CollectionAssert.AreEqual(Materials.Of(2, 1), meta.materials);
+            Assert.AreEqual(9, meta.lifetimeXp);
             Assert.IsTrue(settled.settled);
             var (again, _) = Meta.SettleRun(meta, settled);
-            CollectionAssert.AreEqual(Materials.Of(2, 1), again.materials);
+            Assert.AreEqual(9, again.lifetimeXp, "banked once");
             Assert.AreEqual(1, again.stats.runs);
+
+            again.lifetimeXp = 20;
+            Assert.AreEqual(2, Meta.RunSetup(again, Items.All).TalentLevel);
+            Assert.AreEqual(2, Run.New(3, Meta.RunSetup(again, Items.All)).talentLevel, "a run keeps the level it started with");
         }
 
         [Test]

@@ -76,7 +76,7 @@ namespace GridBattle.Tests
                 Assert.AreEqual((d.Effect, string.Join(",", d.Costs), string.Join(",", d.Values), string.Join(",", d.Requires), d.Condition, d.ConditionCount, d.Keystone),
                     (a.Effect, string.Join(",", a.Costs), string.Join(",", a.Values), string.Join(",", a.Requires), a.Condition, a.ConditionCount, a.Keystone), id);
             }
-            Assert.AreEqual(25, Skills.Defaults.Count);
+            Assert.AreEqual(24, Skills.Defaults.Count);
         }
 
         // ---------------- battle effects ----------------

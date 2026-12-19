@@ -106,13 +106,14 @@ namespace GridBattle
         /// <summary>Name of the enemy that ended the run.</summary>
         public string killedBy = "";
         public RunMods mods = new RunMods();
+        /// <summary>Camp upgrade trees, fixed when the run started.</summary>
+        public List<GearMods> gear = new List<GearMods>();
         /// <summary>Which adventure this run is on (Adventures.All).</summary>
         public string adventure = Adventures.Forest;
         /// <summary>Item ids allowed in this run's shop and general loot table (empty = every item).</summary>
         public List<string> itemPool = new List<string>();
-        /// <summary>Set once the run's Renown has been paid out to the profile.</summary>
+        /// <summary>Set once the run's materials and stats have been banked in the profile.</summary>
         public bool settled;
-        public int renownEarned;
         /// <summary>Crafting materials won this run (indexed by Material); paid to the profile when the run ends.</summary>
         public int[] materials = Materials.Empty();
         /// <summary>Materials from the last win, shown with its rewards.</summary>
@@ -149,10 +150,10 @@ namespace GridBattle
             stats = stats.Clone(),
             killedBy = killedBy,
             mods = mods.Clone(),
+            gear = (gear ?? new List<GearMods>()).Select(g => g.Clone()).ToList(),
             adventure = adventure,
             itemPool = itemPool.ToList(),
             settled = settled,
-            renownEarned = renownEarned,
             materials = Materials.Normalize(materials),
             lastMaterials = Materials.Normalize(lastMaterials),
             lastConsumed = new List<string>(lastConsumed ?? new List<string>()),
@@ -175,6 +176,8 @@ namespace GridBattle
         public int GoldPerWinBonus;
         /// <summary>Null = every item.</summary>
         public List<string> ItemPool;
+        /// <summary>Upgrade trees bought at camp (null = none).</summary>
+        public List<GearMods> Gear;
         /// <summary>Adventure id; null = the Forest.</summary>
         public string Adventure;
     }

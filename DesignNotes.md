@@ -25,6 +25,10 @@ Notes 1–12 were approved and built on 2026-12-15 (note 5 with curve A, note 7 
 | 13 | **Skill tree replaces Renown.** Fights give XP; spend it on nodes in a web of 9 branches (47 nodes), built out from your 9-node sketch. Today's 6 Renown upgrades become nodes. | Proposed | Superseded by 13b (tree replaced). The editor and unlock rule stay. |
 | 13b | **New skill tree (17 nodes) and XP from fights, with levelling up during the run.** Replaces the note 13 tree. Adds Bleed and a charge queue. | Built | Act 1 harder: playtest |
 | 14 | **Fire vs shield, fire and heal enemies, six special items with encounters; starting items stripped to sword and shield.** Direct instructions, built as asked. | Built | Interpretations below |
+| 15 | **Iron Sword upgrade tree** (7 nodes, bought at camp with materials) and **Buckler loses its charge.** Direct instruction, built as asked. | Built | Crit node is crit *chance*; upgrades apply to starting items only |
+| 16 | **Buckler upgrade tree**, shaped like the sword's: 3 tiered roots, 2 middle nodes, a crossover and a trade-off capstone. Brings the removed charge back as a node. | Built | Built with the proposed answers |
+| 17 | **Bow talents and new starting points in the skill tree.** Bows branch (8 nodes) from its own root, **Quick Draw**; skills with an item requirement (Shield Wall, Dancing Blades, Overrun, Volley) are **entry points** you can learn with just the items, then work back up the tree from. Fortune branch not built. 17 → 25 nodes. | Built (bows, entry points) | Fortune branch and a Magic root not built |
+| 18 | **Bonus Shield Gain and Shield Wall work on Shield and Armor items** (Battle Standard included). Text uses the keywords Shield and Armor. **Iron Band works on all adjacent Melee weapons**, Blades included. | Built | — |
 
 **Bot runs before and after (8 seeds; the bot never shops, so this is rough):** fights won 28 → 29, gold left at death 155 → 135. Run strength looks similar for a bot that doesn't buy; the bigger effect will be on players who shop, merge and reroll. Needs a real playtest.
 
@@ -887,6 +891,8 @@ Arrows go from a node to the nodes it opens. A node needs **every** node with an
 
 ## Small additions (built 2026-12-15, no note needed)
 - **Sell button under the bench:** sells whichever of your items is selected (grid or bench), showing the item and price. Greyed out when nothing is selected. The Sell button in item details still works too.
+- **2026-12-19:** starting Max HP raised from 100 to 125 (`Run.BaseMaxHp`). Older power checks in these notes used 100.
+- **2026-12-19 (direct instructions):** every enemy now has a material (spiders, bats and the Mounted Bandit drop Leather; witches, herbalists, wisps, the Charcoal Burner and the Siege Crew drop Wood; the Swordmaster and Hedge Knight drop Metal). Balanced Grip's first tier now costs 1 Gem, so each material has a 1-cost upgrade. The Forge button glows and the item's forge tab gets a dot when something is affordable. The skill tree opens zoomed in on More HP and the skills next to it.
 - **Reset progress** on the landing screen, under the dev button: the first click asks to confirm (with Cancel and a warning); the second erases Renown, materials, crafted items, upgrades, stats and any saved run.
 
 ---
@@ -907,3 +913,171 @@ Direct instructions, built straight away. GDD sections 3, 6, 7 and 8 have the de
 - **Act 2 build** (Lv2 Sword, Lv2 Buckler, Spear, Lucky Charm, Iron Helm, Tree Sap, Wolf Fang, 130 HP): won every Act 2 fight. HP left on the old fights: 55–113. New: Charcoal Burner 44, Vampire Bats 63, Herbalist 108 (slowest fight, 15.7s), Mounted Bandit 113.
 - **Act 3 build:** Siege Crew 111 and Swordmaster 80 HP left, within the old fights' range (6–123).
 - **Fire is much stronger against shield builds now.** Wisp Swarm beat this shield-heavy build 9 times in 10, and Charcoal Burner is the hardest Act 2 normal.
+
+---
+
+## 15. Iron Sword upgrade tree; Buckler loses its charge — Built (2026-12-18)
+Direct instruction, built from the sketch. Lives in `GearTrees.cs`; bought in the forge's Upgrade tab with materials, kept between runs, and fixed for a run when it starts. Same rule as the run skill tree: a node opens once every node with an arrow into it is owned.
+
+| Node | Needs | Tiers | Effect | Cost per tier (Wood / Metal / Leather / Gem) |
+|---|---|---|---|---|
+| Serrated Edge | — | 3 | Apply 1 / 2 / 3 Bleed on hit | 0/1 · 0/2/1 · 1/3/2 |
+| Balanced Grip | — | 3 | +10 / 20 / 30% charge speed | 1 Gem (was 1/1, changed 2026-12-19) · 1/2/1 · 2/3/2 |
+| Honed Blade | — | 3 | +2 / 4 / 6 damage | 0/1 · 1/2 · 2/3/1 |
+| Pommel Strike | Balanced Grip | 1 | Each hit stuns (freezes) a random enemy item 0.5s | 2/4/2 |
+| Keen Point | Honed Blade | 3 | 15 / 25 / 35% crit chance (double damage) | 1/3/1 · 2/4/2 · 3/5/2/1 |
+| Bloodthirst | Serrated Edge | 1 | Receives double charge | 2/4/3/1 |
+| Twin Strike | Pommel Strike + Bloodthirst | 1 | Cooldown +0.75s, each activation triggers twice | 4/6/3/2 |
+
+Whole tree: 90 materials (first tiers 1–2 each; Twin Strike 15 with 2 Gems). A normal fight drops one material 35–65% of the time, so the first tiers come in a run or two and the full tree takes many runs.
+
+Interpretations to confirm:
+- **"Crit damage" is crit chance.** The sword had no crit chance, so more crit damage would do nothing. Crits stay at double damage.
+- **Upgrades apply only to the starting Iron Sword** (changed 2026-12-18): copies found or bought in a run, and enemy items, don't get them; merging a copy into the starting sword keeps them.
+- **Twin Strike triggers everything twice**: damage, Bleed, the stun, and what reacts to it firing (Battle Standard, ally-trigger items).
+- **The old Level 2 / Level 3 weapon upgrade no longer applies to the Iron Sword**: Honed Blade replaces it. Weapons without a tree can still level up that way.
+- **Buckler:** now just "Gain 4 Shield" every 4s. The starting kit still beats every opener (HP left: Wolf 62, Boar 38, Poacher 88, Old Tree 74).
+
+---
+
+## 16. Buckler upgrade tree — Built (2026-12-18)
+Built as planned, with the proposed answer to each open question: Rally brings the 1s charge back (stacks with the Shields Charge Weapons skill), Shield Bash deals damage, Aegis is +1s, and upgrades apply to the starting Buckler only (changed from "every Buckler" the same day). Bulwark's battle-start shield counts once per Buckler.
+
+**Power check** (starting Sword and Buckler only, no loot or skills, 10 seeds): no upgrades loses to both Act 1 elites and the boss; the three sword and three buckler roots at tier 1 (9 materials) beat the Hedge Witch; both trees maxed (177 materials) beat every Act 1 fight with 93–100 HP left.
+
+The plan as written: Same shape and price curve as the sword's (note 15), so the two trees feel like a pair. Every effect uses mechanics that already exist (shield bonus, charge speed, start-of-battle shield, adjacent charge, slow, triggering twice), so it is a small build: data, plus a few lines in `GearTrees.ForBattle` and `Battle.ApplyGear`.
+
+```
+            Buckler
+     ┌─────────┼─────────┐
+  Shield     Quick     Thick
+   Bash      Guard      Rim
+  (tiered)  (tiered)  (tiered)
+     │         │         │
+  Off-       Rally    Bulwark
+ balance              (tiered)
+     │         │
+     └──→   Aegis
+```
+
+| Node | Needs | Tiers | Effect | Cost per tier (W / M / L / G) |
+|---|---|---|---|---|
+| Thick Rim | — | 3 | +1 / 2 / 3 shield per activation | 1/0 · 2/1 · 3/2/1 |
+| Quick Guard | — | 3 | +10 / 20 / 30% charge speed | 1/1 · 1/2/1 · 2/3/2 |
+| Shield Bash | — | 3 | Also deal 2 / 4 / 6 damage when it fires | 0/0/1 · 1/0/2 · 2/1/3 |
+| Rally | Quick Guard | 1 | Charge adjacent Weapons 1s when it fires (the removed base charge, as an upgrade) | 3/2/2 |
+| Bulwark | Thick Rim | 3 | Start each battle with 3 / 6 / 9 shield | 2/2/1 · 3/3/2 · 4/3/2/1 |
+| Off-balance | Shield Bash | 1 | Each bash slows a random enemy item 1s | 3/2/3/1 |
+| Aegis | Rally + Off-balance | 1 | Cooldown +1s, each activation triggers twice (shield, bash, Rally charge) | 6/3/4/2 |
+
+Mirrors: Thick Rim ↔ Honed Blade, Quick Guard ↔ Balanced Grip, Shield Bash ↔ Serrated Edge (the "extra effect on fire" root), Rally ↔ Pommel Strike, Off-balance ↔ Bloodthirst, Aegis ↔ Twin Strike. Uses more Wood and Leather than the sword (it's a wooden shield with a leather grip); 87 materials in all.
+
+Open questions:
+1. **Rally:** bring the old 1s charge back as a node (as above), or leave charging to the skill tree's "Shields Charge Weapons"? If both, they stack: 2s per Buckler activation at most.
+2. **Shield Bash damage:** a shield that deals damage blurs the roles. Alternative root: Spiked Rim, 1 / 2 / 3 thorns damage when you're hit while you have shield (overlaps the Thorns skill).
+3. **Aegis cooldown:** +1s (4s → 5s) for double shield is strong with Thick Rim 3 (14 shield every 5s). Could be +1.5s.
+4. **Apply to every Buckler you hold**, like the sword? (Proposed: yes.)
+
+## 17. Bow talents and new starting points in the skill tree — Built in part (2026-12-19)
+**Built:** the Bows branch as planned below, with the proposed answers: Quick Draw needs a Ranged weapon, Deadeye is 3×, and the skill screen opens on both roots. Deadeye costs 3 XP as a keystone; every other node follows the distance rule.
+
+**Changed by instruction, instead of the Fortune branch:** a skill with an item requirement is an **entry point**. Once you own the items, you can learn it without the skills above it. From there the tree opens back up, since a node is also unlocked when a node it points into is owned. This covers Shield Wall (3 Shield items), Dancing Blades (2 Blades at level 2+), Overrun (3 Natural weapons) and Volley (2 Ranged weapons). It applies to every skill with an item requirement, not only the two named. The Fortune branch (Spoils, Haggler, Treasure Hunter) is not built.
+
+The plan as written:
+**Today:** the tree has 17 nodes and one starting point, More HP. Every build has to go through More HP → Bonus Shield Gain first. The Bows branch colour exists, but no node uses it. Bows (Shortbow, Longbow, Crossbow, Dragonbone Bow, Ballista) and the Quiver get no help from skills.
+
+**Plan:** add two new roots (nodes with nothing above them), each starting its own branch. Like More HP, a root can be bought from the start of a run. The unlock rule stays the same: a node needs *every* node linked above it. Each new branch has one crossover node that also needs a node from the old tree, so branches join up later instead of staying separate islands.
+
+Costs follow the current rule (XP per tier by steps from the nearest root: 1 for the first two steps, 2 for the next two, then 3) and keystones cost 3. Because the new roots are starting points, their first nodes cost 1 XP, the same as More HP's.
+
+### Bows branch (7 nodes), above the current tree
+
+```
+ Quick Draw ──→ Eagle Eye ──→ Pinning Shot ──→ Deadeye ★
+ (root)    └──→ Heavy Draw ──┬─→ Volley ───────┐
+                             └─→ Steady Aim    │
+                 Shields Charge Weapons ───────┴─→ Covering Fire
+                 (existing)
+```
+
+| Node | Needs | Tiers | Effect | XP per tier |
+|---|---|---|---|---|
+| **Quick Draw** (root) | — · own a Ranged weapon | 3 | Ranged weapons charge +10 / 20 / 30% faster | 1 |
+| Eagle Eye | Quick Draw | 3 | Ranged weapons get +10 / 20 / 30% crit chance | 1 |
+| Heavy Draw | Quick Draw | 3 | Ranged weapons deal +1 / 2 / 3 damage | 1 |
+| Pinning Shot | Eagle Eye | 2 | When a Ranged weapon crits, slow a random enemy item for 1s / 2s | 2 |
+| Volley | Heavy Draw · own 2 Ranged weapons | 2 | When a Ranged weapon fires, adjacent Ranged weapons charge 0.5s / 1s | 2 |
+| Steady Aim | Heavy Draw | 2 | With exactly one Ranged weapon, it charges +25 / 50% faster (the bow version of Duelist) | 2 |
+| **Deadeye** ★ keystone | Pinning Shot | 1 | Ranged crits deal 3× damage instead of 2× | 3 |
+| Covering Fire (crossover) | Volley + Shields Charge Weapons | 2 | When a Ranged weapon fires, gain 1 / 2 shield | 2 |
+
+Volley and Steady Aim pull in opposite directions (many bows vs one bow), like Overrun vs Duelist for the other weapons. Covering Fire is the archer-behind-a-shield build. It joins the Bows branch to the Shields line, which the starting Buckler already supports.
+
+### Fortune branch (3 nodes), below the current tree
+
+```
+ Spoils ──→ Haggler ──→ Treasure Hunter ★
+ (root)
+```
+
+| Node | Needs | Tiers | Effect | XP per tier |
+|---|---|---|---|---|
+| **Spoils** (root) | — | 3 | +1 / 2 / 3 gold from every fight won | 1 |
+| Haggler | Spoils | 2 | Merchant items cost 1 / 2 gold less (at least 1) | 1 |
+| **Treasure Hunter** ★ keystone | Haggler | 1 | Fights offer 3 reward choices instead of 2 | 3 |
+
+More Resources and +1 XP From Fights stay where they are, under More HP.
+
+### What it touches
+- **Skill data:** 10 new nodes in `Skills.Defaults`. They are *added* to `Data/SkillTree.asset` by a targeted edit, so your edits to the asset and the Giant Spider asset are kept; no full rebuild.
+- **Engine:**
+  - New fields in `FighterSkills`, applied in `Battle.ApplySkills`: Ranged speed, crit and damage, Steady Aim, Volley charge, Covering Fire shield.
+  - Two new hooks in the fire step: Pinning Shot (on a crit) and Deadeye (crit multiplier).
+  - Volley reuses the Shields Charge Weapons code path.
+- **Run:**
+  - Spoils adds gold where win gold is paid.
+  - Haggler lowers prices when the merchant's stock is made, so the shown price is the real one.
+  - Treasure Hunter changes the reward count from 2 to 3.
+- **New buy condition:** "own N Ranged weapons", used by Quick Draw (1) and Volley (2).
+- **Skill screen:**
+  - Positions for the new nodes: Bows above the tree, Fortune below it, roots at the left edge. You can move them in the node editor.
+  - The screen currently opens zoomed in on More HP's first few nodes. It would open a bit wider so all three roots are visible.
+- **Tests** for each new effect and condition, plus Validate and depth or cost checks on the new tree. Update the bot and parity snapshots if anything shifts. Update GDD.md.
+
+### Open questions
+1. **Quick Draw needs a Ranged weapon to buy** (proposed: yes). Runs start with a sword and buckler, so without the condition a player could spend XP on a branch that does nothing. More HP and Spoils stay free to buy.
+2. **Treasure Hunter partly undoes note 3** (two reward choices). Alternative keystone: *Elites and bosses drop one extra crafting material*.
+3. **Deadeye 3× crits** is strong with Eagle Eye 3 on a Dragonbone Bow (55% crit chance). Could be 2.5×, or need 2 Ranged weapons.
+4. **A third new root for Magic** (Wands, Soul Lantern, burn and poison) in the same pass, or later?
+5. **Skill screen opening view:** zoom out to show all three roots (proposed), or keep opening on More HP?
+
+## 18. Shield and Armor skills; Iron Band on all Melee weapons — Built (2026-12-19)
+Built as planned. Shield Wall's unlock is a new condition, "Own 3 Shield or Armor items"; the old Shield-only condition stays in the code, unused. Assets were edited in place: Shield Wall and Bonus Shield Gain text and condition in `Data/SkillTree.asset`, and Iron Band text and filter in `Data/Items/iron_band.asset`.
+**Today:**
+- **Bonus Shield Gain** (+1 / 2 / 3) only adds to shield from items tagged Shield (Buckler, Wooden Shield, Tower Shield, Aegis, Mirror Shield).
+- Armor items that give shield at the start of a battle get nothing from it: Iron Helm (5 Shield) and Thick Bark (9 Shield).
+- **Shield Wall** unlocks (and, since note 17, becomes an entry point) when you own 3 Shield items.
+
+**Plan** (updated 2026-12-19 with your answers):
+1. **Bonus Shield Gain applies to Shield and Armor items.** Iron Helm would start the battle with 6 / 7 / 8 shield, and Thick Bark with 10 / 11 / 12. The new text is "Shield and Armor items give +{0} shield."
+2. **Shield Wall applies to Shield and Armor items.**
+   - **Unlock:** own 3 Shield or Armor items, in any mix. It stays an entry point.
+   - **Effect:** a Shield or Armor item next to another Shield or Armor item gives +50 / 75 / 100% shield. A Buckler next to an Iron Helm would boost both: the Buckler's shield each time it fires, and the helm's battle-start shield.
+   - **New text:** "Shield and Armor items next to another Shield or Armor item give +{0}% shield." The unlock reads "Own 3 Shield or Armor items".
+3. **Wording:** the text uses the keywords **Shield** and **Armor** (the item tags), not a new word like "defensive".
+4. **Battle Standard gets both bonuses**, since it's an Armor item. Each time an adjacent item fires, it gives 2 + 1 / 2 / 3 shield (Bonus Shield Gain), then +50 to 100% if it's next to another Shield or Armor item (Shield Wall). This could be strong in a build with many fast items next to it; check it with the bot and the Act 2/3 fights when this is built.
+5. **Iron Band works on all Melee weapons.** Today it reads: "Adjacent Melee weapons that aren't Blades slow a random enemy item for 1s when they fire." It becomes: "Adjacent Melee weapons slow a random enemy item for 1s when they fire."
+   - Blade Melee weapons are added: Iron Sword, Greataxe, Dagger, Venom Blade, Blood Blade and Berserker Axe.
+   - A fast Dagger (and the starting Iron Sword) next to it would slow often.
+   - The Mounted Bandit (Act 2 elite), the one encounter with Iron Bands, only has a Spear and an Oaken Club next to them, so it plays the same.
+   - Change the code and `Data/Items/iron_band.asset` (a targeted edit), and update the tests that check Blades are left out.
+
+**What it touches:**
+- `Battle.ApplySkills`
+- `SkillCondition` (a new value), with its condition text and condition check
+- both skills' descriptions, in code and in the asset (a targeted edit)
+- tests: helm shield with Bonus Shield Gain, Shield Wall between a Buckler and a helm, Battle Standard with both, the mixed unlock, Iron Band next to a Blade
+- Iron Band in `Items.cs` and its asset
+- GDD.md
+
+Answered: Shield Wall's effect counts Armor; wording uses the keywords Shield and Armor; Battle Standard is Armor, so it gets Armor bonuses.

@@ -12,10 +12,12 @@ namespace GridBattle
     {
         None, MoreHp, ShieldGain, NaturalDamage, Duelist, ShieldCharge, KeenEdge, Thorns, BladeDamage,
         HealBetweenFights, Overrun, MartialLaw, DancingBlades, CallOfTheWild, Serrated, ShieldWall, Resources, BonusXp,
+        // Bows (appended: assets store these as numbers).
+        QuickDraw, EagleEye, HeavyDraw, PinningShot, Volley, SteadyAim, Deadeye, CoveringFire,
     }
 
     /// <summary>Something that must be true to buy a node (only when buying; the effect stays afterwards).</summary>
-    public enum SkillCondition { None, NaturalWeapons, ShieldItems, Level2Blades }
+    public enum SkillCondition { None, NaturalWeapons, ShieldItems, Level2Blades, RangedWeapons, ShieldOrArmorItems }
 
     /// <summary>One node of the skill tree: XP cost per rank and the nodes that must be owned first.</summary>
     public sealed class SkillNodeDef
@@ -44,8 +46,11 @@ namespace GridBattle
     }
 
     /// <summary>
-    /// Skill tree rules. A node can be bought when every node attached to it from above (its Requires) is
-    /// owned, it isn't at its top rank, and there's enough XP for the next rank. Ranks are never refunded.
+    /// Skill tree rules. A node is unlocked when every node attached to it from above (its Requires) is owned.
+    /// A node with an item condition (own 3 Shield items, ...) is also an entry point: once the condition is met
+    /// it unlocks without its parents. From there the tree opens both ways: a node is also unlocked when a node
+    /// below it (one that requires it) is owned. It can be bought when unlocked, not at its top rank, its
+    /// condition met (first tier only) and there's enough XP for the next rank. Ranks are never refunded.
     /// </summary>
     public static class SkillTree
     {
@@ -54,9 +59,23 @@ namespace GridBattle
         public static int Rank(IReadOnlyDictionary<string, int> ranks, string id) =>
             ranks != null && id != null && ranks.TryGetValue(id, out var r) ? r : 0;
 
-        /// <summary>Whether every node this one requires is owned.</summary>
-        public static bool IsUnlocked(SkillNodeDef node, IReadOnlyDictionary<string, int> ranks) =>
-            node.Requires.All(id => Rank(ranks, id) > 0);
+        /// <summary>
+        /// Whether the node can be reached: every node it requires is owned, or it has an item condition that is
+        /// met (an entry point), or a node that requires it is owned (moving back up from an entry point).
+        /// </summary>
+        /// <param name="tree">The whole tree, to find nodes that require this one. Defaults to <see cref="Skills.All"/>.</param>
+        public static bool IsUnlocked(SkillNodeDef node, IReadOnlyDictionary<string, int> ranks, bool conditionMet = false, IReadOnlyList<SkillNodeDef> tree = null)
+        {
+            if (node.Requires.All(id => Rank(ranks, id) > 0)) return true;
+            if (node.Condition != SkillCondition.None && conditionMet) return true;
+            return (tree ?? Skills.All).Any(o => Rank(ranks, o.Id) > 0 && o.Requires.Contains(node.Id));
+        }
+
+        /// <summary>Unlocked only because its item condition is met (not through its parents or a node below it).</summary>
+        public static bool IsEntryPoint(SkillNodeDef node, IReadOnlyDictionary<string, int> ranks, bool conditionMet, IReadOnlyList<SkillNodeDef> tree = null) =>
+            node.Condition != SkillCondition.None && conditionMet && node.Requires.Length > 0
+            && !node.Requires.All(id => Rank(ranks, id) > 0)
+            && !(tree ?? Skills.All).Any(o => Rank(ranks, o.Id) > 0 && o.Requires.Contains(node.Id));
 
         /// <summary>XP for the next rank, or null when the node is at its top rank.</summary>
         public static int? NextCost(SkillNodeDef node, IReadOnlyDictionary<string, int> ranks)
@@ -65,12 +84,12 @@ namespace GridBattle
             return r < node.MaxRank ? node.Costs[r] : (int?)null;
         }
 
-        public static Failure CanBuy(SkillNodeDef node, IReadOnlyDictionary<string, int> ranks, int xp, bool conditionMet = true)
+        public static Failure CanBuy(SkillNodeDef node, IReadOnlyDictionary<string, int> ranks, int xp, bool conditionMet = true, IReadOnlyList<SkillNodeDef> tree = null)
         {
             if (node == null) return Failure.Unknown;
             var cost = NextCost(node, ranks);
             if (cost == null) return Failure.Maxed;
-            if (!IsUnlocked(node, ranks)) return Failure.Locked;
+            if (!IsUnlocked(node, ranks, conditionMet, tree)) return Failure.Locked;
             // The condition only gates the first tier: once bought, the node stays and can be raised.
             if (!conditionMet && Rank(ranks, node.Id) == 0) return Failure.Condition;
             if (xp < cost.Value) return Failure.Xp;

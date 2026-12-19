@@ -61,6 +61,10 @@ namespace GridBattle.UI
             e.schedule.Execute(() => e.AddToClassList(cls)).ExecuteLater(1);
             e.schedule.Execute(() => e.RemoveFromClassList(cls)).ExecuteLater(holdMs);
         }
+
+        /// <summary>Keep toggling a class every periodMs, so a USS transition on it breathes (stops with the element).</summary>
+        public static void Breathe(VisualElement e, string cls = "glow", long periodMs = 700) =>
+            e.schedule.Execute(() => e.ToggleInClassList(cls)).Every(periodMs);
     }
 
     public enum Category { Weapon, Shield, Jewelry, Potion, Armor }

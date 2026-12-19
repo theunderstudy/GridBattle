@@ -20,6 +20,22 @@ namespace GridBattle.UI
         }
 
         private const float NodeW = 160, NodeH = 72;
+        private const float MaxZoom = 1.6f, ZoomStep = 1.2f, FramePad = 60;
+
+        /// <summary>
+        /// Pan and zoom, kept across re-renders (every click rebuilds the panel). Reset by <see cref="ResetView"/>
+        /// when the tree is opened, which frames the starting skills (or the given one).
+        /// </summary>
+        private static bool _viewSet;
+        private static float _zoom = 1;
+        private static Vector2 _offset;
+        private static string _focus;
+
+        public static void ResetView(string focus = null)
+        {
+            _viewSet = false;
+            _focus = focus;
+        }
 
         public static readonly Dictionary<SkillBranch, Color> BranchColors = new Dictionary<SkillBranch, Color>
         {
@@ -46,7 +62,7 @@ namespace GridBattle.UI
             var ranks = run.SkillRanks();
 
             var head = El("skills-head", Lbl("Skill tree", "modal-title skills-title"),
-                Lbl("Resets every run. Win fights for XP; a skill opens once everything pointing into it is owned.", "muted skills-sub"));
+                Lbl("Resets every run. Win fights for XP; a skill opens once everything pointing into it is owned. Skills with an item requirement open as soon as you own the items.", "muted skills-sub"));
             head.Add(El("spacer"));
             head.Add(Lbl($"{run.xp} XP", "skills-xp" + (run.xp > 0 ? " has" : "")));
             head.Add(Btn("Close", "skills-close", () => h.Close()));
@@ -73,7 +89,8 @@ namespace GridBattle.UI
             {
                 int rank = SkillTree.Rank(ranks, n.Id);
                 var state = Run.CanBuySkill(run, n.Id, getDef);
-                string cls = rank >= n.MaxRank ? "maxed" : rank > 0 ? "owned" : !SkillTree.IsUnlocked(n, ranks) ? "locked"
+                bool condOk = Skills.ConditionMet(n, run.board, getDef);
+                string cls = rank >= n.MaxRank ? "maxed" : rank > 0 ? "owned" : !SkillTree.IsUnlocked(n, ranks, condOk) ? "locked"
                     : state == SkillTree.Failure.Condition ? "blocked" : "open";
                 if (state == SkillTree.Failure.None) cls += " buyable";
                 var el = new Button(() => h.Select(n.Id)) { text = "" };
@@ -85,6 +102,17 @@ namespace GridBattle.UI
                 var col = BranchColors[n.Branch];
                 el.style.borderLeftColor = col;
                 el.Add(Lbl(n.Name, "skill-name"));
+                // Entry point (an item requirement and skills above it): a small diamond in the corner, brighter
+                // when you own the items.
+                if (n.Condition != SkillCondition.None && n.Requires.Length > 0)
+                {
+                    el.AddToClassList("entry");
+                    if (condOk) el.AddToClassList("entry-ready");
+                    var mark = Lbl("◆", "skill-entry-mark");
+                    mark.pickingMode = PickingMode.Ignore;
+                    el.Add(mark);
+                    el.tooltip = "Entry point: " + Skills.ConditionText(n) + (condOk ? " ✓" : "");
+                }
                 var cost = SkillTree.NextCost(n, ranks);
                 string sub = rank >= n.MaxRank ? (n.MaxRank > 1 ? $"Tier {rank}/{n.MaxRank} · max" : "Owned")
                     : (n.MaxRank > 1 ? $"Tier {rank}/{n.MaxRank} · " : "") + $"{cost} XP";
@@ -98,16 +126,108 @@ namespace GridBattle.UI
                 content.Add(el);
             }
 
-            // Fit the tree to the space it gets.
+            // ---- pan (drag anywhere) and zoom (wheel, or the buttons) ----
+            content.style.transformOrigin = new TransformOrigin(0, 0, 0);
+            float FitAll(Rect r) => Mathf.Min(r.width / (w + FramePad), r.height / (hgt + FramePad));
+            float MinZoom(Rect r) => Mathf.Min(1f, FitAll(r)) * 0.9f;
+            void Apply()
+            {
+                var r = canvas.contentRect;
+                // Keep at least part of the tree on screen.
+                const float keep = 120;
+                _offset.x = Mathf.Clamp(_offset.x, keep - w * _zoom, r.width - keep);
+                _offset.y = Mathf.Clamp(_offset.y, keep - hgt * _zoom, r.height - keep);
+                content.style.scale = new Scale(new Vector3(_zoom, _zoom, 1));
+                content.style.left = _offset.x;
+                content.style.top = _offset.y;
+            }
+            void Frame(Rect r, IEnumerable<SkillNodeDef> show)
+            {
+                var list = show.ToList();
+                if (list.Count == 0) list = nodes.ToList();
+                float x0 = list.Min(n => n.X) - minX, y0 = list.Min(n => n.Y) - minY;
+                float x1 = list.Max(n => n.X) - minX + NodeW, y1 = list.Max(n => n.Y) - minY + NodeH;
+                _zoom = Mathf.Clamp(Mathf.Min(r.width / (x1 - x0 + FramePad * 2), r.height / (y1 - y0 + FramePad * 2)), MinZoom(r), MaxZoom);
+                _offset = new Vector2(r.width / 2 - (x0 + x1) / 2 * _zoom, r.height / 2 - (y0 + y1) / 2 * _zoom);
+            }
+            void ZoomAt(Vector2 at, float factor)
+            {
+                var r = canvas.contentRect;
+                float z = Mathf.Clamp(_zoom * factor, MinZoom(r), MaxZoom);
+                _offset = at - (at - _offset) * (z / _zoom);
+                _zoom = z;
+                Apply();
+            }
             canvas.RegisterCallback<GeometryChangedEvent>(_ =>
             {
                 var r = canvas.contentRect;
                 if (r.width < 10 || r.height < 10) return;
-                float s = Mathf.Min(1f, Mathf.Min(r.width / w, r.height / hgt));
-                content.style.scale = new Scale(new Vector3(s, s, 1));
-                content.style.left = (r.width - w * s) / 2;
-                content.style.top = (r.height - hgt * s) / 2;
+                if (!_viewSet)
+                {
+                    _viewSet = true;
+                    var focus = _focus != null ? nodes.FirstOrDefault(n => n.Id == _focus) : null;
+                    if (focus != null)
+                    {
+                        // The chosen skill and what's around it.
+                        Frame(r, nodes.Where(n => n == focus || focus.Requires.Contains(n.Id) || n.Requires.Contains(focus.Id)));
+                    }
+                    else
+                    {
+                        // Zoomed in on the start of the tree: More HP (the first root) and the skills it opens.
+                        var start = nodes.FirstOrDefault(n => n.Requires.Length == 0);
+                        if (start != null) Frame(r, nodes.Where(n => n == start || n.Requires.Contains(start.Id)));
+                    }
+                }
+                Apply();
             });
+            canvas.RegisterCallback<WheelEvent>(e =>
+            {
+                if (Mathf.Abs(e.delta.y) < 0.01f) return;
+                ZoomAt(canvas.WorldToLocal(e.mousePosition), e.delta.y > 0 ? 1 / ZoomStep : ZoomStep);
+                e.StopPropagation();
+            });
+            // Dragging starts after a few pixels, so a click on a skill still selects it.
+            bool pressing = false, dragging = false;
+            Vector2 downAt = default, startOffset = default;
+            canvas.RegisterCallback<PointerDownEvent>(e =>
+            {
+                if (e.button != 0) return;
+                pressing = true; dragging = false;
+                downAt = e.position; startOffset = _offset;
+            }, TrickleDown.TrickleDown);
+            canvas.RegisterCallback<PointerMoveEvent>(e =>
+            {
+                if (!pressing) return;
+                var d = (Vector2)e.position - downAt;
+                if (!dragging && d.magnitude > 6)
+                {
+                    dragging = true;
+                    canvas.CapturePointer(e.pointerId);
+                    canvas.AddToClassList("dragging");
+                }
+                if (!dragging) return;
+                _offset = startOffset + d;
+                Apply();
+                e.StopPropagation();
+            }, TrickleDown.TrickleDown);
+            void EndDrag(int pointerId)
+            {
+                pressing = false;
+                if (!dragging) return;
+                dragging = false;
+                canvas.RemoveFromClassList("dragging");
+                if (canvas.HasPointerCapture(pointerId)) canvas.ReleasePointer(pointerId);
+            }
+            canvas.RegisterCallback<PointerUpEvent>(e => EndDrag(e.pointerId), TrickleDown.TrickleDown);
+            canvas.RegisterCallback<PointerCaptureOutEvent>(e => { pressing = false; dragging = false; canvas.RemoveFromClassList("dragging"); });
+
+            Vector2 Middle() => canvas.contentRect.size / 2;
+            var tools = El("skills-tools",
+                Btn("−", "skills-tool", () => ZoomAt(Middle(), 1 / ZoomStep)),
+                Btn("+", "skills-tool", () => ZoomAt(Middle(), ZoomStep)),
+                Btn("Fit", "skills-tool", () => { var r = canvas.contentRect; Frame(r, nodes); Apply(); }));
+            canvas.Add(tools);
+            canvas.Add(Lbl("Drag to move · scroll to zoom", "muted skills-hint"));
             body.Add(canvas);
             body.Add(Details(run, selected, getDef, h));
             modal.Add(body);
@@ -133,14 +253,14 @@ namespace GridBattle.UI
                     var from = nodes.FirstOrDefault(n => n.Id == id);
                     if (from == null) continue;
                     bool lit = SkillTree.Rank(ranks, from.Id) > 0;
+                    // A plain line between the two nodes: links work both ways now (entry points), so no arrowheads.
+                    bool bothOwned = lit && SkillTree.Rank(ranks, to.Id) > 0;
+                    lit |= SkillTree.Rank(ranks, to.Id) > 0;
                     var a = Edge(from, Centre(to));
                     var b = Edge(to, Centre(from));
-                    var dir = (b - a).normalized;
-                    var side = new Vector2(-dir.y, dir.x);
-                    var col = lit ? new Color(0.94f, 0.71f, 0.29f) : new Color(0.4f, 0.42f, 0.48f);
-                    p.strokeColor = col; p.fillColor = col; p.lineWidth = lit ? 3 : 2;
-                    p.BeginPath(); p.MoveTo(a); p.LineTo(b - dir * 9); p.Stroke();
-                    p.BeginPath(); p.MoveTo(b); p.LineTo(b - dir * 12 + side * 6); p.LineTo(b - dir * 12 - side * 6); p.ClosePath(); p.Fill();
+                    var col = lit ? new Color(0.94f, 0.71f, 0.29f, bothOwned ? 1f : 0.7f) : new Color(0.4f, 0.42f, 0.48f);
+                    p.strokeColor = col; p.lineWidth = lit ? 3 : 2;
+                    p.BeginPath(); p.MoveTo(a); p.LineTo(b); p.Stroke();
                 }
         }
 
@@ -151,7 +271,7 @@ namespace GridBattle.UI
             if (n == null)
             {
                 d.Add(Lbl("Skills", "d-title"));
-                d.Add(Lbl("Click a skill to see what it does. Gold arrows lead from skills you own.", "muted wrap"));
+                d.Add(Lbl("Click a skill to see what it does. Gold lines lead from skills you own.", "muted wrap"));
                 d.Add(Lbl($"XP earned this run: {run.xpEarned}", "muted wrap skills-earned"));
                 return d;
             }
@@ -180,6 +300,10 @@ namespace GridBattle.UI
                 bool ok = Skills.ConditionMet(n, run.board, getDef);
                 d.Add(Lbl("TO UNLOCK", "zone-label"));
                 d.Add(Lbl((ok ? "✓ " : "✗ ") + cond, ok ? "skill-req ok" : "skill-req"));
+                if (n.Requires.Length > 0)
+                    d.Add(Lbl(SkillTree.IsEntryPoint(n, ranks, ok)
+                        ? "Entry point: you have the items, so you can learn it without the skills above, then work back into the tree from here."
+                        : "Entry point: with these items you can learn it without the skills it needs.", "muted wrap"));
             }
 
             var err = Run.CanBuySkill(run, n.Id, getDef);
@@ -189,7 +313,7 @@ namespace GridBattle.UI
                 var buy = Btn(rank > 0 ? $"Upgrade · {cost} XP" : $"Learn · {cost} XP", "primary skills-buy", () => h.Buy(n.Id));
                 buy.SetEnabled(err == SkillTree.Failure.None);
                 d.Add(buy);
-                string why = err == SkillTree.Failure.Locked ? "Own every skill it needs first."
+                string why = err == SkillTree.Failure.Locked ? "Own every skill it needs, or a skill linked below it, first."
                     : err == SkillTree.Failure.Condition ? "The unlock condition isn't met yet."
                     : err == SkillTree.Failure.Xp ? $"Needs {cost} XP; you have {run.xp}." : "";
                 if (why.Length > 0) d.Add(Lbl(why, "muted wrap"));

@@ -77,8 +77,8 @@ namespace GridBattle
                 OnFire(Shield(3))),
             Def("tower_shield", "Tower Shield", 2, 3, T(Tag.Shield), Rarity.Rare, 6700, 7, "Gain 11 Shield.",
                 OnFire(Shield(11))),
-            Def("buckler", "Buckler", 2, 2, T(Tag.Shield), Rarity.Common, 4000, 4, "Gain 4 Shield. Charge adjacent Weapons by 1s.",
-                OnFire(Shield(4)), OnFire(Charge(1000), Target.Adjacent, Tag.Weapon)),
+            Def("buckler", "Buckler", 2, 2, T(Tag.Shield), Rarity.Common, 4000, 4, "Gain 4 Shield.",
+                OnFire(Shield(4))),
             Def("iron_helm", "Iron Helm", 1, 1, T(Tag.Armor), Rarity.Common, 0, 3, "Start each battle with 5 Shield.",
                 BattleStart(Shield(5))),
             Def("battle_standard", "Battle Standard", 1, 2, T(Tag.Armor), Rarity.Rare, 0, 4, "When an adjacent item fires, gain 2 Shield.",
@@ -192,9 +192,9 @@ namespace GridBattle
             Def("scabbard", "Scabbard", 1, 2, T(Tag.Jewelry), Rarity.Rare, 0, 4, "Adjacent Blades deal +6 damage, 1 less each time they fire.",
                 Passive(FadingBonusDamage(6), Target.Adjacent, Tag.Blade)),
             Def("iron_band", "Iron Band", 1, 1, T(Tag.Jewelry), Rarity.Rare, 0, 4,
-                "Adjacent Melee weapons that aren't Blades slow a random enemy item for 1s when they fire.",
+                "Adjacent Melee weapons slow a random enemy item for 1s when they fire.",
                 new Effect { Trigger = Trigger.Passive, Action = GrantOnFire(Slow(1000), Target.EnemyRandomItem), Target = Target.Adjacent,
-                             TargetTag = Tag.Melee, ExcludeTag = Tag.Blade }),
+                             TargetTag = Tag.Melee }),
         };
 
         private static ItemDef With(ItemDef d, int minAct = 1, int uses = 0, bool consumable = false)

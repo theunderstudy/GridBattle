@@ -221,16 +221,11 @@ namespace GridBattle.Tests
         [NUnit.Framework.TearDown] public void RestoreUnlocks() => MetaData.ResetUnlocks();
 
         [Test]
-        public void UpgradesCostRenownAndMaxOut()
+        public void EveryRunStartsFromTheSameBaseStats()
         {
-            var m = Meta.New();
-            m.renown = 1000;
-            var (m1, e1) = Meta.BuyUpgrade(m, UpgradeId.BroadShoulders);
-            Assert.AreEqual(MetaFailure.None, e1);
-            Assert.AreEqual(883, m1.renown);
-            Assert.AreEqual(MetaFailure.Maxed, Meta.BuyUpgrade(m1, UpgradeId.BroadShoulders).error);
-            Assert.AreEqual(4, Meta.RunSetup(m1, Items.All).GridWidth);
-            Assert.AreEqual(MetaFailure.Renown, Meta.BuyUpgrade(Meta.New(), UpgradeId.Vigor).error);
+            var s = Meta.RunSetup(Meta.New(), Items.All);
+            Assert.AreEqual((Run.BaseMaxHp, Run.StartGold, Run.BenchWidth, 3, Run.PostWinHeal, 0),
+                (s.BaseMaxHp, s.StartGold, s.BenchWidth, s.GridWidth, s.PostWinHeal, s.GoldPerWinBonus));
         }
 
         [Test]
@@ -248,8 +243,7 @@ namespace GridBattle.Tests
         public void CraftingCostsMaterialsAndPutsTheItemWhereItWasDropped()
         {
             var m = Meta.New();
-            m.renown = 100;
-            Assert.AreEqual(MetaFailure.Materials, Meta.Craft(m, "spear").error, "Renown can't craft");
+            Assert.AreEqual(MetaFailure.Materials, Meta.Craft(m, "spear").error);
             Assert.AreEqual(MetaFailure.Locked, Meta.Craft(m, "not_an_item").error);
             Assert.AreEqual(MetaFailure.Locked, Meta.Craft(m, "iron_sword").error, "free items aren't crafted");
             m.materials = Materials.Of(5, 5, 3);
@@ -259,7 +253,6 @@ namespace GridBattle.Tests
             Assert.AreEqual(MetaFailure.None, e1);
             Assert.IsTrue(Meta.Kit(m1).Any(p => p.defId == "whetstone" && p.x == 2 && p.y == 2));
             CollectionAssert.AreEqual(Materials.Of(5, 3, 3), m1.materials);
-            Assert.AreEqual(100, m1.renown);
             Assert.AreEqual(MetaFailure.Owned, Meta.Craft(m1, "whetstone").error);
 
             // Dropped on an occupied cell: refused, nothing paid.
@@ -309,43 +302,41 @@ namespace GridBattle.Tests
         public void UpgradingAWeaponStartsRunsWithItAtThatLevel()
         {
             var m = Meta.New();
-            Assert.AreEqual(MetaFailure.Materials, Meta.UpgradeGear(m, "iron_sword").error);
             Assert.AreEqual(MetaFailure.Locked, Meta.UpgradeGear(m, "buckler").error, "only weapons upgrade");
             Assert.AreEqual(MetaFailure.Locked, Meta.UpgradeGear(m, "spear").error, "must own it first");
-            // Level 2: 2 Wood, 2 Metal, 1 Leather + 5 Renown. Level 3: 3 Wood, 3 Metal, 2 Leather, 1 Gem + 12 Renown.
+            Assert.AreEqual(MetaFailure.Locked, Meta.UpgradeGear(m, "iron_sword").error, "the sword has an upgrade tree instead");
+            m.gearUnlocks.Add("spear");
+            m.startGrid = new System.Collections.Generic.List<PlacedItem> { new PlacedItem("iron_sword", 0, 0), new PlacedItem("spear", 1, 0) };
+            Assert.AreEqual(MetaFailure.Materials, Meta.UpgradeGear(m, "spear").error);
+            // Level 2: 2 Wood, 2 Metal, 1 Leather. Level 3: 3 Wood, 3 Metal, 2 Leather, 1 Gem.
+            m.materials = Materials.Of(1, 5, 3, 0);
+            Assert.IsFalse(Meta.CanAffordGearUpgrade(m, "spear"), "one Wood short");
             m.materials = Materials.Of(5, 5, 3, 0);
-            m.renown = 4;
-            Assert.AreEqual(MetaFailure.Renown, Meta.UpgradeGear(m, "iron_sword").error, "materials alone aren't enough");
-            Assert.IsFalse(Meta.CanAffordGearUpgrade(m, "iron_sword"));
-            m.renown = 17;
-            Assert.IsTrue(Meta.CanAffordGearUpgrade(m, "iron_sword"));
-            var (m1, e1) = Meta.UpgradeGear(m, "iron_sword");
+            Assert.IsTrue(Meta.CanAffordGearUpgrade(m, "spear"));
+            var (m1, e1) = Meta.UpgradeGear(m, "spear");
             Assert.AreEqual(MetaFailure.None, e1);
-            Assert.AreEqual(12, m1.renown);
-            Assert.AreEqual(2, Meta.GearLevel(m1, "iron_sword"));
-            Assert.AreEqual(2, Meta.RunSetup(m1, Items.All).Kit.First(p => p.defId == "iron_sword").Level);
-            Assert.AreEqual(MetaFailure.Materials, Meta.UpgradeGear(m1, "iron_sword").error, "level 3 needs a gem");
+            Assert.AreEqual(2, Meta.GearLevel(m1, "spear"));
+            Assert.AreEqual(2, Meta.RunSetup(m1, Items.All).Kit.First(p => p.defId == "spear").Level);
+            Assert.AreEqual(MetaFailure.Materials, Meta.UpgradeGear(m1, "spear").error, "level 3 needs a gem");
             m1.materials = Materials.Add(m1.materials, Materials.Of(0, 0, 0, 1));
-            var (m2, e2) = Meta.UpgradeGear(m1, "iron_sword");
+            var (m2, e2) = Meta.UpgradeGear(m1, "spear");
             Assert.AreEqual(MetaFailure.None, e2);
             CollectionAssert.AreEqual(Materials.Of(0, 0, 0, 0), m2.materials);
-            Assert.AreEqual(0, m2.renown);
-            Assert.IsNull(Meta.NextGearUpgradeRenown(m2, "iron_sword"));
-            Assert.AreEqual(3, Run.New(1, Meta.RunSetup(m2, Items.All)).board.grid.items.First(p => p.defId == "iron_sword").Level);
-            Assert.AreEqual(MetaFailure.Maxed, Meta.UpgradeGear(m2, "iron_sword").error);
+            Assert.IsNull(Meta.NextGearUpgradeCost(m2, "spear"));
+            Assert.AreEqual(3, Run.New(1, Meta.RunSetup(m2, Items.All)).board.grid.items.First(p => p.defId == "spear").Level);
+            Assert.AreEqual(MetaFailure.Maxed, Meta.UpgradeGear(m2, "spear").error);
         }
 
         [Test]
         public void OldProfilesMoveTheirChosenGearIntoTheStartingGrid()
         {
-            var old = new MetaState { version = 2, renown = 7 };
+            var old = new MetaState { version = 2 };
             old.gear = new System.Collections.Generic.List<string> { "spear", "buckler", "whetstone" };
             old.gearUnlocks = new System.Collections.Generic.List<string> { "spear", "whetstone" };
             old.items = new System.Collections.Generic.List<string> { "fire_bomb" };
             old.materials = null;
             var m = Meta.Migrate(old);
             Assert.AreEqual(Meta.Version, m.version);
-            Assert.AreEqual(7, m.renown);
             var kit = Meta.Kit(m);
             Assert.IsTrue(kit.Any(p => p.defId == "spear" && p.x == 0 && p.y == 0));
             Assert.IsTrue(kit.Any(p => p.defId == "buckler" && p.x == 1 && p.y == 0));
@@ -360,9 +351,9 @@ namespace GridBattle.Tests
         }
 
         [Test]
-        public void SomeFightsDropMaterialsAndTheyAreKeptAfterTheRun()
+        public void EveryFightCanDropMaterialsAndTheyAreKeptAfterTheRun()
         {
-            Assert.IsTrue(Materials.IsEmpty(Materials.Possible("giant_spider", EnemyTier.Normal, 1)), "spiders drop nothing");
+            CollectionAssert.AreEqual(Materials.Of(0, 0, 1), Materials.Possible("giant_spider", EnemyTier.Normal, 1), "spiders drop Leather");
             CollectionAssert.AreEqual(Materials.Of(0, 0, 1), Materials.Possible("wolf", EnemyTier.Normal, 1));
             CollectionAssert.AreEqual(Materials.Of(0, 0, 2), Materials.Possible("alpha_wolf", EnemyTier.Elite, 1));
             CollectionAssert.AreEqual(Materials.Of(1, 0), Materials.Possible("old_tree", EnemyTier.Normal, 1));
@@ -371,7 +362,7 @@ namespace GridBattle.Tests
             Assert.AreEqual(0, Materials.GemChance(EnemyTier.Normal, 3), "normal fights never drop gems");
             Assert.AreEqual(0, Materials.GemChance(EnemyTier.Elite, 1), "act 1 elites don't drop gems");
             int with = Enemies.All.Count(e => !Materials.IsEmpty(Materials.Possible(e.Id, e.Tier, e.Acts.Length > 0 ? e.Acts[0] : 1)));
-            Assert.That(with, Is.GreaterThan(0).And.LessThan(Enemies.All.Count()), "some enemies, not all");
+            Assert.AreEqual(Enemies.All.Count(), with, "every enemy can drop a material");
 
             // Drops are a chance, rising with act and tier.
             foreach (var tier in new[] { EnemyTier.Normal, EnemyTier.Elite, EnemyTier.Boss })
@@ -394,7 +385,7 @@ namespace GridBattle.Tests
             }
             Assert.That(hits1 / 20.0, Is.EqualTo(Materials.DropChance(EnemyTier.Normal, 1)).Within(5));
             Assert.That(hits3 / 20.0, Is.EqualTo(Materials.DropChance(EnemyTier.Normal, 3)).Within(5));
-            Assert.IsTrue(Materials.IsEmpty(Materials.Roll(7, "giant_spider", EnemyTier.Normal, 3)));
+            Assert.IsTrue(Materials.IsEmpty(Materials.Roll(7, "no_such_enemy", EnemyTier.Normal, 3)), "unknown enemies drop nothing");
 
             var run = Run.New(1);
             run.materials = Materials.Of(2, 1, 1, 1);
@@ -417,17 +408,17 @@ namespace GridBattle.Tests
         }
 
         [Test]
-        public void SettleRunPaysOnce()
+        public void SettleRunBanksMaterialsOnce()
         {
             var run = Run.New(1);
             run.stats.fightsWon = 5;
-            run.stats.elitesWon = 1;
+            run.materials = Materials.Of(2, 1);
             run.phase = RunPhase.Dead;
             var (meta, settled) = Meta.SettleRun(Meta.New(), run);
-            Assert.AreEqual(5 * 1 + 2, meta.renown);
+            CollectionAssert.AreEqual(Materials.Of(2, 1), meta.materials);
             Assert.IsTrue(settled.settled);
             var (again, _) = Meta.SettleRun(meta, settled);
-            Assert.AreEqual(meta.renown, again.renown);
+            CollectionAssert.AreEqual(Materials.Of(2, 1), again.materials);
             Assert.AreEqual(1, again.stats.runs);
         }
 

@@ -638,7 +638,6 @@ Label {
 .sstat.last { margin-right: 0; }
 .sv { font-size: var(--font-heading); -unity-font-style: bold; -unity-text-align: middle-center; }
 .sl { font-size: var(--font-caption); color: var(--muted); -unity-text-align: middle-center; }
-.summary-renown { font-size: var(--font-heading); -unity-font-style: bold; color: var(--accent); }
 .wide { width: 100%; min-height: 48px; font-size: var(--font-label); }
 
 /* ---------- camp (hub) ---------- */
@@ -648,14 +647,6 @@ Label {
 .hub > * { margin-bottom: 12px; }
 .hub-head { flex-direction: row; justify-content: space-between; align-items: center; }
 .hub-title { font-size: var(--font-display); -unity-font-style: bold; }
-.renown {
-    font-size: var(--font-heading);
-    -unity-font-style: bold;
-    color: var(--accent);
-    background-color: var(--accent-dark);
-    border-radius: 12px;
-    padding: 6px 14px;
-}
 .hub-msg { color: var(--bad); min-height: 16px; }
 .hub-start { flex-direction: row; align-items: center; }
 .portrait .hub-start { flex-direction: column; align-items: stretch; }
@@ -890,7 +881,7 @@ Label {
 .shop-area { flex-grow: 1; align-self: stretch; padding: 14px 20px; }
 .shop-head { flex-direction: row; align-items: center; margin-bottom: 8px; }
 .shop-title { flex-shrink: 1; }
-.shop-sub { font-size: var(--font-small); }
+.shop-sub { font-size: var(--font-small); white-space: normal; }
 .shop-leave { min-width: 170px; }
 .shop-shelf { flex-direction: row; flex-wrap: nowrap; justify-content: center; align-items: flex-end; margin-bottom: 6px; }
 .shop-slot { align-items: center; margin: 0 4px 8px 4px; padding: 5px; border-radius: 10px; border-width: 2px; border-color: rgba(0, 0, 0, 0); }
@@ -1012,6 +1003,7 @@ Label {
 .pc-dock {
     flex-direction: row;
     flex-shrink: 0;
+    overflow: hidden;
     align-items: stretch;
     padding: 10px 0;
     border-top-width: 1px;
@@ -1019,11 +1011,12 @@ Label {
     background-color: var(--panel);
 }
 .pc-dock-side { flex-shrink: 0; overflow: hidden; }
+.pc-dock-side.right .unity-scroll-view__content-container { padding-bottom: 6px; }
 .pc-dock-side.left { padding: 0 14px 0 16px; border-right-width: 1px; border-color: var(--line); }
 .pc-dock-side.right { padding: 0 16px 0 14px; border-left-width: 1px; border-color: var(--line); }
 .pc-dock .grid-zone { flex-grow: 1; margin: 0; align-items: center; justify-content: flex-end; }
 .pc-dock .panel { background-color: rgba(0, 0, 0, 0); border-width: 0; padding: 0; margin: 0; }
-.pc-dock .char-panel { width: auto; min-width: 0; }
+.pc-dock .char-panel { width: auto; min-width: 0; flex-grow: 1; flex-shrink: 1; min-height: 0; }
 .pc-center { padding-bottom: 0; }
 
 /* ---------- landing screen ---------- */
@@ -1164,7 +1157,7 @@ Label {
 .mat-gem, .enc-mat.mat-gem { color: #c79bff; }
 .gear-upgrade-cost { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-end; margin: 2px 0 2px 2px; }
 .gear-upgrade-cost > .muted { margin-right: 6px; font-size: var(--font-small); }
-/* Landing screen inventory: Renown and materials, above the hero's name. */
+/* Landing screen inventory: materials, above the hero's name. */
 .inventory-bar { flex-direction: row; flex-wrap: wrap; align-items: center; margin: 0 0 8px 0; }
 .inv-item {
     font-size: 11px;
@@ -1174,7 +1167,6 @@ Label {
     padding: 1px 6px;
     margin: 0 3px 3px 0;
 }
-.inv-renown { color: var(--accent); }
 .inv-item.inv-zero { opacity: 0.45; }
 
 /* ---- Landing screen: backpack, starting grid, workshop ---- */
@@ -1232,7 +1224,6 @@ Label {
 .bench-sell { height: 30px; margin-top: 4px; }
 .bench-zone .bench-head { height: 30px; margin-bottom: 2px; }
 .bench-zone .gold-box { height: 28px; }
-.mat-renown { color: var(--accent); }
 
 /* ---------- skill tree (run) ---------- */
 .modal.skills { max-width: 1180px; width: 96%; height: 92%; padding: 14px; }
@@ -1279,3 +1270,118 @@ Label {
 .floater.bleed { color: var(--bleed); }
 .pop.bleed { background-color: #8e2a2a; border-color: #f0a0a0; font-size: 13px; }
 .stat-badge.bleed { background-color: #8e2a2a; border-color: #f0a0a0; }
+
+/* Character panel: skills learned this run */
+/* Learned skills: squares in rows, the first row at the bottom, filling left to right. */
+.char-skill-list { flex-grow: 1; flex-shrink: 1; min-height: 52px; margin-top: 4px; flex-direction: column-reverse; justify-content: flex-start; overflow: hidden; }
+.char-skill-row { flex-direction: row; flex-shrink: 0; }
+.char-skill-empty { font-size: var(--font-small); padding: 6px 2px; }
+.char-skill-sq { width: 44px; height: 44px; padding: 0; margin: 0 4px 4px 0; border-radius: 8px; border-width: 2px; background-color: var(--panel-2); align-items: center; justify-content: center; }
+.char-skill-sq:hover { background-color: #2f3442; }
+.csq-glyph { font-size: 14px; margin: 0; padding: 0; height: 18px; -unity-font-style: bold; -unity-text-align: middle-center; }
+.csq-tier { font-size: 10px; margin: 0; padding: 0; height: 12px; color: var(--muted); -unity-text-align: middle-center; }
+
+/* Skill tree: pan and zoom */
+.skills-canvas { border-radius: 10px; background-color: rgba(0, 0, 0, 0.18); }
+.skills-tools { position: absolute; right: 8px; bottom: 8px; flex-direction: row; }
+.skills-tool { min-width: 34px; height: 30px; margin-left: 4px; padding: 0 8px; font-size: 15px; -unity-font-style: bold; }
+.skills-hint { position: absolute; left: 10px; bottom: 10px; font-size: 11px; }
+
+/* Skill points to spend: breathing glow on the skill buttons, a badge on the portrait, a louder loot line. */
+.char-skills-btn.ready {
+    border-width: 2px;
+    -unity-font-style: bold;
+    transition-property: background-color, border-color, scale;
+    transition-duration: 0.6s, 0.6s, 0.6s;
+}
+.char-skills-btn.ready.glow { background-color: #6b5320; border-color: #ffe29a; color: #ffe29a; scale: 1.03 1.03; }
+.char-portrait { position: relative; }
+.char-portrait-badge {
+    position: absolute;
+    top: -8px;
+    right: -8px;
+    width: 22px;
+    height: 22px;
+    border-radius: 11px;
+    background-color: var(--accent);
+    border-width: 2px;
+    border-color: #ffe29a;
+    color: #1d1a14;
+    font-size: 16px;
+    -unity-font-style: bold;
+    -unity-text-align: middle-center;
+    padding: 0;
+    transition-property: scale;
+    transition-duration: 0.6s;
+}
+.char-portrait-badge.glow { scale: 1.25 1.25; }
+.stat-xp { border-width: 0; color: #c8b98f; height: auto; min-height: 0; margin-top: 0; margin-bottom: 0; }
+.stat-xp.ready {
+    border-width: 2px;
+    border-color: var(--accent);
+    color: var(--accent);
+    background-color: var(--accent-dark);
+    transition-property: background-color, border-color;
+    transition-duration: 0.6s, 0.6s;
+}
+.stat-xp.ready.glow { background-color: #6b5320; border-color: #ffe29a; color: #ffe29a; }
+.loot-xp.ready {
+    background-color: var(--accent-dark);
+    border-width: 1px;
+    border-color: var(--accent);
+    border-radius: 6px;
+    padding: 4px 8px;
+    margin-top: 4px;
+}
+
+/* Camp upgrade trees (forge, Upgrade tab). */
+.gear-tree-block { margin-bottom: 14px; }
+.gear-tree-wrap { align-items: center; margin: 8px 0; }
+.gear-tree { position: relative; }
+.gear-node.skill-node { width: 124px; height: 64px; border-left-width: 1px; padding: 5px 7px 4px 8px; }
+.gear-node .skill-name { font-size: 12px; }
+.gear-node .skill-sub { left: 8px; }
+.hub-details .skill-now, .hub-details .skill-next, .hub-details .skill-req { margin-top: 6px; }
+
+/* The fight just won, shown in the encounter panel while choosing the reward. */
+.enc-defeated { color: var(--good); }
+.enc-xp { color: var(--accent); }
+.enc-icon.done { opacity: 0.6; }
+.enemy-preview.defeated { opacity: 0.75; }
+.enc-next { margin-top: 8px; }
+
+/* ⚒ : a starting item carrying forge upgrades (top right of the tile), and its section in item details. */
+.item .forge-mark {
+    position: absolute;
+    bottom: 12px;
+    right: 3px;
+    font-size: 12px;
+    color: var(--accent);
+    -unity-font-style: bold;
+}
+.item.small .forge-mark { font-size: 10px; bottom: 2px; right: 12px; }
+.item.forged { border-color: var(--accent); }
+.forge-section { margin-top: 10px; padding: 8px 10px; border-radius: 8px; border-width: 1px; border-color: var(--accent); background-color: var(--accent-dark); }
+.forge-section-title { font-size: var(--font-small); -unity-font-style: bold; color: var(--accent); margin-bottom: 4px; }
+.forge-line { color: #f0e2c0; margin-bottom: 2px; }
+
+
+/* Entry points: skills with an item requirement that can be learned without the skills above them. */
+.skill-node.entry.locked, .skill-node.entry.blocked, .skill-node.entry.open { background-color: #24222e; }
+.skill-node.entry .skill-entry-mark { position: absolute; top: 3px; right: 5px; font-size: 10px; color: #8a7fb8; }
+.skill-node.entry.locked { opacity: 0.6; }
+.skill-node.entry-ready .skill-entry-mark { color: var(--accent); }
+
+/* Skills that depend on your grid: a dot in the corner, green when working, red (and the square dimmed) when not. */
+.char-skill-sq .csq-state { position: absolute; top: 3px; right: 3px; width: 7px; height: 7px; border-radius: 4px; }
+.char-skill-sq.active .csq-state { background-color: var(--good); }
+.char-skill-sq.inactive .csq-state { background-color: #e05a5a; }
+.char-skill-sq.inactive { opacity: 0.45; }
+.skill-status { margin-top: 6px; font-size: var(--font-small); -unity-font-style: bold; }
+.skill-status.on { color: var(--good); }
+.skill-status.off { color: #e08a8a; }
+
+/* Camp: the Forge button and item tabs light up when an upgrade is affordable. */
+.forge-btn.ready { border-color: var(--accent); color: #ffe29a; }
+.forge-btn.ready.glow { background-color: #5a4318; border-color: #ffe29a; }
+.forge-tab.ready { color: #f0c060; }

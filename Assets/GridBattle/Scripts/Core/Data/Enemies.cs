@@ -22,15 +22,15 @@ namespace GridBattle
     }
 
     // The Forest adventure. Act 1 (Forest Edge) is 3 wide, its boss 4; Act 2 (Deep Woods) is 5; Act 3 (Heartwood) is 6
-    // (the grid grows after the Act 1 elite and each boss). Every enemy is handcrafted at those widths;
-    // other widths (Broad Shoulders upgrade) fall back to generating from Pool.
+    // (the grid grows after the Act 1 elite and each boss). Every enemy is handcrafted at those widths, and always
+    // uses them (Run.EnemyWidth), whatever the player's grid; Pool is only for an encounter with no loadout.
     public static class Enemies
     {
         /// <summary>
         /// A Forest run opens with one of these (picked per run): the Act 1 fights the starting kit beats with the
         /// most HP to spare. Giant Spider and Outlaw are left out; they cost about half your HP that early.
         /// </summary>
-        public static readonly string[] OpeningFights = { "wolf", "poacher", "wild_boar", "old_tree" };
+        public static readonly string[] OpeningFights = { "wolf", "poacher", "wild_boar", "old_tree", "hedge_knight" };
 
         private static PlacedItem P(string id, int x, int y = 0) => new PlacedItem(id, x, y);
         private static PlacedItem[] L(params PlacedItem[] items) => items;
@@ -85,6 +85,11 @@ namespace GridBattle
                 S("iron_sword", "dagger", "whetstone", "healing_potion", "iron_helm", "blood_blade"),
                 (3, L(P("iron_sword", 0, 0), P("whetstone", 1, 0), P("healing_potion", 1, 1))),
                 (4, L(P("iron_sword", 0, 0), P("whetstone", 1, 0), P("healing_potion", 1, 1), P("dagger", 2, 0), P("iron_helm", 3, 0)))),
+            // Armour: slow Spear behind a wall of battle-start shield; the Battle Standard adds shield each time the Spear fires.
+            E("hedge_knight", "Hedge Knight", EnemyTier.Normal, 1, "Armour",
+                S("iron_helm", "thick_bark", "battle_standard", "spear"),
+                (3, L(P("spear", 0, 0), P("battle_standard", 1, 0), P("iron_helm", 1, 2), P("thick_bark", 2, 0))),
+                (4, L(P("spear", 0, 0), P("battle_standard", 1, 0), P("iron_helm", 1, 2), P("thick_bark", 2, 0), P("iron_helm", 2, 2), P("thick_bark", 3, 0)))),
             E("alpha_wolf", "Alpha Wolf", EnemyTier.Elite, 1, "Pack leader",
                 S("wolf_fang", "wolf_tail", "amulet_of_vigor", "lucky_charm"),
                 (3, L(P("wolf_tail", 0, 0), P("wolf_fang", 2, 0), P("wolf_fang", 0, 1), P("wolf_fang", 1, 1), P("wolf_fang", 2, 1), P("wolf_tail", 0, 2), P("amulet_of_vigor", 2, 2))),
@@ -158,7 +163,7 @@ namespace GridBattle
                 (6, L(P("oaken_club", 0, 0), P("oaken_club", 2, 0), P("mend_ring", 4, 0), P("heartwood", 5, 0), P("tree_sap", 4, 1), P("heartwood", 5, 1), P("phoenix_feather", 0, 2), P("tree_sap", 1, 2), P("crown_of_kings", 2, 2), P("root_snare", 3, 2), P("amulet_of_vigor", 5, 2)))),
 
             // ================= Added later (kept at the end: the map picks by index) =================
-            // Act 2: a fire caster, a healer, and fights built around the Vampire Tooth and the Horse + Iron Band.
+            // Act 2: a fire caster, a healer, a fight built around the Vampire Tooth, and an elite around the Horse + Iron Band.
             E("charcoal_burner", "Charcoal Burner", EnemyTier.Normal, 2, "Fire",
                 S("fire_staff", "ember_gem", "fire_bomb", "soul_lantern", "tar_flask", "throwing_axes"),
                 (5, L(P("fire_staff", 0, 0), P("ember_gem", 1, 0), P("fire_staff", 2, 0), P("ember_gem", 3, 0),
@@ -171,12 +176,12 @@ namespace GridBattle
                 S("vampire_tooth", "wolf_fang", "boar_tusk", "hunters_trophy", "wolf_tail"),
                 (5, L(P("wolf_fang", 0, 0), P("vampire_tooth", 1, 0), P("wolf_fang", 2, 0), P("hunters_trophy", 1, 1),
                     P("wolf_tail", 3, 0), P("boar_tusk", 3, 1), P("vampire_tooth", 4, 1)))),
-            E("mounted_bandit", "Mounted Bandit", EnemyTier.Normal, 2, "Horse & clubs",
+            E("mounted_bandit", "Mounted Bandit", EnemyTier.Elite, 2, "Horse & clubs",
                 S("horse", "iron_band", "oaken_club", "spear", "flail", "iron_helm"),
                 (5, L(P("spear", 0, 0), P("horse", 1, 0), P("iron_band", 1, 2), P("iron_helm", 2, 2), P("oaken_club", 3, 0), P("iron_band", 3, 2),
                     P("tree_sap", 4, 2)))),
-            // Act 3: the Ballista + Metal Polish (armour triggers) and the Scabbard.
-            E("siege_crew", "Siege Crew", EnemyTier.Normal, 3, "Siege engines",
+            // Act 3: an elite around the Ballista + Metal Polish (armour triggers), and a fight around the Scabbard.
+            E("siege_crew", "Siege Crew", EnemyTier.Elite, 3, "Siege engines",
                 S("ballista", "metal_polish", "battle_standard", "buckler", "iron_helm", "spiked_shield", "wooden_shield"),
                 (6, L(P("ballista", 0, 0), P("battle_standard", 2, 0), P("metal_polish", 2, 2), P("buckler", 3, 0), P("iron_helm", 3, 2),
                     P("spiked_shield", 5, 0), P("wooden_shield", 4, 2)))),

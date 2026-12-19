@@ -81,13 +81,14 @@ namespace GridBattle.Tests
         }
 
         [Test]
-        public void IronBandMakesAdjacentNonBladeMeleeWeaponsSlow()
+        public void IronBandMakesAdjacentMeleeWeaponsSlow()
         {
             var club = Fight(Fighter("A", 100, ("oaken_club", 0, 0), ("iron_band", 2, 0)), Fighter("B", 100, ("tower_shield", 0, 0)));
             var slow = club.Events.First(e => e.Type == SimEventType.ItemStatus && e.Status == ItemStatus.Slow);
             Assert.AreEqual((6000, 1, 1000), (slow.T, slow.Side, slow.Ms));
             var sword = Fight(Fighter("A", 100, ("iron_sword", 0, 0), ("iron_band", 1, 0)), Fighter("B", 100, ("tower_shield", 0, 0)));
-            Assert.IsFalse(sword.Events.Any(e => e.Type == SimEventType.ItemStatus), "Blades don't count");
+            var swordSlow = sword.Events.First(e => e.Type == SimEventType.ItemStatus && e.Status == ItemStatus.Slow);
+            Assert.AreEqual((4000, 1, 1000), (swordSlow.T, swordSlow.Side, swordSlow.Ms), "Blades count too (note 18)");
             var bow = Fight(Fighter("A", 100, ("shortbow", 0, 0), ("iron_band", 1, 0)), Fighter("B", 100, ("tower_shield", 0, 0)));
             Assert.IsFalse(bow.Events.Any(e => e.Type == SimEventType.ItemStatus), "Ranged doesn't count");
         }

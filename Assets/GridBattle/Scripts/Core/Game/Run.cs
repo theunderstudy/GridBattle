@@ -31,7 +31,7 @@ namespace GridBattle
     {
         public const int Version = 7;
         public const int Acts = 3;
-        public const int BaseMaxHp = 100;
+        public const int BaseMaxHp = 125;
         public const int BenchWidth = 4;
         /// <summary>No healing after a win by default; the Field Medic upgrade adds it.</summary>
         public const double PostWinHeal = 0;
@@ -100,11 +100,23 @@ namespace GridBattle
                 List<EnemyDef> ByTier(EnemyTier tier, int a) => Enemies.All.Where(e => e.Tier == tier && e.Acts.Contains(a)).ToList();
                 var usedInAct = new HashSet<string>();
                 var usedLastStep = new HashSet<string>();
+                // Acts with three or more elites also hide one among the normal fights (steps 1–3), as an optional
+                // harder fight; the elite row still offers two others. Its own random stream keeps the rest of the
+                // map's layout unchanged.
+                var optRng = new Rng(Seeds.Derive(seed, "optional-elite", act));
+                int optStep = ByTier(EnemyTier.Elite, act).Count >= 3 ? 1 + optRng.Int(3) : -1;
                 for (int step = 0; step < StepsPerAct; step++)
                 {
                     var used = new HashSet<string>();
                     var ms = new MapStep();
                     var types = StepTypes(rng, act, step);
+                    if (step == optStep)
+                    {
+                        var fights = Enumerable.Range(0, types.Length).Where(i => types[i] == NodeType.Fight).ToList();
+                        // Keep a normal fight beside it; a row with only one fight passes it on to the next row.
+                        if (fights.Count >= 2 || (step == 3 && fights.Count == 1)) types[fights[optRng.Int(fights.Count)]] = NodeType.Elite;
+                        else optStep++;
+                    }
                     // Every run opens with one easy fight, picked from the opening fights that exist. It has its own
                     // random stream so the rest of the map is the same whichever opener comes up.
                     var openers = Enemies.OpeningFights.Where(id => Enemies.All.Any(e => e.Id == id)).ToList();
@@ -159,7 +171,8 @@ namespace GridBattle
         public static BoardState StarterBoard(RunSetup setup)
         {
             var b = Board.Create(setup.GridWidth, setup.BenchWidth);
-            foreach (var i in setup.Kit) b.grid.items.Add(i.Clone());
+            // Kit items are your starting items: forge upgrades apply to them (and whatever merges with them).
+            foreach (var i in setup.Kit) { var c = i.Clone(); c.starter = true; b.grid.items.Add(c); }
             return b;
         }
 
@@ -189,6 +202,7 @@ namespace GridBattle
                 gold = setup.StartGold,
                 mods = new RunMods { postWinHeal = setup.PostWinHeal, goldPerWinBonus = setup.GoldPerWinBonus },
                 itemPool = setup.ItemPool?.ToList() ?? new List<string>(),
+                gear = setup.Gear?.Select(g => g.Clone()).ToList() ?? new List<GearMods>(),
             };
         }
 
@@ -256,6 +270,7 @@ namespace GridBattle
             BaseMaxHp = run.baseMaxHp,
             Grid = run.board.grid,
             Skills = Skills.ForBattle(run.SkillRanks()),
+            Gear = run.gear,
         };
 
         // ---------------------------------------------------------------------------
@@ -321,17 +336,50 @@ namespace GridBattle
         }
 
         /// <summary>The enemy a node will field. Deterministic: previews always match the real fight.</summary>
+        /// <summary>
+        /// The grid width an encounter is built for, set by where it is on the map, never by the player's grid:
+        /// Act 1 is 3 wide (its boss 4), Act 2 is 5 and Act 3 is 6.
+        /// </summary>
+        public static int EnemyWidth(int act, EnemyTier tier) =>
+            act <= 1 ? (tier == EnemyTier.Boss ? 4 : 3) : act == 2 ? 5 : Board.MaxGridWidth;
+
         public static FighterInput EnemyFor(RunState run, MapNode node, DefLookup getDef)
         {
             var def = Enemies.Get(node.enemyId);
-            int width = run.board.grid.width;
+            int width = EnemyWidth(run.act, def.Tier);
             int hp = EnemyHp(run, def.Tier);
-            if (def.Loadouts.TryGetValue(width, out var handcrafted))
-                return new FighterInput { Name = def.Name, Hp = hp, BaseMaxHp = hp, StartFull = true, Grid = new ItemGrid(width, Board.GridHeight, handcrafted) };
+            // The handcrafted loadout for that width, else the nearest handcrafted one (wider first); generated only
+            // for an encounter with none at all.
+            if (def.Loadouts.Count > 0)
+            {
+                int w = def.Loadouts.ContainsKey(width) ? width
+                    : def.Loadouts.Keys.OrderBy(k => Math.Abs(k - width)).ThenByDescending(k => k).First();
+                return new FighterInput { Name = def.Name, Hp = hp, BaseMaxHp = hp, StartFull = true, Grid = new ItemGrid(w, Board.GridHeight, def.Loadouts[w]) };
+            }
             var generated = EnemyGen.Generate(width, Seeds.Derive(run.seed, node.id, "enemy", width),
                 def.Pool.Select(id => getDef(id)).ToList(), getDef, def.Name, hp, EnemyFill(run, def.Tier));
             generated.StartFull = true;
             return generated;
+        }
+
+        /// <summary>
+        /// The run as it will be at a later step, for previewing fights there: act and step moved on, and the grid
+        /// widened by every growth on the way (the Act 1 elite and each boss but the last). The current step counts:
+        /// it hasn't been fought yet.
+        /// </summary>
+        public static RunState AsOf(RunState run, int act, int step)
+        {
+            var at = run.Clone();
+            int from = (run.act - 1) * StepsPerAct + run.step, to = (act - 1) * StepsPerAct + step;
+            for (int g = from; g < to && g < run.map.Count; g++)
+            {
+                int a = g / StepsPerAct + 1;
+                bool grows = run.map[g].choices.Any(n => (n.type == NodeType.Elite && a == 1) || (n.type == NodeType.Boss && a < Acts));
+                if (grows && Board.CanGrow(at.board)) at.board = Board.Grow(at.board, false);
+            }
+            at.act = act;
+            at.step = step;
+            return at;
         }
 
         public static bool IsOver(RunState run) => run.phase == RunPhase.Dead || run.phase == RunPhase.Won;
@@ -585,7 +633,7 @@ namespace GridBattle
             return next;
         }
 
-        /// <summary>Give up the current run (counts as a death for Renown).</summary>
+        /// <summary>Give up the current run (counts as a death).</summary>
         public static RunState Abandon(RunState run)
         {
             if (IsOver(run)) return run;

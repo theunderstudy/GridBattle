@@ -1,0 +1,59 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 53e06cef765576e46bb11f58648aaa62, type: 3}
+  m_Name: hedge_knight
+  m_EditorClassIdentifier: GridBattle.Content::GridBattle.Content.EnemyAsset
+  id: hedge_knight
+  displayName: Hedge Knight
+  tier: 0
+  acts: 01000000
+  theme: Armour
+  pool:
+  - {fileID: 11400000, guid: fb61f48ba1bfb20439f3dfbd73c65435, type: 2}
+  - {fileID: 11400000, guid: 03a83a69b921ca34c82d8cd7dc266d76, type: 2}
+  - {fileID: 11400000, guid: 0ce4031d42a23b94590de70a752378af, type: 2}
+  - {fileID: 11400000, guid: 8a845fb566b9db64385e4b6fe21ac1a4, type: 2}
+  loadouts:
+  - width: 3
+    items:
+    - item: {fileID: 11400000, guid: 8a845fb566b9db64385e4b6fe21ac1a4, type: 2}
+      x: 0
+      y: 0
+    - item: {fileID: 11400000, guid: 0ce4031d42a23b94590de70a752378af, type: 2}
+      x: 1
+      y: 0
+    - item: {fileID: 11400000, guid: fb61f48ba1bfb20439f3dfbd73c65435, type: 2}
+      x: 1
+      y: 2
+    - item: {fileID: 11400000, guid: 03a83a69b921ca34c82d8cd7dc266d76, type: 2}
+      x: 2
+      y: 0
+  - width: 4
+    items:
+    - item: {fileID: 11400000, guid: 8a845fb566b9db64385e4b6fe21ac1a4, type: 2}
+      x: 0
+      y: 0
+    - item: {fileID: 11400000, guid: 0ce4031d42a23b94590de70a752378af, type: 2}
+      x: 1
+      y: 0
+    - item: {fileID: 11400000, guid: fb61f48ba1bfb20439f3dfbd73c65435, type: 2}
+      x: 1
+      y: 2
+    - item: {fileID: 11400000, guid: 03a83a69b921ca34c82d8cd7dc266d76, type: 2}
+      x: 2
+      y: 0
+    - item: {fileID: 11400000, guid: fb61f48ba1bfb20439f3dfbd73c65435, type: 2}
+      x: 2
+      y: 2
+    - item: {fileID: 11400000, guid: 03a83a69b921ca34c82d8cd7dc266d76, type: 2}
+      x: 3
+      y: 0

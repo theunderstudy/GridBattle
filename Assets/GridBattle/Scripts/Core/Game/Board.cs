@@ -183,6 +183,8 @@ namespace GridBattle
                 if (!found) break;
                 next.Get(drop.c).items.Remove(drop.item);
                 keep.item.level = keep.item.Level + 1;
+                // Merging into (or from) a starting item keeps its forge upgrades.
+                keep.item.starter |= drop.item.starter;
                 if (ReferenceEquals(drop.item, focusItem)) focusItem = keep.item;
                 merges++;
             }

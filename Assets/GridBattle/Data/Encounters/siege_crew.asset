@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: GridBattle.Content::GridBattle.Content.EnemyAsset
   id: siege_crew
   displayName: Siege Crew
-  tier: 0
+  tier: 1
   acts: 03000000
   theme: Siege engines
   pool:

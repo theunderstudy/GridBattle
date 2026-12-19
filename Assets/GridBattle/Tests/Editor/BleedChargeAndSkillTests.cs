@@ -32,12 +32,12 @@ namespace GridBattle.Tests
         // ---------------- bleed ----------------
 
         [Test]
-        public void BleedTicksEverySecondThroughShieldAndHealingRemoves15Percent()
+        public void BleedTicksEveryThreeSecondsThroughShieldAndHealingRemoves15Percent()
         {
             var r = FightT(Fighter("A", 100, ("bleeder", 0, 0)), Fighter("B", 1000, ("healer", 0, 0), ("wall", 1, 0)));
             var ticks = Damage(r, 1).Where(e => e.Kind == DamageKind.Bleed && e.T <= 3000).Select(e => (e.T, e.Amount, e.Blocked)).ToList();
-            // 10 at 1s; ticks 10 at 2s (then +10 = 20); heal at 2.5s removes ceil(3) → 17; ticks 17 at 3s.
-            CollectionAssert.AreEqual(new[] { (2000, 10, 0), (3000, 17, 0) }, ticks);
+            // 10 at 1s, 20 at 2s (no tick yet); heal at 2.5s removes ceil(3) → 17; the first tick, at 3s, deals 17.
+            CollectionAssert.AreEqual(new[] { (3000, 17, 0) }, ticks);
             var reduced = r.Events.First(e => e.Type == SimEventType.BleedReduced);
             Assert.AreEqual((2500, 3), (reduced.T, reduced.Amount));
         }
@@ -46,7 +46,7 @@ namespace GridBattle.Tests
         public void CleanseDoesNotRemoveBleed()
         {
             var r = FightT(Fighter("A", 100, ("bleeder", 0, 0)), Fighter("B", 1000, ("cleanser", 0, 0)));
-            Assert.AreEqual(10, Damage(r, 1).First(e => e.Kind == DamageKind.Bleed).Amount, "bleed applied at 1s survives the cleanse at 1.5s");
+            Assert.AreEqual(20, Damage(r, 1).First(e => e.Kind == DamageKind.Bleed).Amount, "bleed from 1s and 2s survives the cleanse at 1.5s and ticks at 3s");
         }
 
         [Test]
@@ -113,9 +113,10 @@ namespace GridBattle.Tests
             var nodes = Skills.Defaults.ToList();
             CollectionAssert.IsEmpty(SkillTree.Validate(nodes));
             var depth = SkillTree.Depths(nodes);
-            Assert.AreEqual(1, nodes.Count(n => n.Requires.Length == 0), "More HP is the only starting node");
+            CollectionAssert.AreEquivalent(new[] { "more_hp", "quick_draw" }, nodes.Where(n => n.Requires.Length == 0).Select(n => n.Id), "the starting nodes");
+            // Keystones (Deadeye) cost 3 wherever they are.
             foreach (var n in nodes)
-                Assert.IsTrue(n.Costs.All(c => c == SkillTree.CostForDepth(depth[n.Id])), n.Id);
+                Assert.IsTrue(n.Costs.All(c => c == (n.Keystone ? 3 : SkillTree.CostForDepth(depth[n.Id]))), n.Id);
         }
 
         [Test]

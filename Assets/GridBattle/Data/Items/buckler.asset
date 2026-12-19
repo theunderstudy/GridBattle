@@ -24,7 +24,7 @@ MonoBehaviour:
   usesPerBattle: 0
   bossOnly: 0
   consumable: 0
-  description: Gain 4 Shield. Charge adjacent Weapons by 1s.
+  description: Gain 4 Shield.
   effects:
   - trigger: 0
     action: 1
@@ -33,24 +33,6 @@ MonoBehaviour:
     pct: 0
     target: 0
     filterByTag: 0
-    targetTag: 0
-    filterByTag2: 0
-    targetTag2: 0
-    requireAdjacent: 0
-    adjacentTag: 0
-    threshold: 0
-    grantedAction: 0
-    grantedAmount: 0
-    grantedMs: 0
-    grantedPct: 0
-    grantedTarget: 0
-  - trigger: 0
-    action: 8
-    amount: 0
-    ms: 1000
-    pct: 0
-    target: 4
-    filterByTag: 1
     targetTag: 0
     filterByTag2: 0
     targetTag2: 0

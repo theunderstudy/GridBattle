@@ -24,8 +24,7 @@ MonoBehaviour:
   usesPerBattle: 0
   bossOnly: 0
   consumable: 0
-  description: Adjacent Melee weapons that aren't Blades slow a random enemy item
-    for 1s when they fire.
+  description: Adjacent Melee weapons slow a random enemy item for 1s when they fire.
   effects:
   - trigger: 4
     action: 14
@@ -39,8 +38,8 @@ MonoBehaviour:
     targetTag2: 0
     requireAdjacent: 0
     adjacentTag: 0
-    excludeByTag: 1
-    excludeTag: 1
+    excludeByTag: 0
+    excludeTag: 0
     filterTrigger: 0
     triggerTag: 0
     filterTrigger2: 0

@@ -36,6 +36,8 @@ namespace GridBattle.UI
         private VisualElement _runInventory;
         private Button _benchSell;
         private Panels.ForgeTab _forgeTab = Panels.ForgeTab.Craft;
+        /// <summary>Which item's upgrade tree the forge shows (ForgeTab.Tree).</summary>
+        private string _forgeTree;
         private ItemRef? _selected;
         private int _pathSel;
         private (FighterInput enemy, int index)? _inspectEnemy;
@@ -52,7 +54,8 @@ namespace GridBattle.UI
         // elements
         private VisualElement _app, _overlay, _dragLayer;
         private VisualElement _boardScreen, _summaryScreen, _hubScreen;
-        private Label _statRenown, _statHp, _statGold, _statAct, _statSize, _devMsg;
+        private Label _statHp, _statGold, _statAct, _statSize, _devMsg;
+        private Button _statXp;
         private VisualElement _path, _details;
         /// <summary>The skill tree overlay is open, and which node it shows.</summary>
         private bool _skillsOpen;
@@ -190,7 +193,7 @@ namespace GridBattle.UI
         private void Commit(RunState next)
         {
             _run = next;
-            // Pay Renown the moment a run ends (before any replay), exactly once.
+            // Bank the run the moment it ends (before any replay), exactly once.
             if (Run.IsOver(_run) && !_run.settled)
             {
                 (_meta, _run) = Meta.SettleRun(_meta, _run);
@@ -211,12 +214,14 @@ namespace GridBattle.UI
             Root.Add(_app);
 
             // top bar
-            _statRenown = Lbl("", "stat gold");
             _statHp = Lbl("", "stat hp");
             _statGold = Lbl("", "stat gold");
             _statAct = Lbl("", "stat");
             _statSize = Lbl("", "stat");
-            _topbar = El("topbar", Lbl("Grid Battle", "brand"), El("stats", _statRenown, _statHp, _statGold, _statAct, _statSize));
+            // XP / skill tree button: the way into the tree on phones, where the character panel is hidden.
+            _statXp = Btn("", "stat stat-xp", () => OpenSkills(null));
+            Ui.Breathe(_statXp);
+            _topbar = El("topbar", Lbl("Grid Battle", "brand"), El("stats", _statXp, _statHp, _statGold, _statAct, _statSize));
             _app.Add(_topbar);
 
             var screens = El("screens");
@@ -236,9 +241,11 @@ namespace GridBattle.UI
             // PC: one dock along the bottom with the character card, the grid and item details.
             _pcTop = El("pc-top");
             _dockLeft = El("pc-dock-side left");
-            _dockRight = El("pc-dock-side right");
+            _dockRight = new ScrollView(ScrollViewMode.Vertical);
+            _dockRight.AddToClassList("pc-dock-side");
+            _dockRight.AddToClassList("right");
             _pcDock = El("pc-dock");
-            // Same inventory bar as the landing screen: Renown and materials (including what this run has found).
+            // Same inventory bar as the landing screen: materials (including what this run has found).
             _runInventory = El("run-inventory");
             // Sells the selected item (grid or bench). Disabled until something of yours is selected.
             _benchSell = new Button(SellSelected);
@@ -250,6 +257,8 @@ namespace GridBattle.UI
             _details.userData = (Action)RenderDetails;
             Tile.Hovered = ShowHover;
             Tile.Unhovered = EndHover;
+            Panels.SkillHovered = ShowSkillHover;
+            Panels.SkillUnhovered = EndSkillHover;
             _devTools = BuildDevTools();
             _mapView = new MapView();
 
@@ -434,11 +443,11 @@ namespace GridBattle.UI
             if (float.IsNaN(w) || w <= 0 || h <= 0) return;
             bool portrait = w < 700 || h > w * 1.05f;
             int benchW = Math.Max(_run?.board.bench.width ?? Run.BenchWidth, Run.BenchWidth);
-            // PC: the right column is fixed; the left one is as wide as the bench. Leave the map at least
-            // ~240px above the character grid.
+            // PC: the right column is fixed; the left one is as wide as the bench. The bottom dock (character grid)
+            // takes at most ~36% of the height, so the map and encounter above keep most of the screen.
             float cell = portrait
                 ? Mathf.Min(64, (w - 40) / Math.Max(Board.MaxGridWidth, benchW))
-                : Mathf.Min(76, (h - 300) / 3f, (w - PcRightWidth - 96) / (Board.MaxGridWidth + benchW));
+                : Mathf.Min(76, (h * 0.36f - 52) / Board.GridHeight, (w - PcRightWidth - 96) / (Board.MaxGridWidth + benchW));
             cell = Mathf.Max(30, Mathf.Floor(cell));
             float battleCell = Mathf.Max(28, Mathf.Floor(Mathf.Min(64, (h - 250) / 6f, (w - 40) / Board.MaxGridWidth)));
             // Previews use the same tile treatment as the board, so they need a similar cell size.
@@ -451,6 +460,9 @@ namespace GridBattle.UI
             {
                 _pcLeft.style.width = benchW * cell + 40;
                 _dockLeft.style.width = benchW * cell + 40;
+                // The dock is exactly as tall as the character grid (plus its label): item details and the
+                // character card scroll or clip inside it instead of pushing the map up.
+                _pcDock.style.height = Board.GridHeight * cell + 52;
             }
             _cell = cell;
             _battleCell = battleCell;
@@ -474,8 +486,6 @@ namespace GridBattle.UI
 
         private void RenderTopbar()
         {
-            _statRenown.text = $"{_meta.renown} Renown";
-            Show(_statRenown, _inHub);
             foreach (var l in new[] { _statHp, _statGold, _statAct, _statSize }) Show(l, !_inHub);
             _statHp.text = $"HP {Math.Max(0, _run.hp)}/{Run.MaxHp(_run, GetDef)}";
             _statGold.text = $"{_run.gold} gold";
@@ -485,6 +495,11 @@ namespace GridBattle.UI
             _runInventory.Add(Panels.Inventory(_meta, _run.settled ? null : _run.materials));
             _statAct.text = Run.IsOver(_run) ? "Run over" : $"Act {_run.act} · {_run.step + 1}/{Run.StepsPerAct}";
             _statSize.text = $"{_run.board.grid.width}×{_run.board.grid.height}";
+            bool ready = !_inHub && !Run.IsOver(_run) && SkillPanel.AnyAffordable(_run, GetDef);
+            Show(_statXp, !_inHub && !Run.IsOver(_run));
+            _statXp.text = ready ? $"★ {_run.xp} XP" : $"{_run.xp} XP";
+            _statXp.tooltip = ready ? "You can learn a skill" : "Skill tree";
+            _statXp.EnableInClassList("ready", ready);
         }
 
         /// <summary>Rebuild the UI from the current state.</summary>
@@ -498,7 +513,15 @@ namespace GridBattle.UI
                 Panels.Hub(_hubScreen, _meta, _hubMsg, GetDef, _hubSel, _forgeOpen, _forgeTab, new Panels.HubHandlers
                 {
                     ToggleForge = () => { _forgeOpen = !_forgeOpen; _hubMsg = ""; Render(); },
-                    SetForgeTab = t => { _forgeTab = t; _hubMsg = ""; Render(); },
+                    SetForgeTab = t => { _forgeTab = t; if (_hubSel.GearNode != null) _hubSel = new Panels.HubSelection(); _hubMsg = ""; Render(); },
+                    SetForgeTree = id =>
+                    {
+                        _forgeTab = Panels.ForgeTab.Tree;
+                        _forgeTree = id;
+                        if (_hubSel.GearNode != null) _hubSel = new Panels.HubSelection();
+                        _hubMsg = "";
+                        Render();
+                    },
                     SelectOwned = id =>
                     {
                         var layout = Meta.Layout(_meta, GetDef);
@@ -512,9 +535,10 @@ namespace GridBattle.UI
                         Render();
                     },
                     StartAdventure = StartNewRun,
-                    BuyUpgrade = id => ApplyMeta(Meta.BuyUpgrade(_meta, id)),
                     Craft = id => CraftAt(id, null, 0, 0),
                     UpgradeGear = id => ApplyMeta(Meta.UpgradeGear(_meta, id, GetDef)),
+                    SelectGearNode = id => { _hubSel = new Panels.HubSelection { GearNode = id }; _hubMsg = ""; Render(); },
+                    BuyGearNode = id => ApplyMeta(Meta.BuyGearNode(_meta, id)),
                     MakeBoard = MakeHubBoard,
                     SelectLocked = id =>
                     {
@@ -523,14 +547,13 @@ namespace GridBattle.UI
                         Render();
                     },
                     ResetProgress = ResetProgress,
-                    DevRenown = () =>
+                    DevMaterials = () =>
                     {
                         var m = _meta.Clone();
-                        m.renown += 50;
                         m.materials = Materials.Add(m.materials, Materials.Of(10, 10, 10, 3));
                         ApplyMeta((m, MetaFailure.None));
                     },
-                });
+                }, _forgeTree);
                 ShowScreen(ScreenId.Hub);
                 return;
             }
@@ -584,7 +607,9 @@ namespace GridBattle.UI
                 else if (_lootInspect >= _run.loot.Count) _lootInspect = null;
                 if (looting) Panels.LootInline(_portrait ? _loot : _shopArea, _run, GetDef, _portrait ? _miniCell : _cell, _lootInspect, _lootMsg, LootHandlers());
                 if (_portrait) Panels.Path(_path, _run, _pathSel, GetDef, _miniCell, pathHandlers);
-                else Panels.Encounter(_path, _run, mapSel.step, mapSel.index, GetDef, _miniCell, pathHandlers);
+                // While choosing the reward, show the fight just won; otherwise the selected map node.
+                else if (!(looting && Panels.Defeated(_path, _run, GetDef, _miniCell, pathHandlers)))
+                    Panels.Encounter(_path, _run, mapSel.step, mapSel.index, GetDef, _miniCell, pathHandlers);
             }
             if (_portrait) Show(_loot, looting);
 
@@ -608,10 +633,37 @@ namespace GridBattle.UI
             var target = _inHub ? _hubScreen.Q(className: "hub-details") : _details;
             if (target == null || target.panel == null || !(target.userData is Action)) return;
             Panels.ItemDetails(target, t.Def, t.Preview, null, t.Level);
+            // In camp, show the item's forge upgrades too, the same as when it's clicked.
+            if (_inHub)
+            {
+                bool inGrid = false;
+                for (var e = t.Root.parent; e != null && !inGrid; e = e.parent) inGrid = e.ClassListContains("start-grid");
+                Panels.ForgeSection(target, Meta.Gear(_meta).FirstOrDefault(g => g.itemId == t.Def.Id),
+                    inGrid ? null : "Only applies while it's in your starting grid.");
+            }
             target.AddToClassList("hover-preview");
             _hoverTarget = target;
             _hoverTile = t;
         }
+
+        /// <summary>Mousing over a learned skill square shows it in the details panel until the pointer leaves.</summary>
+        private void ShowSkillHover(SkillNodeDef n, int rank, string status)
+        {
+            if (_inBattle || _inHub || _details == null || !(_details.userData is Action)) return;
+            Panels.SkillDetails(_details, n, rank, status, status == null || status.StartsWith("Active"));
+            _details.AddToClassList("hover-preview");
+            _skillHover = true;
+        }
+
+        private void EndSkillHover()
+        {
+            if (!_skillHover) return;
+            _skillHover = false;
+            _details.RemoveFromClassList("hover-preview");
+            if (_details.userData is Action restore) restore();
+        }
+
+        private bool _skillHover;
 
         private void EndHover(Tile t)
         {
@@ -623,10 +675,12 @@ namespace GridBattle.UI
             if (target.userData is Action restore) restore();
         }
 
-        private void OpenSkills()
+        private void OpenSkills(string selected)
         {
             if (_inBattle || _run == null || Run.IsOver(_run)) return;
             _skillsOpen = true;
+            if (selected != null) _skillSel = selected;
+            SkillPanel.ResetView(selected);
             Render();
         }
 
@@ -743,7 +797,6 @@ namespace GridBattle.UI
         {
             switch (f)
             {
-                case MetaFailure.Renown: return "Not enough Renown.";
                 case MetaFailure.Materials: return "Not enough materials.";
                 case MetaFailure.Maxed: return "Already maxed.";
                 case MetaFailure.Owned: return "Already unlocked.";

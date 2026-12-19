@@ -113,10 +113,11 @@ namespace GridBattle.Tests
         }
 
         [Test]
-        public void BucklerChargesAdjacentWeapon()
+        public void HorseChargesAdjacentMeleeWeapon()
         {
-            var r = Fight(Fighter("A", 100, ("iron_sword", 0, 0), ("buckler", 1, 0)), Dummy());
-            CollectionAssert.AreEqual(new[] { 4000, 7000 }, FireTimes(r, 0, "iron_sword").Take(2));
+            // Horse 1.5s every 4s: the sword fires at 4s, then 1.5s early at 6.5s.
+            var r = Fight(Fighter("A", 100, ("iron_sword", 0, 0), ("horse", 1, 0)), Dummy());
+            CollectionAssert.AreEqual(new[] { 4000, 6500 }, FireTimes(r, 0, "iron_sword").Take(2));
         }
 
         [Test]

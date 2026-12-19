@@ -1,17 +1,5 @@
 namespace GridBattle
 {
-    public enum UpgradeId { Vigor, Purse, Bench, Recovery, Bounty, BroadShoulders }
-
-    public sealed class UpgradeDef
-    {
-        public UpgradeId Id;
-        public string Name;
-        /// <summary>Describes one level.</summary>
-        public string PerLevel;
-        /// <summary>Cost of each level, in order. Length = max level.</summary>
-        public int[] Costs;
-    }
-
     /// <summary>The one playable character's starting gear (fits the starting 3×3 grid).</summary>
     public sealed class KitDef
     {
@@ -38,25 +26,9 @@ namespace GridBattle
         }
     }
 
-    /// <summary>Between-run progression content: Renown upgrades, and items crafted from materials.</summary>
+    /// <summary>Between-run progression content: the Warrior, items crafted from materials, and weapon upgrades.</summary>
     public static class MetaData
     {
-        public static readonly UpgradeDef[] Upgrades =
-        {
-            new UpgradeDef { Id = UpgradeId.Vigor, Name = "Vigor", PerLevel = "+10 Max HP", Costs = new[] { 7, 15, 20, 30, 40 } },
-            new UpgradeDef { Id = UpgradeId.Purse, Name = "Coin Purse", PerLevel = "+4 starting gold", Costs = new[] { 5, 12, 18 } },
-            new UpgradeDef { Id = UpgradeId.Bench, Name = "Pack Mule", PerLevel = "+1 bench column", Costs = new[] { 12, 30 } },
-            new UpgradeDef { Id = UpgradeId.Recovery, Name = "Field Medic", PerLevel = "+5% heal after each win", Costs = new[] { 9, 25 } },
-            new UpgradeDef { Id = UpgradeId.Bounty, Name = "Bounty Hunter", PerLevel = "+1 gold per win", Costs = new[] { 7, 20, 30 } },
-            new UpgradeDef { Id = UpgradeId.BroadShoulders, Name = "Broad Shoulders", PerLevel = "Start runs with a 4×3 grid", Costs = new[] { 117 } },
-        };
-
-        public static UpgradeDef Upgrade(UpgradeId id)
-        {
-            foreach (var u in Upgrades) if (u.Id == id) return u;
-            return null;
-        }
-
         /// <summary>The Warrior: the only playable character.</summary>
         public static readonly KitDef Warrior = new KitDef
         {
@@ -98,13 +70,5 @@ namespace GridBattle
         /// with the weapon at that level. Index 0 is the cost of level 2.
         /// </summary>
         public static readonly int[][] GearUpgradeCosts = { Materials.Of(2, 2, 1), Materials.Of(3, 3, 2, 1) };
-
-        /// <summary>Renown each weapon upgrade costs on top of its materials (same order as GearUpgradeCosts).</summary>
-        public static readonly int[] GearUpgradeRenown = { 5, 12 };
-
-        public const int RenownPerFight = 1;
-        public const int RenownPerElite = 2;
-        public const int RenownPerBoss = 5;
-        public const int RenownVictory = 15;
     }
 }

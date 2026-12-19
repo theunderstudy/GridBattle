@@ -124,12 +124,14 @@ namespace GridBattle
         public int y;
         /// <summary>Merge level; 0 (old saves) and 1 both mean level 1. Use <see cref="Level"/>.</summary>
         public int level;
+        /// <summary>One of your starting items (or merged with one): forge upgrades apply to it. Items found or bought in a run aren't.</summary>
+        public bool starter;
 
         public PlacedItem() { }
         public PlacedItem(string defId, int x, int y, int level = 1) { this.defId = defId; this.x = x; this.y = y; this.level = level; }
         public int Level => Math.Max(1, level);
-        public PlacedItem Clone() => new PlacedItem(defId, x, y, level);
-        public PlacedItem At(int nx, int ny) => new PlacedItem(defId, nx, ny, level);
+        public PlacedItem Clone() => new PlacedItem(defId, x, y, level) { starter = starter };
+        public PlacedItem At(int nx, int ny) => new PlacedItem(defId, nx, ny, level) { starter = starter };
     }
 
     [Serializable]
@@ -176,6 +178,44 @@ namespace GridBattle
         public FighterBuffs Buffs;
         /// <summary>Skill tree effects (player only).</summary>
         public FighterSkills Skills;
+        /// <summary>Camp upgrade trees (player only): each applies to the starting items (PlacedItem.starter) with its ItemId.</summary>
+        public List<GearMods> Gear;
+    }
+
+    /// <summary>
+    /// An item's camp upgrade tree, resolved to numbers for the owned nodes (see <see cref="GearTrees.ForBattle"/>).
+    /// Serialised in the run, so a live run keeps the upgrades it started with.
+    /// </summary>
+    [Serializable]
+    public class GearMods
+    {
+        public string itemId;
+        public int bonusDamage;
+        /// <summary>Bleed applied to the enemy each time it fires.</summary>
+        public int bleed;
+        /// <summary>+ % charge speed.</summary>
+        public int speedPct;
+        public int critPct;
+        /// <summary>Freezes a random enemy item this long each time it fires.</summary>
+        public int stunMs;
+        /// <summary>Charge it receives is doubled.</summary>
+        public bool doubleCharge;
+        /// <summary>Added to its cooldown.</summary>
+        public int extraCooldownMs;
+        /// <summary>Times its effects resolve each time it fires (1 = normal).</summary>
+        public int repeats = 1;
+        /// <summary>+ shield on its shield actions.</summary>
+        public int bonusShield;
+        /// <summary>Shield the owner starts each battle with, per item.</summary>
+        public int startShield;
+        /// <summary>Damage dealt to the enemy each time it fires.</summary>
+        public int bashDamage;
+        /// <summary>Charges adjacent Weapons this much each time it fires.</summary>
+        public int rallyMs;
+        /// <summary>Slows a random enemy item this long each time it fires.</summary>
+        public int slowMs;
+
+        public GearMods Clone() => (GearMods)MemberwiseClone();
     }
 
     /// <summary>
@@ -211,6 +251,18 @@ namespace GridBattle
         public bool CallOfTheWild;
         /// <summary>A Blade firing hastes adjacent Blades by this many ms.</summary>
         public int DancingBladesMs;
+        /// <summary>Ranged weapons: + charge speed %, + crit %, + damage.</summary>
+        public int RangedSpeedPct, RangedCritPct, RangedDamage;
+        /// <summary>A Ranged crit slows a random enemy item by this many ms.</summary>
+        public int PinningSlowMs;
+        /// <summary>A Ranged weapon firing charges adjacent Ranged weapons by this many ms.</summary>
+        public int VolleyChargeMs;
+        /// <summary>Exactly one Ranged weapon: it charges this % faster.</summary>
+        public int SteadyAimPct;
+        /// <summary>Ranged crits deal triple damage instead of double.</summary>
+        public bool Deadeye;
+        /// <summary>A Ranged weapon firing gives this much shield.</summary>
+        public int CoveringFireShield;
     }
 
     // ---------------- results / events ----------------

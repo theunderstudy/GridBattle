@@ -32,7 +32,7 @@ MonoBehaviour:
     costs: 010000000100000001000000
     effect: 2
     values: 010000000200000003000000
-    description: Shield items give +{0} shield.
+    description: Shield and Armor items give +{0} shield.
     condition: 0
     conditionCount: 0
     requires:
@@ -164,8 +164,8 @@ MonoBehaviour:
     costs: 020000000200000002000000
     effect: 15
     values: 320000004b00000064000000
-    description: Shield items next to another Shield item give +{0}% shield.
-    condition: 2
+    description: Shield and Armor items next to another Shield or Armor item give +{0}% shield.
+    condition: 5
     conditionCount: 3
     requires:
     - thorns
@@ -238,3 +238,107 @@ MonoBehaviour:
     requires:
     - martial_law
     position: {x: 800, y: 110}
+  - id: quick_draw
+    displayName: Quick Draw
+    branch: 2
+    keystone: 0
+    costs: 010000000100000001000000
+    effect: 18
+    values: 0a000000140000001e000000
+    description: Ranged weapons charge {0}% faster.
+    condition: 4
+    conditionCount: 1
+    requires: []
+    position: {x: 0, y: -330}
+  - id: eagle_eye
+    displayName: Eagle Eye
+    branch: 2
+    keystone: 0
+    costs: 010000000100000001000000
+    effect: 19
+    values: 0a000000140000001e000000
+    description: Ranged weapons get +{0}% crit chance.
+    condition: 0
+    conditionCount: 0
+    requires:
+    - quick_draw
+    position: {x: 200, y: -330}
+  - id: heavy_draw
+    displayName: Heavy Draw
+    branch: 2
+    keystone: 0
+    costs: 010000000100000001000000
+    effect: 20
+    values: 010000000200000003000000
+    description: Ranged weapons deal +{0} damage.
+    condition: 0
+    conditionCount: 0
+    requires:
+    - quick_draw
+    position: {x: 200, y: -220}
+  - id: pinning_shot
+    displayName: Pinning Shot
+    branch: 2
+    keystone: 0
+    costs: 0200000002000000
+    effect: 21
+    values: e8030000d0070000
+    description: When a Ranged weapon crits, slow a random enemy item for {0}.
+    condition: 0
+    conditionCount: 0
+    requires:
+    - eagle_eye
+    position: {x: 400, y: -330}
+  - id: volley
+    displayName: Volley
+    branch: 2
+    keystone: 0
+    costs: 0200000002000000
+    effect: 22
+    values: f4010000e8030000
+    description: When a Ranged weapon fires, adjacent Ranged weapons charge {0}.
+    condition: 4
+    conditionCount: 2
+    requires:
+    - heavy_draw
+    position: {x: 400, y: -220}
+  - id: steady_aim
+    displayName: Steady Aim
+    branch: 2
+    keystone: 0
+    costs: 0200000002000000
+    effect: 23
+    values: 1900000032000000
+    description: With exactly one Ranged weapon, it charges {0}% faster.
+    condition: 0
+    conditionCount: 0
+    requires:
+    - heavy_draw
+    position: {x: 200, y: -110}
+  - id: deadeye
+    displayName: Deadeye
+    branch: 2
+    keystone: 1
+    costs: 03000000
+    effect: 24
+    values: 01000000
+    description: Ranged crits deal triple damage instead of double.
+    condition: 0
+    conditionCount: 0
+    requires:
+    - pinning_shot
+    position: {x: 600, y: -330}
+  - id: covering_fire
+    displayName: Covering Fire
+    branch: 2
+    keystone: 0
+    costs: 0200000002000000
+    effect: 25
+    values: 0100000002000000
+    description: When a Ranged weapon fires, gain {0} shield.
+    condition: 0
+    conditionCount: 0
+    requires:
+    - volley
+    - shield_charge
+    position: {x: 600, y: 0}

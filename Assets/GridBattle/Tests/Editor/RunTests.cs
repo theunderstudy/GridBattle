@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Collections.Generic;
 using NUnit.Framework;
 
 namespace GridBattle.Tests
@@ -129,6 +130,34 @@ namespace GridBattle.Tests
                 Assert.IsTrue(Run.Connected(0, 1, 0, 2) && Run.Connected(0, 1, 1, 2));
                 Assert.IsTrue(Run.Connected(0, 2, 0, 1) && Run.Connected(1, 2, 0, 1));
             }
+        }
+
+        [Test]
+        public void Acts2And3HideTheirThirdEliteAmongTheNormalFights()
+        {
+            Assert.IsTrue(Enemies.Get("mounted_bandit").Tier == EnemyTier.Elite && Enemies.Get("mounted_bandit").Acts.Contains(2));
+            Assert.IsTrue(Enemies.Get("siege_crew").Tier == EnemyTier.Elite && Enemies.Get("siege_crew").Acts.Contains(3));
+            var seen = new HashSet<string>();
+            for (uint seed = 1; seed <= 30; seed++)
+            {
+                var map = Run.New(seed).map;
+                for (int act = 1; act <= Run.Acts; act++)
+                {
+                    var steps = map.Skip((act - 1) * Run.StepsPerAct).Take(Run.StepsPerAct).ToList();
+                    var optional = steps.Take(4).SelectMany(s => s.choices).Where(c => c.type == NodeType.Elite).ToList();
+                    if (act == 1) { Assert.IsEmpty(optional, "Act 1 has only its two elites"); continue; }
+                    Assert.AreEqual(1, optional.Count, $"seed {seed} act {act}: one optional elite");
+                    int row = steps.FindIndex(s => s.choices.Contains(optional[0]));
+                    Assert.That(row, Is.InRange(1, 3));
+                    Assert.That(steps[row].choices.Count, Is.GreaterThanOrEqualTo(2), "it is an option, not forced");
+                    // The forced elite row offers the other two.
+                    var forced = steps[5].choices.Select(c => c.enemyId).ToList();
+                    CollectionAssert.DoesNotContain(forced, optional[0].enemyId);
+                    Assert.AreEqual(2, forced.Distinct().Count());
+                    seen.Add(optional[0].enemyId);
+                }
+            }
+            Assert.That(seen, Has.Member("mounted_bandit").And.Member("siege_crew"), "any of the three can be the optional one");
         }
 
         [Test]
@@ -275,10 +304,10 @@ namespace GridBattle.Tests
             var run = Run.New(1);
             run.hp = 50;
             run.step = 2;
-            Assert.AreEqual(80, Run.Rest(run, Items.Lookup).hp);
+            Assert.AreEqual(88, Run.Rest(run, Items.Lookup).hp, "30% of 125 Max HP, rounded");
             Assert.AreEqual(3, Run.Rest(run, Items.Lookup).step);
-            run.hp = 95;
-            Assert.AreEqual(100, Run.Rest(run, Items.Lookup).hp);
+            run.hp = Run.BaseMaxHp - 5;
+            Assert.AreEqual(Run.BaseMaxHp, Run.Rest(run, Items.Lookup).hp);
         }
 
         [Test]
@@ -311,6 +340,35 @@ namespace GridBattle.Tests
             var left = Run.LeaveShop(sold);
             Assert.AreEqual(RunPhase.Map, left.phase);
             Assert.AreEqual(5, left.step);
+        }
+
+        [Test]
+        public void LaterFightsArePreviewedAtTheGridWidthYoullHaveThen()
+        {
+            var run = Run.New(5);
+            Assert.AreEqual(3, Run.AsOf(run, 1, 5).board.grid.width, "Act 1 elite: not grown yet");
+            Assert.AreEqual(4, Run.AsOf(run, 1, 7).board.grid.width, "Act 1 boss: after the elite");
+            Assert.AreEqual(5, Run.AsOf(run, 2, 0).board.grid.width);
+            Assert.AreEqual(6, Run.AsOf(run, 3, 3).board.grid.width);
+            var node = run.map[Run.StepsPerAct].choices[0];
+            var enemy = Run.EnemyFor(Run.AsOf(run, 2, 0), node, Items.Lookup);
+            CollectionAssert.AreEqual(Enemies.Get(node.enemyId).Loadouts[5].Select(p => p.defId), enemy.Grid.items.Select(p => p.defId), "handcrafted loadout");
+        }
+
+        [Test]
+        public void EnemiesUseTheirHandcraftedLoadoutWhateverThePlayersGrid()
+        {
+            var run = Run.New(5);
+            var node = run.map[0].choices[0];
+            var normal = Run.EnemyFor(run, node, Items.Lookup);
+            run.board = Board.Grow(Board.Grow(run.board, false), false); // e.g. Broad Shoulders, then a growth
+            var wide = Run.EnemyFor(run, node, Items.Lookup);
+            Assert.AreEqual(3, wide.Grid.width);
+            CollectionAssert.AreEqual(normal.Grid.items.Select(p => p.defId), wide.Grid.items.Select(p => p.defId));
+            CollectionAssert.AreEqual(Enemies.Get(node.enemyId).Loadouts[3].Select(p => p.defId), wide.Grid.items.Select(p => p.defId));
+            Assert.AreEqual(4, Run.EnemyWidth(1, EnemyTier.Boss));
+            Assert.AreEqual(5, Run.EnemyWidth(2, EnemyTier.Elite));
+            Assert.AreEqual(6, Run.EnemyWidth(3, EnemyTier.Normal));
         }
     }
 }

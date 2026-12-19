@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: GridBattle.Content::GridBattle.Content.EnemyAsset
   id: mounted_bandit
   displayName: Mounted Bandit
-  tier: 0
+  tier: 1
   acts: 02000000
   theme: Horse & clubs
   pool:

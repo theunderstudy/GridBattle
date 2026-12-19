@@ -1,4 +1,4 @@
-// Between-run progression: Renown upgrades, crafting materials, owned items and the starting grid.
+// Between-run progression: crafting materials, owned items, weapon upgrades and the starting grid.
 // Pure functions over a serialisable MetaState, like Run.
 using System;
 using System.Collections.Generic;
@@ -6,13 +6,6 @@ using System.Linq;
 
 namespace GridBattle
 {
-    [Serializable]
-    public class UpgradeLevel
-    {
-        public UpgradeId id;
-        public int level;
-    }
-
     /// <summary>Upgrade level of a starting item (1 = not upgraded).</summary>
     [Serializable]
     public class GearLevel
@@ -24,16 +17,14 @@ namespace GridBattle
     [Serializable]
     public class MetaStats
     {
-        public int runs, wins, bestAct, totalRenown;
+        public int runs, wins, bestAct;
     }
 
     [Serializable]
     public class MetaState
     {
         public int version;
-        public int renown;
-        public List<UpgradeLevel> upgrades = new List<UpgradeLevel>();
-        /// <summary>Legacy (version 2): items unlocked with Renown. Still counted as owned.</summary>
+        /// <summary>Legacy (version 2): items unlocked before crafting. Still counted as owned.</summary>
         public List<string> items = new List<string>();
         public MetaStats stats = new MetaStats();
         /// <summary>Legacy (version 2): chosen item per starting-gear slot. Only read when migrating.</summary>
@@ -48,24 +39,25 @@ namespace GridBattle
         public int[] materials = Materials.Empty();
         /// <summary>Starting items upgraded with materials.</summary>
         public List<GearLevel> gearLevels = new List<GearLevel>();
+        /// <summary>Upgrade tree nodes bought (GearTrees), with their tier.</summary>
+        public List<SkillRank> gearNodes = new List<SkillRank>();
 
         public MetaState Clone() => new MetaState
         {
             version = version,
-            renown = renown,
             materials = Materials.Normalize(materials),
             gearLevels = (gearLevels ?? new List<GearLevel>()).Select(g => new GearLevel { id = g.id, level = g.level }).ToList(),
-            upgrades = upgrades.Select(u => new UpgradeLevel { id = u.id, level = u.level }).ToList(),
+            gearNodes = (gearNodes ?? new List<SkillRank>()).Select(g => g.Clone()).ToList(),
             items = items.ToList(),
             gear = (gear ?? new List<string>()).ToList(),
             gearUnlocks = (gearUnlocks ?? new List<string>()).ToList(),
             startGrid = (startGrid ?? new List<PlacedItem>()).Select(p => p.Clone()).ToList(),
             backpack = (backpack ?? new List<PlacedItem>()).Select(p => p.Clone()).ToList(),
-            stats = new MetaStats { runs = stats.runs, wins = stats.wins, bestAct = stats.bestAct, totalRenown = stats.totalRenown },
+            stats = new MetaStats { runs = stats.runs, wins = stats.wins, bestAct = stats.bestAct },
         };
     }
 
-    public enum MetaFailure { None, Renown, Maxed, Owned, Locked, Materials, NoRoom }
+    public enum MetaFailure { None, Maxed, Owned, Locked, Materials, NoRoom }
 
     public static class Meta
     {
@@ -103,29 +95,6 @@ namespace GridBattle
             return next;
         }
 
-        public static int Level(MetaState meta, UpgradeId id) => meta.upgrades.FirstOrDefault(u => u.id == id)?.level ?? 0;
-
-        /// <summary>Cost of the next level, or null when maxed.</summary>
-        public static int? NextUpgradeCost(MetaState meta, UpgradeId id)
-        {
-            var def = MetaData.Upgrade(id);
-            int lv = Level(meta, id);
-            return lv < def.Costs.Length ? def.Costs[lv] : (int?)null;
-        }
-
-        public static (MetaState meta, MetaFailure error) BuyUpgrade(MetaState meta, UpgradeId id)
-        {
-            var cost = NextUpgradeCost(meta, id);
-            if (cost == null) return (meta, MetaFailure.Maxed);
-            if (meta.renown < cost.Value) return (meta, MetaFailure.Renown);
-            var next = meta.Clone();
-            next.renown -= cost.Value;
-            var entry = next.upgrades.FirstOrDefault(u => u.id == id);
-            if (entry == null) next.upgrades.Add(new UpgradeLevel { id = id, level = 1 });
-            else entry.level++;
-            return (next, MetaFailure.None);
-        }
-
         // ---------------------------------------------------------------------------
         // Owned items, the starting grid and the backpack
         // ---------------------------------------------------------------------------
@@ -145,12 +114,66 @@ namespace GridBattle
         /// <summary>Unlocks not yet crafted, in workshop order.</summary>
         public static List<UnlockDef> Craftable(MetaState meta) => MetaData.Unlocks.Where(u => !IsOwned(meta, u.ItemId)).ToList();
 
-        public static int StartGridWidth(MetaState meta) => 3 + Level(meta, UpgradeId.BroadShoulders);
+        public static int StartGridWidth(MetaState meta) => 3;
         public const int StartGridHeight = 3;
 
-        /// <summary>Weapons can be upgraded with materials so runs start with them at a higher level.</summary>
+        /// <summary>Weapons without an upgrade tree can be levelled up with materials so runs start with them at a higher level.</summary>
         public static bool Upgradable(string itemId, DefLookup getDef) =>
-            !string.IsNullOrEmpty(itemId) && (getDef ?? Items.Lookup)(itemId).HasTag(Tag.Weapon);
+            !string.IsNullOrEmpty(itemId) && !GearTrees.HasTree(itemId) && (getDef ?? Items.Lookup)(itemId).HasTag(Tag.Weapon);
+
+        // ---------------------------------------------------------------------------
+        // Upgrade trees (GearTrees): nodes bought with materials, kept between runs
+        // ---------------------------------------------------------------------------
+
+        public static int GearRank(MetaState meta, string nodeId) => meta.gearNodes?.FirstOrDefault(g => g.id == nodeId)?.rank ?? 0;
+
+        /// <summary>Open once every parent is owned.</summary>
+        public static bool GearNodeOpen(MetaState meta, GearNodeDef n) => n.Parents.All(p => GearRank(meta, p) > 0);
+
+        /// <summary>Materials for the node's next tier, or null when maxed.</summary>
+        public static int[] NextGearNodeCost(MetaState meta, GearNodeDef n)
+        {
+            int rank = GearRank(meta, n.Id);
+            return rank < n.MaxRank ? n.Costs[rank] : null;
+        }
+
+        public static MetaFailure CanBuyGearNode(MetaState meta, string nodeId)
+        {
+            var n = GearTrees.Get(nodeId);
+            if (!IsOwned(meta, n.ItemId) || !GearNodeOpen(meta, n)) return MetaFailure.Locked;
+            var cost = NextGearNodeCost(meta, n);
+            if (cost == null) return MetaFailure.Maxed;
+            return Materials.CanAfford(meta.materials, cost) ? MetaFailure.None : MetaFailure.Materials;
+        }
+
+        /// <summary>Buy the next tier of an upgrade tree node, paying its materials.</summary>
+        public static (MetaState meta, MetaFailure error) BuyGearNode(MetaState meta, string nodeId)
+        {
+            var err = CanBuyGearNode(meta, nodeId);
+            if (err != MetaFailure.None) return (meta, err);
+            var n = GearTrees.Get(nodeId);
+            var next = meta.Clone();
+            next.materials = Materials.Subtract(next.materials, NextGearNodeCost(meta, n));
+            var entry = next.gearNodes.FirstOrDefault(g => g.id == nodeId);
+            if (entry == null) next.gearNodes.Add(new SkillRank { id = nodeId, rank = 1 });
+            else entry.rank++;
+            return (next, MetaFailure.None);
+        }
+
+        /// <summary>Whether some node of this item's upgrade tree can be bought right now (camp highlights).</summary>
+        public static bool CanUpgradeTree(MetaState meta, string itemId) =>
+            GearTrees.For(itemId).Any(n => CanBuyGearNode(meta, n.Id) == MetaFailure.None);
+
+        /// <summary>Whether a weapon without a tree can be levelled up right now (the forge's Upgrade tab).</summary>
+        public static bool CanLevelAnything(MetaState meta, DefLookup getDef = null) =>
+            Owned(meta).Any(id => Upgradable(id, getDef) && CanAffordGearUpgrade(meta, id));
+
+        /// <summary>Anything at the forge you can afford now: an upgrade tree node or a weapon level.</summary>
+        public static bool CanUpgradeAnything(MetaState meta, DefLookup getDef = null) =>
+            Owned(meta).Where(GearTrees.HasTree).Any(id => CanUpgradeTree(meta, id)) || CanLevelAnything(meta, getDef);
+
+        /// <summary>What the owned upgrade tree nodes do in battle.</summary>
+        public static List<GearMods> Gear(MetaState meta) => GearTrees.ForBattle(id => GearRank(meta, id));
 
         /// <summary>
         /// The starting grid (as Grid) and the backpack (as Bench), with levels applied. Each owned item appears once:
@@ -231,32 +254,22 @@ namespace GridBattle
             return lv - 1 < MetaData.GearUpgradeCosts.Length && lv < ItemLevels.MaxLevel ? MetaData.GearUpgradeCosts[lv - 1] : null;
         }
 
-        /// <summary>Renown the next weapon upgrade costs (alongside its materials), or null when maxed.</summary>
-        public static int? NextGearUpgradeRenown(MetaState meta, string itemId)
-        {
-            int lv = GearLevel(meta, itemId);
-            return lv - 1 < MetaData.GearUpgradeRenown.Length && lv < ItemLevels.MaxLevel ? MetaData.GearUpgradeRenown[lv - 1] : (int?)null;
-        }
-
-        /// <summary>Whether the next weapon upgrade's materials and Renown are both affordable.</summary>
+        /// <summary>Whether the next weapon upgrade's materials are affordable.</summary>
         public static bool CanAffordGearUpgrade(MetaState meta, string itemId)
         {
             var cost = NextGearUpgradeCost(meta, itemId);
-            return cost != null && Materials.CanAfford(meta.materials, cost) && meta.renown >= (NextGearUpgradeRenown(meta, itemId) ?? 0);
+            return cost != null && Materials.CanAfford(meta.materials, cost);
         }
 
-        /// <summary>Upgrade an owned weapon by one level, paying materials and Renown. Runs start with it at that level.</summary>
+        /// <summary>Upgrade an owned weapon by one level, paying materials. Runs start with it at that level.</summary>
         public static (MetaState meta, MetaFailure error) UpgradeGear(MetaState meta, string itemId, DefLookup getDef = null)
         {
             if (!IsOwned(meta, itemId) || !Upgradable(itemId, getDef)) return (meta, MetaFailure.Locked);
             var cost = NextGearUpgradeCost(meta, itemId);
             if (cost == null) return (meta, MetaFailure.Maxed);
             if (!Materials.CanAfford(meta.materials, cost)) return (meta, MetaFailure.Materials);
-            int renown = NextGearUpgradeRenown(meta, itemId) ?? 0;
-            if (meta.renown < renown) return (meta, MetaFailure.Renown);
             var next = meta.Clone();
             next.materials = Materials.Subtract(next.materials, cost);
-            next.renown -= renown;
             var entry = next.gearLevels.FirstOrDefault(g => g.id == itemId);
             if (entry == null) next.gearLevels.Add(new GearLevel { id = itemId, level = 2 });
             else entry.level = Math.Max(1, entry.level) + 1;
@@ -278,40 +291,28 @@ namespace GridBattle
         {
             Kit = Kit(meta),
             Adventure = adventure ?? Adventures.Forest,
-            BaseMaxHp = Run.BaseMaxHp + 10 * Level(meta, UpgradeId.Vigor),
-            StartGold = Run.StartGold + 4 * Level(meta, UpgradeId.Purse),
-            BenchWidth = Run.BenchWidth + Level(meta, UpgradeId.Bench),
+            BaseMaxHp = Run.BaseMaxHp,
+            StartGold = Run.StartGold,
+            BenchWidth = Run.BenchWidth,
             GridWidth = StartGridWidth(meta),
-            PostWinHeal = Math.Round((Run.PostWinHeal + 0.05 * Level(meta, UpgradeId.Recovery)) * 100) / 100,
-            GoldPerWinBonus = Level(meta, UpgradeId.Bounty),
+            PostWinHeal = Run.PostWinHeal,
+            GoldPerWinBonus = 0,
             ItemPool = ItemPool(meta, all),
+            Gear = Gear(meta),
         };
 
-        public static int RenownForRun(RunState run)
-        {
-            var s = run.stats;
-            return s.fightsWon * MetaData.RenownPerFight
-                   + s.elitesWon * MetaData.RenownPerElite
-                   + s.bossesWon * MetaData.RenownPerBoss
-                   + (run.phase == RunPhase.Won ? MetaData.RenownVictory : 0);
-        }
-
-        /// <summary>Pay out a finished run exactly once. Calling it again on a settled run changes nothing.</summary>
+        /// <summary>Bank a finished run (its materials and stats) exactly once. Calling it again on a settled run changes nothing.</summary>
         public static (MetaState meta, RunState run) SettleRun(MetaState meta, RunState run)
         {
             if (run.settled || !Run.IsOver(run)) return (meta, run);
-            int earned = RenownForRun(run);
             var r = run.Clone();
             r.settled = true;
-            r.renownEarned = earned;
             var m = meta.Clone();
-            m.renown += earned;
             // Materials won during the run are kept, win or lose.
             m.materials = Materials.Add(m.materials, run.materials);
             m.stats.runs++;
             if (run.phase == RunPhase.Won) m.stats.wins++;
             m.stats.bestAct = Math.Max(m.stats.bestAct, run.act);
-            m.stats.totalRenown += earned;
             return (m, r);
         }
     }

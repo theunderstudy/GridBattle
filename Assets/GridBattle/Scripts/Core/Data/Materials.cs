@@ -3,7 +3,7 @@ using System.Linq;
 
 namespace GridBattle
 {
-    /// <summary>Crafting materials: won from some fights, kept between runs, spent on starting weapons.</summary>
+    /// <summary>Crafting materials: won from fights (a chance on every win), kept between runs, spent at the forge.</summary>
     public enum Material { Wood, Metal, Leather, Gem }
 
     public static class Materials
@@ -17,22 +17,26 @@ namespace GridBattle
         public static string Name(Material m, int n) => m == Material.Gem && n == 1 ? "Gem" : Name(m);
 
         /// <summary>
-        /// Each enemy's main material, by what it's made of or carries. Spiders, witches, wisps and other
-        /// spellcasters drop nothing, so not every fight pays out.
+        /// Each enemy's main material, by what it's made of or carries. Every enemy has one (2026-12-19), so any win
+        /// can pay out; Gems stay rare (bosses and later elites, on top of the main material).
         /// </summary>
         private static readonly Dictionary<string, Material> Source = new Dictionary<string, Material>
         {
-            // Wood: trees, druids and bow users.
+            // Wood: trees, druids, bow users, and herb and fire folk with staves and kindling.
             { "old_tree", Material.Wood }, { "tree_ent", Material.Wood }, { "druid", Material.Wood },
             { "blighted_treant", Material.Wood }, { "ranger", Material.Wood }, { "elder_druid", Material.Wood },
-            { "heartwood_ancient", Material.Wood },
+            { "heartwood_ancient", Material.Wood }, { "hedge_witch", Material.Wood }, { "bog_witch", Material.Wood },
+            { "herbalist", Material.Wood }, { "charcoal_burner", Material.Wood }, { "wisp_swarm", Material.Wood },
+            { "siege_crew", Material.Wood },
             // Metal: armed people and big brutes with forged weapons.
             { "poacher", Material.Metal }, { "outlaw", Material.Metal }, { "highwayman", Material.Metal },
             { "forest_troll", Material.Metal }, { "forest_ogre", Material.Metal }, { "wild_hunt_knight", Material.Metal },
-            { "hollow_hag", Material.Metal },
-            // Leather: furred and hided beasts.
+            { "hollow_hag", Material.Metal }, { "hedge_knight", Material.Metal }, { "swordmaster", Material.Metal },
+            // Leather: furred, hided and winged beasts, spiders' chitin and silk, and the bandit's horse tack.
             { "wolf", Material.Leather }, { "wild_boar", Material.Leather }, { "alpha_wolf", Material.Leather },
             { "dire_wolf", Material.Leather }, { "brown_bear", Material.Leather }, { "werewolf", Material.Leather },
+            { "giant_spider", Material.Leather }, { "spider_swarm", Material.Leather }, { "spider_queen", Material.Leather },
+            { "vampire_bats", Material.Leather }, { "night_stalker", Material.Leather }, { "mounted_bandit", Material.Leather },
         };
 
         /// <summary>How much of its main material a drop pays: 1 for a normal fight, 2 for an elite, 3 for a boss.</summary>

@@ -43,7 +43,7 @@ namespace GridBattle
         public int Row;
     }
 
-    /// <summary>A grid read once for talent checks: which items are Weapons, Blades, Shields and armour.</summary>
+    /// <summary>A grid read once for talent checks: which items are weapons (deal damage), Blades (Slashing weapons), Shields and armour.</summary>
     public sealed class Loadout
     {
         public readonly List<(PlacedItem p, ItemDef d, CellRect r)> Items;
@@ -52,16 +52,16 @@ namespace GridBattle
             Items = (grid?.items ?? new List<PlacedItem>()).Select(p => (p, getDef(p.defId), GridMath.RectOf(p, getDef))).ToList();
         }
         public IEnumerable<(PlacedItem p, ItemDef d, CellRect r)> Where(Func<ItemDef, bool> f) => Items.Where(i => f(i.d));
-        public static bool IsWeapon(ItemDef d) => d.HasTag(Tag.Weapon);
-        public static bool IsBlade(ItemDef d) => d.HasTag(Tag.Weapon) && d.HasTag(Tag.Blade);
+        public static bool IsWeapon(ItemDef d) => d.DealsDamage;
+        public static bool IsBlade(ItemDef d) => d.DealsDamage && d.HasTag(Tag.Slashing);
         public static bool IsShield(ItemDef d) => d.HasTag(Tag.Shield);
-        public static bool IsArmour(ItemDef d) => d.HasTag(Tag.Shield) || d.HasTag(Tag.Armor);
+        public static bool IsArmour(ItemDef d) => d.HasTag(Tag.Defensive);
         public int Count(Func<ItemDef, bool> f) => Items.Count(i => f(i.d));
 
-        /// <summary>A weapon's type for Variety: Blade, Ranged, Magic, Natural, else Melee (or Other).</summary>
+        /// <summary>A weapon's type for Variety: Ranged, Slashing, Piercing, Blunt, else Elemental, Divine or Other.</summary>
         public static string WeaponType(ItemDef d) =>
-            d.HasTag(Tag.Blade) ? "Blade" : d.HasTag(Tag.Ranged) ? "Ranged" : d.HasTag(Tag.Magic) ? "Magic" :
-            d.HasTag(Tag.Natural) ? "Natural" : d.HasTag(Tag.Melee) ? "Melee" : "Other";
+            d.HasTag(Tag.Ranged) ? "Ranged" : d.HasTag(Tag.Slashing) ? "Slashing" : d.HasTag(Tag.Piercing) ? "Piercing" :
+            d.HasTag(Tag.Blunt) ? "Blunt" : d.HasTag(Tag.Elemental) ? "Elemental" : d.HasTag(Tag.Divine) ? "Divine" : "Other";
 
         /// <summary>Groups of the matching items that touch each other edge to edge.</summary>
         public List<List<(PlacedItem p, ItemDef d, CellRect r)>> Groups(Func<ItemDef, bool> f)
@@ -134,35 +134,35 @@ namespace GridBattle
             // Shield line
             T("has_shield", "Has a Shield", TalentLine.Shield, 1, 0, "A Shield item in your grid", "Shield items give +1 shield",
                 l => Need(l.Count(Loadout.IsShield) >= 1, "No Shield item"), m => m.ShieldBonus += 1),
-            T("no_weapons", "No Weapons", TalentLine.Shield, 2, 0, "No Weapon items", "Shield items give +2 shield",
+            T("no_weapons", "No Weapons", TalentLine.Shield, 2, 0, "No items that deal damage", "Shield items give +2 shield",
                 l => Need(l.Count(Loadout.IsWeapon) == 0, "You have a Weapon"), m => m.ShieldBonus += 2, "has_shield"),
             T("three_shields", "Three Shields", TalentLine.Shield, 3, 0, "3 or more Shield items", "Shield items give +3 shield",
                 l => Need(l.Count(Loadout.IsShield) >= 3, "Fewer than 3 Shield items"), m => m.ShieldBonus += 3, "no_weapons"),
             // Sword & Board: needs both level 1 talents
-            T("sword_and_board", "Sword and Board", TalentLine.SwordAndBoard, 2, 1, "Your only Weapon is a Blade and your only Shield or Armor is a Shield",
+            T("sword_and_board", "Sword and Board", TalentLine.SwordAndBoard, 2, 1, "Your only weapon is a Blade (Slashing) and your only Defensive item is a Shield",
                 "Shield items also deal 2 damage when they fire; Blades +2 damage",
                 l =>
                 {
                     var w = OnlyWeapon(l);
                     if (w == null || !Loadout.IsBlade(w.Value.d)) return "Needs exactly one Weapon, a Blade";
                     var a = l.Where(Loadout.IsArmour).ToList();
-                    return Need(a.Count == 1 && Loadout.IsShield(a[0].d), "Needs exactly one Shield and no Armor");
+                    return Need(a.Count == 1 && Loadout.IsShield(a[0].d), "Needs exactly one Shield and no Armour");
                 },
                 m => { m.ShieldBash += 2; m.BladeDamage += 2; }, "has_shield", "has_sword"),
             // Sword line
-            T("has_sword", "Has a Blade", TalentLine.Sword, 1, 2, "A Blade weapon in your grid", "Blades +1 damage",
+            T("has_sword", "Has a Blade", TalentLine.Sword, 1, 2, "A Slashing weapon in your grid", "Blades +1 damage",
                 l => Need(l.Count(Loadout.IsBlade) >= 1, "No Blade"), m => m.BladeDamage += 1),
             T("two_blades", "Paired Blades", TalentLine.Sword, 2, 2, "2 Blades next to each other", "Blades apply 1 Bleed when they fire",
                 l => Need(l.Groups(Loadout.IsBlade).Any(g => g.Count >= 2), "No 2 Blades next to each other"), m => m.BladeBleed += 1, "has_sword"),
             T("three_blades", "Blade Wall", TalentLine.Sword, 3, 2, "3 Blades touching", "Blades apply 2 more Bleed when they fire",
                 l => Need(l.Groups(Loadout.IsBlade).Any(g => g.Count >= 3), "No 3 Blades touching"), m => m.BladeBleed += 2, "two_blades"),
             // Lone sword, off Has a Blade
-            T("lone_blade", "Lone Blade", TalentLine.LoneSword, 2, 3, "Your only Weapon is a Blade, and no Shield or Armor", "Blades +2 damage",
+            T("lone_blade", "Lone Blade", TalentLine.LoneSword, 2, 3, "Your only weapon is a Blade (Slashing), and no Defensive item", "Blades +2 damage",
                 l =>
                 {
                     var w = OnlyWeapon(l);
                     if (w == null || !Loadout.IsBlade(w.Value.d)) return "Needs exactly one Weapon, a Blade";
-                    return Need(l.Count(Loadout.IsArmour) == 0, "You have a Shield or Armor");
+                    return Need(l.Count(Loadout.IsArmour) == 0, "You have a Shield or Armour");
                 },
                 m => m.BladeDamage += 2, "has_sword"),
             T("wide_blade", "Wide Blade", TalentLine.LoneSword, 3, 3, "A Blade at least 2 tiles wide", "Blades +3 damage",

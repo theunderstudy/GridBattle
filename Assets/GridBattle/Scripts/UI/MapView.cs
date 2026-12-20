@@ -50,7 +50,7 @@ namespace GridBattle.UI
             _rows.style.bottom = BottomPad - _scroll;
         }
 
-        /// <param name="selStep">Selected node's map index (act-1)*7+step.</param>
+        /// <param name="selStep">Selected node's map index (act-1)*StepsPerAct+step.</param>
         public void Render(RunState run, int selStep, int selIndex, Action<int, int> onSelect)
         {
             _rows.Clear();
@@ -66,7 +66,10 @@ namespace GridBattle.UI
             {
                 int act = gs / Run.StepsPerAct + 1;
                 int stepInAct = gs % Run.StepsPerAct;
-                if (stepInAct == 0 && gs != current) _rows.Add(Lbl($"ACT {act} · {Adventures.ActName(run.adventure, act).ToUpperInvariant()}", "map-act"));
+                // A heading wherever the descent reaches a new circle (or a new act).
+                string label = Run.Template(act, stepInAct).Label;
+                bool newCircle = gs == 0 || Run.CircleOf(act, stepInAct) != Run.CircleOf((gs - 1) / Run.StepsPerAct + 1, (gs - 1) % Run.StepsPerAct);
+                if (gs != current && (stepInAct == 0 || newCircle)) _rows.Add(Lbl(label.ToUpperInvariant(), "map-act"));
 
                 var row = El("map-row" + (gs == current ? " current" : ""));
                 var circles = new List<VisualElement>();

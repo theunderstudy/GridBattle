@@ -9,23 +9,24 @@ namespace GridBattle
         public PlacedItem[] Items;
     }
 
-    /// <summary>Between-run progression content: the Warrior and the camp layout.</summary>
+    /// <summary>Between-run progression content: the Pilgrim and the camp layout.</summary>
     public static class MetaData
     {
-        /// <summary>The Warrior: the only playable character.</summary>
-        public static readonly KitDef Warrior = new KitDef
+        /// <summary>The Pilgrim: the only playable character. Dante's kit for the descent.</summary>
+        public static readonly KitDef Pilgrim = new KitDef
         {
-            Id = "warrior",
-            Name = "Warrior",
-            Description = "A basic sword and shield. Steady and forgiving.",
-            Items = new[] { new PlacedItem("iron_sword", 0, 0), new PlacedItem("buckler", 1, 0) },
+            Id = "pilgrim",
+            Name = "Pilgrim",
+            Description = "A Pilgrim's Staff and Buckler, with Virgil's Laurel to lean on. Steady and forgiving.",
+            Items = new[] { new PlacedItem("pilgrims_staff", 0, 0), new PlacedItem("pilgrims_buckler", 1, 0), new PlacedItem("virgils_laurel", 1, 2) },
         };
 
         /// <summary>Owned from the start.</summary>
-        public static readonly string[] FreeItems = { "iron_sword", "buckler" };
+        public static readonly string[] FreeItems = { "pilgrims_staff", "pilgrims_buckler", "virgils_laurel" };
 
-        /// <summary>A new profile's starting grid: the basic sword and shield.</summary>
-        public static readonly PlacedItem[] DefaultStartGrid = { new PlacedItem("iron_sword", 0, 0), new PlacedItem("buckler", 1, 0) };
+        /// <summary>A new profile's starting grid: the Pilgrim's kit.</summary>
+        public static readonly PlacedItem[] DefaultStartGrid =
+            { new PlacedItem("pilgrims_staff", 0, 0), new PlacedItem("pilgrims_buckler", 1, 0), new PlacedItem("virgils_laurel", 1, 2) };
 
         /// <summary>The landing-screen backpack: owned items not in the starting grid.</summary>
         public const int BackpackWidth = 6, BackpackHeight = 6;

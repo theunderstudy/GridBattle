@@ -17,11 +17,10 @@
     --poison: #9be15d;
     --bleed: #e0464f;
 
-    --cat-weapon: #6b3a3a;
-    --cat-shield: #34506e;
-    --cat-jewelry: #553f6e;
-    --cat-potion: #2f5b48;
-    --cat-armor: #4d4f57;
+    --cat-physical: #6b3a3a;
+    --cat-elemental: #2f5b5e;
+    --cat-divine: #6e5a2a;
+    --cat-defensive: #34506e;
 
     --common: #8c90a0;
     --rare: #4aa3f0;
@@ -176,11 +175,10 @@ Label {
     transition-property: scale, border-color, opacity;
     transition-duration: 0.1s, 0.15s, 0.15s;
 }
-.item.cat-weapon { background-color: var(--cat-weapon); }
-.item.cat-shield { background-color: var(--cat-shield); }
-.item.cat-jewelry { background-color: var(--cat-jewelry); }
-.item.cat-potion { background-color: var(--cat-potion); }
-.item.cat-armor { background-color: var(--cat-armor); }
+.item.cat-physical { background-color: var(--cat-physical); }
+.item.cat-elemental { background-color: var(--cat-elemental); }
+.item.cat-divine { background-color: var(--cat-divine); }
+.item.cat-defensive { background-color: var(--cat-defensive); }
 .item.rarity-rare { border-color: var(--rare); }
 .item.rarity-epic { border-color: var(--epic); }
 .item.rarity-legendary { border-color: var(--legendary); }
@@ -405,11 +403,10 @@ Label {
     -unity-text-align: middle-center;
     -unity-font-style: bold;
 }
-.cat-weapon.d-icon, .cat-weapon.l-icon { background-color: var(--cat-weapon); }
-.cat-shield.d-icon, .cat-shield.l-icon { background-color: var(--cat-shield); }
-.cat-jewelry.d-icon, .cat-jewelry.l-icon { background-color: var(--cat-jewelry); }
-.cat-potion.d-icon, .cat-potion.l-icon { background-color: var(--cat-potion); }
-.cat-armor.d-icon, .cat-armor.l-icon { background-color: var(--cat-armor); }
+.cat-physical.d-icon, .cat-physical.l-icon { background-color: var(--cat-physical); }
+.cat-elemental.d-icon, .cat-elemental.l-icon { background-color: var(--cat-elemental); }
+.cat-divine.d-icon, .cat-divine.l-icon { background-color: var(--cat-divine); }
+.cat-defensive.d-icon, .cat-defensive.l-icon { background-color: var(--cat-defensive); }
 .d-name { font-size: var(--font-label); -unity-font-style: bold; }
 .rarity-label { font-size: var(--font-small); -unity-font-style: bold; }
 .rarity-common .rarity-label, .rarity-label.rarity-common { color: var(--common); }
@@ -1071,11 +1068,10 @@ Label {
 .adv-acts { font-size: var(--font-small); color: #9fd8a6; letter-spacing: 1px; margin: 4px 0 8px 0; }
 .adv-desc { -unity-text-align: middle-center; max-width: 420px; margin-bottom: 14px; }
 .adv-go { min-width: 200px; font-size: var(--font-label); }
-.cat-weapon.gear-glyph { background-color: var(--cat-weapon); }
-.cat-shield.gear-glyph { background-color: var(--cat-shield); }
-.cat-jewelry.gear-glyph { background-color: var(--cat-jewelry); }
-.cat-potion.gear-glyph { background-color: var(--cat-potion); }
-.cat-armor.gear-glyph { background-color: var(--cat-armor); }
+.cat-physical.gear-glyph { background-color: var(--cat-physical); }
+.cat-elemental.gear-glyph { background-color: var(--cat-elemental); }
+.cat-divine.gear-glyph { background-color: var(--cat-divine); }
+.cat-defensive.gear-glyph { background-color: var(--cat-defensive); }
 
 /* compact gear picker */
 .gear-options { flex-direction: row; flex-wrap: wrap; }

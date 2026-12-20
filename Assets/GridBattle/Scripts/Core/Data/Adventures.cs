@@ -3,7 +3,7 @@ using System.Linq;
 
 namespace GridBattle
 {
-    /// <summary>A destination picked on the landing screen. Each one is a three-act map with its own enemies.</summary>
+    /// <summary>A destination picked on the landing screen. Each one is a map with its own enemies; only the Inferno is built so far.</summary>
     public sealed class AdventureDef
     {
         public string Id;
@@ -15,16 +15,16 @@ namespace GridBattle
 
     public static class Adventures
     {
-        public const string Forest = "forest";
+        public const string Inferno = "inferno";
 
         public static readonly AdventureDef[] All =
         {
             new AdventureDef
             {
-                Id = Forest,
-                Name = "The Forest",
-                Description = "Wolves, old trees and stranger things live under the canopy. Fight your way to the Heartwood.",
-                ActNames = new[] { "Forest Edge", "Deep Woods", "Heartwood" },
+                Id = Inferno,
+                Name = "The Inferno",
+                Description = "Lost in the dark wood, you follow Virgil down through the nine circles of Hell. Lucifer waits in the ice at the bottom.",
+                ActNames = new[] { "The Inferno" },
             },
         };
 

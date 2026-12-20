@@ -12,25 +12,17 @@ namespace GridBattle.EditorTools
     /// <summary>
     /// Every item in the GameDatabase as a grid of cards, grouped by rarity (Common first). Cards are drawn at
     /// the item's size in cells. Filter by type, rarity and tags; click a card to edit the item in the details
-    /// panel on the right. Edits apply to the asset straight away and support Undo.
+    /// panel on the right. Edits apply to the asset straight away and support Undo. The Drop Table window
+    /// (GridBattle › Drop Table) uses the same cards to edit what drops in each circle.
     /// </summary>
     public class ItemBrowserWindow : EditorWindow
     {
         /// <summary>How an item behaves, for the Type filter. Tags are filtered separately.</summary>
-        private enum ItemKind { All, Active, Passive, Consumable, BossOnly }
+        private enum ItemKind { All, Active, Passive, Consumable, Exclusive, InDropTable, NotInDropTable }
 
-        private static readonly string[] KindLabels = { "All types", "Active (has a cooldown)", "Passive (no cooldown)", "Consumable", "Boss only" };
-        private const float Cell = 30, Gap = 4;
-
-        private static readonly Dictionary<Rarity, Color> RarityColors = new Dictionary<Rarity, Color>
-        {
-            { Rarity.Common, new Color32(0x8c, 0x90, 0xa0, 255) },
-            { Rarity.Rare, new Color32(0x4a, 0xa3, 0xf0, 255) },
-            { Rarity.Epic, new Color32(0xb4, 0x6c, 0xf0, 255) },
-            { Rarity.Legendary, new Color32(0xf0, 0xb5, 0x4a, 255) },
-        };
-
+        private static readonly string[] KindLabels = { "All types", "Active (has a cooldown)", "Passive (no cooldown)", "Consumable", "Exclusive (elite/boss/event/teaser)", "In the player drop table", "Not in the player drop table" };
         private GameDatabase _db;
+        private DropTableAsset _table;
         [SerializeField] private string _selectedId;
         [SerializeField] private int _kind;
         [SerializeField] private int _rarity = -1; // -1 = all
@@ -62,6 +54,7 @@ namespace GridBattle.EditorTools
             var root = rootVisualElement;
             root.Clear();
             _db = AssetDatabase.LoadAssetAtPath<GameDatabase>(ContentExporter.DatabasePath) ?? GameDatabase.Load();
+            _table = _db != null && _db.dropTable != null ? _db.dropTable : AssetDatabase.LoadAssetAtPath<DropTableAsset>(ContentExporter.DropTablePath);
             if (_db == null)
             {
                 root.style.paddingLeft = root.style.paddingTop = 12;
@@ -152,7 +145,9 @@ namespace GridBattle.EditorTools
                 case ItemKind.Active: if (it.cooldownMs <= 0) return false; break;
                 case ItemKind.Passive: if (it.cooldownMs > 0) return false; break;
                 case ItemKind.Consumable: if (!it.consumable) return false; break;
-                case ItemKind.BossOnly: if (!it.bossOnly) return false; break;
+                case ItemKind.Exclusive: if (it.exclusive == Exclusivity.None && it.shopCircle < 0) return false; break;
+                case ItemKind.InDropTable: if (BandsWith(it).Count == 0) return false; break;
+                case ItemKind.NotInDropTable: if (BandsWith(it).Count > 0) return false; break;
             }
             var tags = it.tags ?? Array.Empty<Tag>();
             if (_tags.Count > 0 && !(_matchAnyTag ? _tags.Any(tags.Contains) : _tags.All(tags.Contains))) return false;
@@ -178,67 +173,50 @@ namespace GridBattle.EditorTools
                 var group = shown.Where(i => i.rarity == r)
                     .OrderBy(i => i.width * i.height).ThenBy(i => i.displayName, StringComparer.OrdinalIgnoreCase).ToList();
                 if (group.Count == 0) continue;
-                var head = new Label($"{r}  ·  {group.Count}")
+                _grid.Add(ItemCards.Heading(r, $"{r}  ·  {group.Count}"));
+                var row = ItemCards.Row();
+                foreach (var it in group)
                 {
-                    style =
-                    {
-                        fontSize = 13, unityFontStyleAndWeight = FontStyle.Bold, color = RarityColors[r],
-                        marginTop = 10, marginBottom = 4, paddingBottom = 2,
-                        borderBottomWidth = 1, borderBottomColor = new Color(RarityColors[r].r, RarityColors[r].g, RarityColors[r].b, 0.4f),
-                    }
-                };
-                _grid.Add(head);
-                var row = new VisualElement { style = { flexDirection = FlexDirection.Row, flexWrap = Wrap.Wrap, alignItems = Align.FlexEnd } };
-                foreach (var it in group) row.Add(Card(it));
+                    var bands = BandsWith(it);
+                    row.Add(ItemCards.Card(it, it.id == _selectedId, () => Select(it), null,
+                        bands.Count > 0 ? "▼ " + CircleRanges(bands) : null,
+                        bands.Count > 0 ? "In the player drop table: " + string.Join(", ", bands.Select(b => $"{BandName(b)} (circles {b.minCircle}–{b.maxCircle})")) : null));
+                }
                 _grid.Add(row);
             }
             if (shown.Count == 0) _grid.Add(new HelpBox("No items match these filters.", HelpBoxMessageType.None));
             _grid.schedule.Execute(() => _grid.scrollOffset = new Vector2(0, scroll));
         }
 
-        private VisualElement Card(ItemAsset it)
+        // ------------------------------------------------------------------ drop table
+
+        private List<DropBandData> BandsWith(ItemAsset it) =>
+            _table == null ? new List<DropBandData>() : _table.bands.Where(b => b.items.Contains(it)).ToList();
+
+        private string BandName(DropBandData b) => string.IsNullOrEmpty(b.label) ? $"Band {_table.bands.IndexOf(b) + 1}" : b.label;
+
+        /// <summary>"0–5, 8–9": the circles these bands cover, with touching bands merged.</summary>
+        private static string CircleRanges(IEnumerable<DropBandData> bands)
         {
-            var color = RarityColors.TryGetValue(it.rarity, out var c) ? c : Color.gray;
-            bool selected = it.id == _selectedId;
-            float w = Mathf.Max(1, it.width) * Cell * 2 + (it.width - 1) * Gap, h = Mathf.Max(1, it.height) * Cell * 2 + (it.height - 1) * Gap;
-            var card = new VisualElement
+            var parts = new List<string>();
+            int? from = null, to = null;
+            foreach (var b in bands.OrderBy(b => b.minCircle))
             {
-                tooltip = $"{it.displayName} ({it.id})\n{it.width}×{it.height} · {string.Join(", ", it.tags ?? Array.Empty<Tag>())}\n{it.description}",
-                style =
-                {
-                    width = w, height = h, marginRight = 6, marginBottom = 6, paddingLeft = 3, paddingRight = 3, paddingTop = 3, paddingBottom = 3,
-                    backgroundColor = selected ? new Color(0.24f, 0.22f, 0.13f) : new Color(0.17f, 0.18f, 0.21f),
-                    borderTopLeftRadius = 6, borderTopRightRadius = 6, borderBottomLeftRadius = 6, borderBottomRightRadius = 6,
-                    alignItems = Align.Center, justifyContent = Justify.SpaceBetween,
-                }
-            };
-            float bw = selected ? 3 : 2;
-            var bc = selected ? new Color(1f, 0.85f, 0.3f) : color;
-            card.style.borderTopWidth = card.style.borderBottomWidth = card.style.borderLeftWidth = card.style.borderRightWidth = bw;
-            card.style.borderTopColor = card.style.borderBottomColor = card.style.borderLeftColor = card.style.borderRightColor = bc;
-
-            bool small = it.width == 1 || it.height == 1;
-            card.Add(new Label(it.displayName)
-            {
-                style = { fontSize = small ? 9 : 10, unityFontStyleAndWeight = FontStyle.Bold, whiteSpace = WhiteSpace.Normal, unityTextAlign = TextAnchor.UpperCenter, overflow = Overflow.Hidden, maxHeight = 26 }
-            });
-            card.Add(new Label(Initials(it.displayName)) { style = { fontSize = small ? 16 : 22, unityFontStyleAndWeight = FontStyle.Bold, color = color } });
-            var info = it.cooldownMs > 0 ? $"{it.cooldownMs / 1000f:0.#}s" : "passive";
-            if (it.consumable) info += " · used up";
-            card.Add(new Label($"{info} · {it.price}g") { style = { fontSize = 9, color = new Color(0.7f, 0.72f, 0.78f) } });
-
-            card.RegisterCallback<ClickEvent>(_ => Select(it));
-            card.RegisterCallback<MouseEnterEvent>(_ => { if (!selected) card.style.backgroundColor = new Color(0.21f, 0.22f, 0.26f); });
-            card.RegisterCallback<MouseLeaveEvent>(_ => { if (!selected) card.style.backgroundColor = new Color(0.17f, 0.18f, 0.21f); });
-            return card;
+                if (from != null && b.minCircle <= to + 1) { to = Math.Max(to.Value, b.maxCircle); continue; }
+                if (from != null) parts.Add(from == to ? $"{from}" : $"{from}–{to}");
+                from = b.minCircle; to = b.maxCircle;
+            }
+            if (from != null) parts.Add(from == to ? $"{from}" : $"{from}–{to}");
+            return string.Join(", ", parts);
         }
 
-        private static string Initials(string name)
+        private void SetInBand(DropBandData b, ItemAsset it, bool on)
         {
-            var words = (name ?? "?").Split(new[] { ' ', '-', '\'' }, StringSplitOptions.RemoveEmptyEntries);
-            if (words.Length == 0) return "?";
-            if (words.Length == 1) return words[0].Length > 1 ? words[0].Substring(0, 2) : words[0];
-            return string.Concat(words.Take(2).Select(w => char.ToUpperInvariant(w[0])));
+            if (on == b.items.Contains(it)) return;
+            Undo.RecordObject(_table, on ? $"Add {it.displayName} to {BandName(b)}" : $"Remove {it.displayName} from {BandName(b)}");
+            if (on) b.items.Add(it); else b.items.Remove(it);
+            EditorUtility.SetDirty(_table);
+            Refresh();
         }
 
         // ------------------------------------------------------------------ details
@@ -262,13 +240,61 @@ namespace GridBattle.EditorTools
             head.Add(new Button(() => { EditorGUIUtility.PingObject(it); Selection.activeObject = it; }) { text = "Show asset" });
             _details.Add(head);
             _details.Add(new Label($"{it.rarity} · {it.width}×{it.height} · {string.Join(", ", it.tags ?? Array.Empty<Tag>())}")
-                { style = { color = RarityColors[it.rarity], marginBottom = 6 } });
+                { style = { color = ItemCards.ColorOf(it.rarity), marginBottom = 6 } });
+            RenderDropTableRow(it);
 
             var so = new SerializedObject(it);
             var insp = new InspectorElement(so);
             // Name, size, rarity and tag edits show on the grid straight away.
             insp.TrackSerializedObjectValue(so, _ => { _selectedId = it.id; RenderGrid(); });
             _details.Add(insp);
+        }
+
+        /// <summary>Which drop-table bands offer the item, as toggles, with its chance per loot slot in each.</summary>
+        private void RenderDropTableRow(ItemAsset it)
+        {
+            var box = new VisualElement
+            {
+                style =
+                {
+                    marginBottom = 8, paddingLeft = 8, paddingRight = 8, paddingTop = 6, paddingBottom = 6,
+                    backgroundColor = new Color(0.15f, 0.16f, 0.19f),
+                    borderTopLeftRadius = 6, borderTopRightRadius = 6, borderBottomLeftRadius = 6, borderBottomRightRadius = 6,
+                }
+            };
+            var head = new VisualElement { style = { flexDirection = FlexDirection.Row, alignItems = Align.Center } };
+            head.Add(new Label("Player drop table") { style = { unityFontStyleAndWeight = FontStyle.Bold, flexGrow = 1 } });
+            head.Add(new Button(DropTableWindow.Open) { text = "Open Drop Table" });
+            box.Add(head);
+            if (_table == null)
+            {
+                box.Add(new Label("No drop table asset yet (open the Drop Table window to create one).") { style = { color = new Color(0.7f, 0.72f, 0.78f), whiteSpace = WhiteSpace.Normal } });
+                _details.Add(box);
+                return;
+            }
+            var bands = BandsWith(it);
+            bool general = it.exclusive == Exclusivity.None && it.shopCircle < 0;
+            string status = bands.Count == 0
+                ? (general ? "Not offered anywhere: it never drops from the general table." : "Not in the table (exclusive gear or a merchant special; it comes from boards, events or the shop).")
+                : $"Offered in circles {CircleRanges(bands)}.";
+            box.Add(new Label(status) { style = { color = bands.Count == 0 && general ? new Color(1f, 0.72f, 0.3f) : new Color(0.7f, 0.72f, 0.78f), whiteSpace = WhiteSpace.Normal, marginBottom = 4 } });
+            var def = it.ToDef();
+            ItemDef Def(string id) => _db.items.FirstOrDefault(i => i != null && i.id == id)?.ToDef();
+            foreach (var b in _table.bands)
+            {
+                var band = b;
+                var row = new VisualElement { style = { flexDirection = FlexDirection.Row, alignItems = Align.Center } };
+                var t = new Toggle($"{BandName(b)}  ·  circles {b.minCircle}–{b.maxCircle}") { value = b.items.Contains(it), style = { flexGrow = 1 } };
+                t.RegisterValueChangedCallback(e => SetInBand(band, it, e.newValue));
+                row.Add(t);
+                if (b.items.Contains(it))
+                {
+                    double chance = DropTables.ChancePerSlot(b.ToDef(), def, Def);
+                    row.Add(new Label(chance > 0 ? $"{chance * 100:0.0}% per slot" : "weight 0, never drops") { style = { color = chance > 0 ? new Color(0.7f, 0.72f, 0.78f) : new Color(1f, 0.72f, 0.3f), fontSize = 10 } });
+                }
+                box.Add(row);
+            }
+            _details.Add(box);
         }
     }
 }

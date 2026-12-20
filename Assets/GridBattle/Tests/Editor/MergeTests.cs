@@ -10,7 +10,7 @@ namespace GridBattle.Tests
         [Test]
         public void LevelTwoDoublesNumbersButNotCooldown()
         {
-            var baseDef = Items.Get("iron_sword");
+            var baseDef = Items.Get("legion_gladius");
             var l2 = ItemLevels.ForLevel(baseDef, 2);
             var l3 = ItemLevels.ForLevel(baseDef, 3);
             Assert.AreEqual(baseDef.Effects[0].Action.Amount * 2, l2.Effects[0].Action.Amount);
@@ -21,12 +21,24 @@ namespace GridBattle.Tests
         }
 
         [Test]
-        public void LevelTwoSwordHitsTwiceAsHard()
+        public void LevellingKeepsTheInfernoFields()
         {
-            var me = H.Fighter("Me", 100, ("iron_sword", 0, 0));
+            var horn = ItemLevels.ForLevel(Items.Get("minotaur_horn"), 2);
+            Assert.IsTrue(horn.Effects[0].Action.Pierce, "pierce survives");
+            Assert.AreEqual(7, horn.MinCircle);
+            var cudgel = ItemLevels.ForLevel(Items.Get("giants_cudgel"), 2);
+            Assert.AreEqual(Exclusivity.Elite, cudgel.Exclusive);
+            Assert.AreEqual(30, cudgel.Effects[0].Action.Amount, "shatter doubles too");
+            Assert.AreEqual(1, ItemLevels.ForLevel(Items.Get("light_of_the_noble_castle"), 3).ShopCircle);
+        }
+
+        [Test]
+        public void LevelTwoGladiusHitsTwiceAsHard()
+        {
+            var me = H.Fighter("Me", 100, ("legion_gladius", 0, 0));
             me.Grid.items[0].level = 2;
             var r = H.Fight(me, H.Dummy());
-            int baseHit = Items.Get("iron_sword").Effects[0].Action.Amount;
+            int baseHit = Items.Get("legion_gladius").Effects[0].Action.Amount;
             var hit = r.Events.First(e => e.Type == SimEventType.Damage && !e.Crit && r.ItemIndex.TryGetValue(e.SourceUid, out var src) && src.Side == 0);
             Assert.AreEqual(baseHit * 2, hit.Amount + hit.Blocked);
         }
@@ -74,18 +86,18 @@ namespace GridBattle.Tests
         public void AFullBoardStillTakesAnItemThatMerges()
         {
             var b = Board.Create(1, 1);
-            b.grid.items.Add(new PlacedItem("iron_sword", 0, 0));   // 1x3: fills the 1-wide grid
-            b.bench.items.Add(new PlacedItem("fire_staff", 0, 0));  // 1x3: fills the 1-wide bench
-            var r = Board.AddAndMerge(b, "iron_sword", Get);
+            b.grid.items.Add(new PlacedItem("legion_gladius", 0, 0)); // 1x3: fills the 1-wide grid
+            b.bench.items.Add(new PlacedItem("lions_fang", 0, 0));    // 1x3: fills the 1-wide bench
+            var r = Board.AddAndMerge(b, "legion_gladius", Get);
             Assert.IsNotNull(r);
             Assert.AreEqual(2, r.State.grid.items[0].Level);
-            Assert.IsNull(Board.AddAndMerge(b, "buckler", Get));
+            Assert.IsNull(Board.AddAndMerge(b, "pilgrims_buckler", Get));
         }
 
         [Test]
         public void MergedItemsSellForTheirLevelValue()
         {
-            var def = Items.Get("iron_sword");
+            var def = Items.Get("legion_gladius");
             Assert.AreEqual(Run.SellPrice(def) * 2, Run.SellPrice(ItemLevels.ForLevel(def, 2)), 1);
         }
 

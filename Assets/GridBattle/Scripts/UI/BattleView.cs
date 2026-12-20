@@ -372,6 +372,14 @@ namespace GridBattle.UI
                     Float(e.Side, $"+{e.Amount} Shield", "shieldf");
                     PopOn(e.SourceUid, $"+{e.Amount}", "shield");
                     break;
+                case SimEventType.Shatter:
+                    if (e.Amount > 0)
+                    {
+                        Float(e.Side, $"-{e.Amount} Shield", "hit");
+                        Shake(e.Side, false);
+                        PopOn(e.SourceUid, $"Shatter {e.Amount}", "dmg");
+                    }
+                    break;
                 case SimEventType.Heal:
                     if (e.Amount > 0)
                     {
@@ -582,6 +590,7 @@ namespace GridBattle.UI
                         }
                         break;
                     case SimEventType.Charge: if (e.SourceUid > 0) Of(e.SourceUid).HasteMs += e.Ms; break;
+                    case SimEventType.Shatter: if (e.SourceUid > 0) Of(e.SourceUid).Damage += e.Amount; break;
                 }
             }
             return totals;

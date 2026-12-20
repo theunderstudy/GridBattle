@@ -1,0 +1,124 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 46d616adf226ff444a592de582254577, type: 3}
+  m_Name: DropTable
+  m_EditorClassIdentifier: GridBattle.Content::GridBattle.Content.DropTableAsset
+  bands:
+  - label: The Dark Wood, Limbo & Lust
+    minCircle: 0
+    maxCircle: 2
+    common: 80
+    rare: 20
+    epic: 0
+    legendary: 0
+    items:
+    - {fileID: 11400000, guid: 01cc7bb174703b2439ca2b5d87ded16f, type: 2}
+    - {fileID: 11400000, guid: 677bb07482f5a664e94b0b2948841546, type: 2}
+    - {fileID: 11400000, guid: 32634a165336a6b4ebad16752afb68f0, type: 2}
+    - {fileID: 11400000, guid: f84e19dbc03373948ad1642d468b9f64, type: 2}
+    - {fileID: 11400000, guid: c0ea99e293b580f4cb6f8707e36ad11f, type: 2}
+    - {fileID: 11400000, guid: 7066462733338314cb9807d71011bd05, type: 2}
+    - {fileID: 11400000, guid: bba0b8c0b33cfac449955a18a6457938, type: 2}
+    - {fileID: 11400000, guid: f4e07dd9c15b1354898c9e969f56280a, type: 2}
+    - {fileID: 11400000, guid: 7973cd1b3c925fc419663a86ed41483a, type: 2}
+    - {fileID: 11400000, guid: 183b20edaf0e8f4468dc17dc9720d4bf, type: 2}
+    - {fileID: 11400000, guid: fdddd06f8bc6dc54ab5b158d42cc3d80, type: 2}
+    - {fileID: 11400000, guid: de7f179a96615a145850ab663af57fa0, type: 2}
+  - label: Gluttony to Wrath
+    minCircle: 3
+    maxCircle: 5
+    common: 60
+    rare: 40
+    epic: 0
+    legendary: 0
+    items:
+    - {fileID: 11400000, guid: 01cc7bb174703b2439ca2b5d87ded16f, type: 2}
+    - {fileID: 11400000, guid: 677bb07482f5a664e94b0b2948841546, type: 2}
+    - {fileID: 11400000, guid: 32634a165336a6b4ebad16752afb68f0, type: 2}
+    - {fileID: 11400000, guid: f84e19dbc03373948ad1642d468b9f64, type: 2}
+    - {fileID: 11400000, guid: c0ea99e293b580f4cb6f8707e36ad11f, type: 2}
+    - {fileID: 11400000, guid: 7066462733338314cb9807d71011bd05, type: 2}
+    - {fileID: 11400000, guid: bba0b8c0b33cfac449955a18a6457938, type: 2}
+    - {fileID: 11400000, guid: f4e07dd9c15b1354898c9e969f56280a, type: 2}
+    - {fileID: 11400000, guid: 7973cd1b3c925fc419663a86ed41483a, type: 2}
+    - {fileID: 11400000, guid: 183b20edaf0e8f4468dc17dc9720d4bf, type: 2}
+    - {fileID: 11400000, guid: fdddd06f8bc6dc54ab5b158d42cc3d80, type: 2}
+    - {fileID: 11400000, guid: de7f179a96615a145850ab663af57fa0, type: 2}
+    - {fileID: 11400000, guid: 56abdb61994535b4eb11cab8fcfcde83, type: 2}
+    - {fileID: 11400000, guid: 49f217291ded70b499ecd09e9b535fec, type: 2}
+    - {fileID: 11400000, guid: a22c1f78a7b477040b56834a31938901, type: 2}
+    - {fileID: 11400000, guid: cc4b304421285dc4fab148007c7e15e5, type: 2}
+    - {fileID: 11400000, guid: 686051c8aa9ce2d419fe82d9707b790e, type: 2}
+  - label: The City of Dis
+    minCircle: 6
+    maxCircle: 7
+    common: 40
+    rare: 50
+    epic: 10
+    legendary: 0
+    items:
+    - {fileID: 11400000, guid: 677bb07482f5a664e94b0b2948841546, type: 2}
+    - {fileID: 11400000, guid: 32634a165336a6b4ebad16752afb68f0, type: 2}
+    - {fileID: 11400000, guid: f84e19dbc03373948ad1642d468b9f64, type: 2}
+    - {fileID: 11400000, guid: bba0b8c0b33cfac449955a18a6457938, type: 2}
+    - {fileID: 11400000, guid: f4e07dd9c15b1354898c9e969f56280a, type: 2}
+    - {fileID: 11400000, guid: 7973cd1b3c925fc419663a86ed41483a, type: 2}
+    - {fileID: 11400000, guid: 183b20edaf0e8f4468dc17dc9720d4bf, type: 2}
+    - {fileID: 11400000, guid: fdddd06f8bc6dc54ab5b158d42cc3d80, type: 2}
+    - {fileID: 11400000, guid: de7f179a96615a145850ab663af57fa0, type: 2}
+    - {fileID: 11400000, guid: 56abdb61994535b4eb11cab8fcfcde83, type: 2}
+    - {fileID: 11400000, guid: 49f217291ded70b499ecd09e9b535fec, type: 2}
+    - {fileID: 11400000, guid: a22c1f78a7b477040b56834a31938901, type: 2}
+    - {fileID: 11400000, guid: cc4b304421285dc4fab148007c7e15e5, type: 2}
+    - {fileID: 11400000, guid: 686051c8aa9ce2d419fe82d9707b790e, type: 2}
+    - {fileID: 11400000, guid: 4d153bcbbe8b28841aa9400185bc3ae0, type: 2}
+    - {fileID: 11400000, guid: 776eddc52734eb94797b1714fc925e85, type: 2}
+    - {fileID: 11400000, guid: 96e990549cdaa7d42bd883da678eda4d, type: 2}
+    - {fileID: 11400000, guid: 3e0fd68c1a14fa34d85fe7907a4e4922, type: 2}
+    - {fileID: 11400000, guid: 797af558c4518ec49a05e25c91a92df4, type: 2}
+    - {fileID: 11400000, guid: af1a14f101930a448bd010f779120096, type: 2}
+    - {fileID: 11400000, guid: cc5033b0d11f8714992f0116878fb412, type: 2}
+  - label: Malebolge & Cocytus
+    minCircle: 8
+    maxCircle: 9
+    common: 25
+    rare: 55
+    epic: 20
+    legendary: 0
+    items:
+    - {fileID: 11400000, guid: bba0b8c0b33cfac449955a18a6457938, type: 2}
+    - {fileID: 11400000, guid: f4e07dd9c15b1354898c9e969f56280a, type: 2}
+    - {fileID: 11400000, guid: 7973cd1b3c925fc419663a86ed41483a, type: 2}
+    - {fileID: 11400000, guid: 183b20edaf0e8f4468dc17dc9720d4bf, type: 2}
+    - {fileID: 11400000, guid: fdddd06f8bc6dc54ab5b158d42cc3d80, type: 2}
+    - {fileID: 11400000, guid: de7f179a96615a145850ab663af57fa0, type: 2}
+    - {fileID: 11400000, guid: 56abdb61994535b4eb11cab8fcfcde83, type: 2}
+    - {fileID: 11400000, guid: 49f217291ded70b499ecd09e9b535fec, type: 2}
+    - {fileID: 11400000, guid: a22c1f78a7b477040b56834a31938901, type: 2}
+    - {fileID: 11400000, guid: cc4b304421285dc4fab148007c7e15e5, type: 2}
+    - {fileID: 11400000, guid: 686051c8aa9ce2d419fe82d9707b790e, type: 2}
+    - {fileID: 11400000, guid: 4d153bcbbe8b28841aa9400185bc3ae0, type: 2}
+    - {fileID: 11400000, guid: 776eddc52734eb94797b1714fc925e85, type: 2}
+    - {fileID: 11400000, guid: 96e990549cdaa7d42bd883da678eda4d, type: 2}
+    - {fileID: 11400000, guid: 3e0fd68c1a14fa34d85fe7907a4e4922, type: 2}
+    - {fileID: 11400000, guid: 797af558c4518ec49a05e25c91a92df4, type: 2}
+    - {fileID: 11400000, guid: af1a14f101930a448bd010f779120096, type: 2}
+    - {fileID: 11400000, guid: cc5033b0d11f8714992f0116878fb412, type: 2}
+    - {fileID: 11400000, guid: ad056695f92a3194ca82be19a60217c9, type: 2}
+    - {fileID: 11400000, guid: a9cdca7a6db1f0941add8d44bb8e5526, type: 2}
+    - {fileID: 11400000, guid: d7187512522442e47b2d1320841e834c, type: 2}
+    - {fileID: 11400000, guid: 9fd2efdfe7173d341804469056cd8db0, type: 2}
+    - {fileID: 11400000, guid: c972d9b680be694408e90ca766ffaed5, type: 2}
+    - {fileID: 11400000, guid: 19a10ff86dd016942a98808b0540c0ad, type: 2}
+    - {fileID: 11400000, guid: b8ada5911a733da4c80ea3a7d86022a0, type: 2}
+    - {fileID: 11400000, guid: 3ac66bae7323c49478746b1a8d1f4fbc, type: 2}
+    - {fileID: 11400000, guid: 9e89122fe5f7077429ea1d3c67966b12, type: 2}

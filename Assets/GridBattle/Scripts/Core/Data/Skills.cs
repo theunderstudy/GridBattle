@@ -25,21 +25,21 @@ namespace GridBattle
         public static readonly IReadOnlyList<SkillNodeDef> Defaults = new List<SkillNodeDef>
         {
             N("more_hp", "More HP", SkillBranch.Survival, SkillEffect.MoreHp, new[] { 10, 20, 30 }, 1, "+{0} Max HP.", 0, 2),
-            N("shield_gain", "Bonus Shield Gain", SkillBranch.Shields, SkillEffect.ShieldGain, new[] { 1, 2, 3 }, 1, "Shield and Armor items give +{0} shield.", 1, 2, R("more_hp")),
-            N("natural_damage", "Natural Damage", SkillBranch.Survival, SkillEffect.NaturalDamage, new[] { 1, 2, 3 }, 1, "Natural weapons deal +{0} damage.", 0, 4, R("more_hp")),
-            N("duelist", "Duelist", SkillBranch.Blades, SkillEffect.Duelist, new[] { 50, 75, 100 }, 2, "With exactly one Blade, it deals +{0}% damage.", 1, 1, R("shield_gain")),
-            N("keen_edge", "Keen Edge", SkillBranch.Blades, SkillEffect.KeenEdge, new[] { 10, 20, 30 }, 2, "Blades get +{0}% crit chance.", 2, 2, R("shield_gain")),
+            N("shield_gain", "Bonus Shield Gain", SkillBranch.Shields, SkillEffect.ShieldGain, new[] { 1, 2, 3 }, 1, "Shield and Armour items give +{0} shield.", 1, 2, R("more_hp")),
+            N("natural_damage", "Natural Damage", SkillBranch.Survival, SkillEffect.NaturalDamage, new[] { 1, 2, 3 }, 1, "Nature weapons deal +{0} damage.", 0, 4, R("more_hp")),
+            N("duelist", "Duelist", SkillBranch.Blades, SkillEffect.Duelist, new[] { 50, 75, 100 }, 2, "With exactly one Slashing weapon, it deals +{0}% damage.", 1, 1, R("shield_gain")),
+            N("keen_edge", "Keen Edge", SkillBranch.Blades, SkillEffect.KeenEdge, new[] { 10, 20, 30 }, 2, "Slashing weapons get +{0}% crit chance.", 2, 2, R("shield_gain")),
             N("thorns", "Thorns", SkillBranch.Survival, SkillEffect.Thorns, new[] { 2, 4 }, 2, "While you have shield, enemies take {0} damage each time they hit you.", 1, 4, R("shield_gain", "natural_damage")),
             N("shield_charge", "Shields Charge Weapons", SkillBranch.Shields, SkillEffect.ShieldCharge, new[] { 500, 1000 }, 2, "When a Shield item fires, adjacent weapons charge {0}.", 1, 0, R("duelist")),
-            N("blade_damage", "Bonus Blade Damage", SkillBranch.Blades, SkillEffect.BladeDamage, new[] { 1, 2, 3 }, 2, "Blades deal +{0} damage.", 2, 1, R("keen_edge")),
+            N("blade_damage", "Bonus Blade Damage", SkillBranch.Blades, SkillEffect.BladeDamage, new[] { 1, 2, 3 }, 2, "Slashing weapons deal +{0} damage.", 2, 1, R("keen_edge")),
             N("heal_between_fights", "Heal Between Fights", SkillBranch.Survival, SkillEffect.HealBetweenFights, new[] { 5, 10 }, 2, "Heal {0}% of Max HP after each win.", 3, 2, R("keen_edge")),
-            N("overrun", "Overrun", SkillBranch.Survival, SkillEffect.Overrun, new[] { 1, 2 }, 2, "Every weapon deals +{0} damage for each Natural item on your grid.", 2, 3, R("keen_edge"), SkillCondition.NaturalWeapons, 3),
-            N("shield_wall", "Shield Wall", SkillBranch.Shields, SkillEffect.ShieldWall, new[] { 50, 75, 100 }, 2, "Shield and Armor items next to another Shield or Armor item give +{0}% shield.", 1, 5, R("thorns"), SkillCondition.ShieldOrArmorItems, 3),
-            N("serrated", "Serrated", SkillBranch.Blades, SkillEffect.Serrated, new[] { 1, 2 }, 2, "Blades apply {0} Bleed when they fire.", 2, 4, R("overrun", "thorns")),
+            N("overrun", "Overrun", SkillBranch.Survival, SkillEffect.Overrun, new[] { 1, 2 }, 2, "Every weapon deals +{0} damage for each Nature item on your grid.", 2, 3, R("keen_edge"), SkillCondition.NaturalWeapons, 3),
+            N("shield_wall", "Shield Wall", SkillBranch.Shields, SkillEffect.ShieldWall, new[] { 50, 75, 100 }, 2, "Shield and Armour items next to another Shield or Armour item give +{0}% shield.", 1, 5, R("thorns"), SkillCondition.ShieldOrArmorItems, 3),
+            N("serrated", "Serrated", SkillBranch.Blades, SkillEffect.Serrated, new[] { 1, 2 }, 2, "Slashing weapons apply {0} Bleed when they fire.", 2, 4, R("overrun", "thorns")),
             N("bonus_xp", "+1 XP From Fights", SkillBranch.Survival, SkillEffect.BonusXp, new[] { 1 }, 2, "+{0} XP from every fight won.", 0, 5, R("natural_damage")),
-            N("martial_law", "Martial Law", SkillBranch.Shields, SkillEffect.MartialLaw, new[] { 1000 }, 3, "While you have no Natural or Magic items, each non-weapon item that fires charges a random weapon {0}.", 4, 2, R("heal_between_fights")),
-            N("call_of_the_wild", "Call of the Wild", SkillBranch.Shields, SkillEffect.CallOfTheWild, new[] { 1 }, 3, "Natural weapons deal extra damage equal to the enemy's Bleed.", 3, 3, R("heal_between_fights", "overrun")),
-            N("dancing_blades", "Dancing Blades", SkillBranch.Blades, SkillEffect.DancingBlades, new[] { 500 }, 3, "When a Blade fires, adjacent Blades are hasted for {0}.", 4, 1, R("martial_law"), SkillCondition.Level2Blades, 2),
+            N("martial_law", "Martial Law", SkillBranch.Shields, SkillEffect.MartialLaw, new[] { 1000 }, 3, "While you have no Nature or Elemental items, each non-weapon item that fires charges a random weapon {0}.", 4, 2, R("heal_between_fights")),
+            N("call_of_the_wild", "Call of the Wild", SkillBranch.Shields, SkillEffect.CallOfTheWild, new[] { 1 }, 3, "Nature weapons deal extra damage equal to the enemy's Bleed.", 3, 3, R("heal_between_fights", "overrun")),
+            N("dancing_blades", "Dancing Blades", SkillBranch.Blades, SkillEffect.DancingBlades, new[] { 500 }, 3, "When a Slashing weapon fires, adjacent Slashing weapons are hasted for {0}.", 4, 1, R("martial_law"), SkillCondition.Level2Blades, 2),
 
             // Bows: its own starting point above the tree, joining the Shields line at Covering Fire.
             N("quick_draw", "Quick Draw", SkillBranch.Bows, SkillEffect.QuickDraw, new[] { 10, 20, 30 }, 1, "Ranged weapons charge {0}% faster.", 0, -3, null, SkillCondition.RangedWeapons, 1),
@@ -84,10 +84,10 @@ namespace GridBattle
         {
             switch (n.Condition)
             {
-                case SkillCondition.NaturalWeapons: return $"Own {n.ConditionCount} Natural weapons";
+                case SkillCondition.NaturalWeapons: return $"Own {n.ConditionCount} Nature weapons";
                 case SkillCondition.ShieldItems: return $"Own {n.ConditionCount} Shield items";
-                case SkillCondition.ShieldOrArmorItems: return $"Own {n.ConditionCount} Shield or Armor items";
-                case SkillCondition.Level2Blades: return $"Own {n.ConditionCount} Blades at level 2 or higher";
+                case SkillCondition.ShieldOrArmorItems: return $"Own {n.ConditionCount} Shield or Armour items";
+                case SkillCondition.Level2Blades: return $"Own {n.ConditionCount} Slashing weapons at level 2 or higher";
                 case SkillCondition.RangedWeapons: return n.ConditionCount == 1 ? "Own a Ranged weapon" : $"Own {n.ConditionCount} Ranged weapons";
                 default: return "";
             }
@@ -101,11 +101,11 @@ namespace GridBattle
             int count;
             switch (n.Condition)
             {
-                case SkillCondition.NaturalWeapons: count = owned.Count(p => { var d = getDef(p.defId); return d.HasTag(Tag.Natural) && d.HasTag(Tag.Weapon); }); break;
+                case SkillCondition.NaturalWeapons: count = owned.Count(p => { var d = getDef(p.defId); return d.HasTag(Tag.Nature) && d.DealsDamage; }); break;
                 case SkillCondition.ShieldItems: count = owned.Count(p => getDef(p.defId).HasTag(Tag.Shield)); break;
-                case SkillCondition.ShieldOrArmorItems: count = owned.Count(p => { var d = getDef(p.defId); return d.HasTag(Tag.Shield) || d.HasTag(Tag.Armor); }); break;
-                case SkillCondition.Level2Blades: count = owned.Count(p => p.Level >= 2 && getDef(p.defId).HasTag(Tag.Blade)); break;
-                case SkillCondition.RangedWeapons: count = owned.Count(p => { var d = getDef(p.defId); return d.HasTag(Tag.Ranged) && d.HasTag(Tag.Weapon); }); break;
+                case SkillCondition.ShieldOrArmorItems: count = owned.Count(p => getDef(p.defId).HasTag(Tag.Defensive)); break;
+                case SkillCondition.Level2Blades: count = owned.Count(p => p.Level >= 2 && getDef(p.defId).HasTag(Tag.Slashing) && getDef(p.defId).DealsDamage); break;
+                case SkillCondition.RangedWeapons: count = owned.Count(p => { var d = getDef(p.defId); return d.HasTag(Tag.Ranged) && d.DealsDamage; }); break;
                 default: count = 0; break;
             }
             return count >= n.ConditionCount;
@@ -122,27 +122,27 @@ namespace GridBattle
             {
                 case SkillEffect.MartialLaw:
                 {
-                    var off = defs.FirstOrDefault(d => d.HasTag(Tag.Natural) || d.HasTag(Tag.Magic));
-                    return (true, off == null, off == null ? "Active: no Natural or Magic items on your grid."
-                        : $"Inactive: {off.Name} is {(off.HasTag(Tag.Natural) ? "Natural" : "Magic")}. Needs no Natural or Magic items on your grid.");
+                    var off = defs.FirstOrDefault(d => d.HasTag(Tag.Elemental));
+                    return (true, off == null, off == null ? "Active: no Nature or Elemental items on your grid."
+                        : $"Inactive: {off.Name} is {(off.HasTag(Tag.Nature) ? "Nature" : "Elemental")}. Needs no Nature or Elemental items on your grid.");
                 }
                 case SkillEffect.Duelist:
                 {
-                    int blades = defs.Count(d => d.HasTag(Tag.Blade));
-                    return (true, blades == 1, blades == 1 ? "Active: exactly one Blade on your grid."
-                        : $"Inactive: you have {blades} Blades on your grid. Needs exactly one.");
+                    int blades = defs.Count(d => d.HasTag(Tag.Slashing) && d.DealsDamage);
+                    return (true, blades == 1, blades == 1 ? "Active: exactly one Slashing weapon on your grid."
+                        : $"Inactive: you have {blades} Slashing weapons on your grid. Needs exactly one.");
                 }
                 case SkillEffect.SteadyAim:
                 {
-                    int bows = defs.Count(d => d.HasTag(Tag.Ranged) && d.HasTag(Tag.Weapon));
+                    int bows = defs.Count(d => d.HasTag(Tag.Ranged) && d.DealsDamage);
                     return (true, bows == 1, bows == 1 ? "Active: exactly one Ranged weapon on your grid."
                         : $"Inactive: you have {bows} Ranged weapons on your grid. Needs exactly one.");
                 }
                 case SkillEffect.Overrun:
                 {
-                    int naturals = defs.Count(d => d.HasTag(Tag.Natural));
-                    return (true, naturals > 0, naturals > 0 ? $"Active: {naturals} Natural item{(naturals == 1 ? "" : "s")} on your grid."
-                        : "Inactive: no Natural items on your grid.");
+                    int naturals = defs.Count(d => d.HasTag(Tag.Nature));
+                    return (true, naturals > 0, naturals > 0 ? $"Active: {naturals} Nature item{(naturals == 1 ? "" : "s")} on your grid."
+                        : "Inactive: no Nature items on your grid.");
                 }
                 default: return (false, true, null);
             }

@@ -29,10 +29,13 @@ namespace GridBattle.Content
         public string displayName;
         public EnemyTier tier;
         [Tooltip("Acts this enemy can appear in")] public int[] acts = { 1 };
+        [Tooltip("Circle of the Inferno it guards (0 = the dark wood); the map picks enemies by circle")] [Range(0, 9)] public int circle;
         [Tooltip("Shown on the path card as \"Drops: …\"")] public string theme;
         [Tooltip("Items used to generate grids for widths without a handcrafted loadout")]
         public List<ItemAsset> pool = new List<ItemAsset>();
         public List<LoadoutData> loadouts = new List<LoadoutData>();
+        [Tooltip("Always offered in the loot after beating this enemy (event rewards)")]
+        public List<ItemAsset> extraLoot = new List<ItemAsset>();
 
         public LoadoutData Loadout(int width) => loadouts.FirstOrDefault(l => l.width == width);
 
@@ -40,8 +43,9 @@ namespace GridBattle.Content
         {
             var e = new EnemyDef
             {
-                Id = id, Name = displayName, Tier = tier, Acts = (acts ?? Array.Empty<int>()).ToArray(), Theme = theme,
+                Id = id, Name = displayName, Tier = tier, Acts = (acts ?? Array.Empty<int>()).ToArray(), Circle = circle, Theme = theme,
                 Pool = pool.Where(p => p != null).Select(p => p.id).ToArray(),
+                ExtraLoot = (extraLoot ?? new List<ItemAsset>()).Where(p => p != null).Select(p => p.id).ToArray(),
             };
             foreach (var l in loadouts)
                 e.Loadouts[l.width] = l.items.Where(p => p.item != null).Select(p => new PlacedItem(p.item.id, p.x, p.y)).ToArray();
@@ -50,8 +54,9 @@ namespace GridBattle.Content
 
         public void CopyFrom(EnemyDef d, Func<string, ItemAsset> item)
         {
-            id = d.Id; displayName = d.Name; tier = d.Tier; acts = d.Acts.ToArray(); theme = d.Theme;
+            id = d.Id; displayName = d.Name; tier = d.Tier; acts = d.Acts.ToArray(); circle = d.Circle; theme = d.Theme;
             pool = d.Pool.Select(item).ToList();
+            extraLoot = (d.ExtraLoot ?? Array.Empty<string>()).Select(item).ToList();
             loadouts = d.Loadouts.OrderBy(kv => kv.Key).Select(kv => new LoadoutData
             {
                 width = kv.Key,

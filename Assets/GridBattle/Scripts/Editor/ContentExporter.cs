@@ -14,6 +14,7 @@ namespace GridBattle.EditorTools
         public const string ItemFolder = Root + "/Items";
         public const string EncounterFolder = Root + "/Encounters";
         public const string DatabasePath = "Assets/GridBattle/Resources/GameDatabase.asset";
+        public const string DropTablePath = Root + "/DropTable.asset";
 
         [MenuItem("GridBattle/Content/Rebuild Assets From Built-in Content")]
         private static void RebuildMenu()
@@ -59,6 +60,11 @@ namespace GridBattle.EditorTools
                 enemies.Add(a);
             }
 
+            var table = LoadOrCreate<DropTableAsset>(DropTablePath);
+            table.CopyFrom(DropTables.Defaults, id => items.TryGetValue(id, out var a) ? a : null);
+            EditorUtility.SetDirty(table);
+            db.dropTable = table;
+
             // Built-in content first, in built-in order (shops and the map roll by index); then any extra assets.
             var extraItems = db.items.Where(i => i != null && !items.ContainsKey(i.id)).ToList();
             var extraEnemies = db.enemies.Where(e => e != null && !enemies.Contains(e)).ToList();
@@ -67,6 +73,24 @@ namespace GridBattle.EditorTools
             EditorUtility.SetDirty(db);
             AssetDatabase.SaveAssets();
             return db;
+        }
+
+        /// <summary>The drop table asset, created from the built-in table (and linked to the database) if there is none yet.</summary>
+        public static DropTableAsset LoadOrCreateDropTable()
+        {
+            var db = LoadOrCreateDatabase();
+            var table = db.dropTable != null ? db.dropTable : AssetDatabase.LoadAssetAtPath<DropTableAsset>(DropTablePath);
+            if (table == null)
+            {
+                EnsureFolder(Root);
+                table = LoadOrCreate<DropTableAsset>(DropTablePath);
+                var byId = db.items.Where(i => i != null).GroupBy(i => i.id).ToDictionary(g => g.Key, g => g.First());
+                table.CopyFrom(DropTables.Defaults, id => byId.TryGetValue(id, out var a) ? a : null);
+                EditorUtility.SetDirty(table);
+            }
+            if (db.dropTable != table) { db.dropTable = table; EditorUtility.SetDirty(db); }
+            AssetDatabase.SaveAssets();
+            return table;
         }
 
         public static GameDatabase LoadOrCreateDatabase()

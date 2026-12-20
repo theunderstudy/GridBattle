@@ -109,7 +109,7 @@ namespace GridBattle
         /// <summary>Camp Level (loadout talents), fixed when the run started. 0 = no talents.</summary>
         public int talentLevel;
         /// <summary>Which adventure this run is on (Adventures.All).</summary>
-        public string adventure = Adventures.Forest;
+        public string adventure = Adventures.Inferno;
         /// <summary>Item ids allowed in this run's shop and general loot table (empty = every item).</summary>
         public List<string> itemPool = new List<string>();
         /// <summary>Set once the run's XP and stats have been banked in the profile.</summary>
@@ -172,7 +172,7 @@ namespace GridBattle
         public List<string> ItemPool;
         /// <summary>Camp Level for loadout talents (0 = none).</summary>
         public int TalentLevel;
-        /// <summary>Adventure id; null = the Forest.</summary>
+        /// <summary>Adventure id; null = the Inferno.</summary>
         public string Adventure;
     }
 }

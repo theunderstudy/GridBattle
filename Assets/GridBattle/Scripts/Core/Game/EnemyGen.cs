@@ -6,7 +6,7 @@ namespace GridBattle
     /// <summary>Procedural enemy loadouts that match the player's grid width (fallback for non-standard widths).</summary>
     public static class EnemyGen
     {
-        private static readonly string[] Names = { "Wolf", "Boar", "Spider", "Outlaw", "Poacher", "Bear", "Wisp", "Treant" };
+        private static readonly string[] Names = { "Shade", "Sinner", "Demon", "Lost Soul", "Centaur", "Harpy", "Malebranche", "Giant" };
 
         private static (int x, int y)? RandomSpot(ItemGrid grid, ItemDef def, Rng rng, DefLookup getDef)
         {
@@ -23,8 +23,9 @@ namespace GridBattle
         {
             var rng = new Rng(seed);
             var grid = new ItemGrid(width, Board.GridHeight);
-            var usable = pool.Where(d => !d.BossOnly && d.W <= width && d.H <= Board.GridHeight).ToList();
-            var weapons = usable.Where(d => d.HasTag(Tag.Weapon)).ToList();
+            // Everything in the pool is fair game: an enemy's pool is its own gear, exclusives included.
+            var usable = pool.Where(d => d.W <= width && d.H <= Board.GridHeight).ToList();
+            var weapons = usable.Where(d => d.DealsDamage).ToList();
             int target = (int)System.Math.Floor(width * Board.GridHeight * fill);
             int used = 0;
 

@@ -119,7 +119,7 @@ namespace GridBattle
             if (buffs == null) return;
             foreach (var i in f.Items)
             {
-                if (buffs.weaponDamage != 0 && i.Def.HasTag(Tag.Weapon)) i.BonusDamage += buffs.weaponDamage;
+                if (buffs.weaponDamage != 0 && i.Def.DealsDamage) i.BonusDamage += buffs.weaponDamage;
                 if (buffs.chargeSpeedPct != 0) i.SpeedPct += buffs.chargeSpeedPct;
             }
             f.StartShield = buffs.startShield;
@@ -130,26 +130,26 @@ namespace GridBattle
             if (s == null) return;
             f.Skills = s;
             f.MaxHp += s.MaxHp;
-            int naturals = f.Items.Count(i => i.Def.HasTag(Tag.Natural));
-            var blades = f.Items.Where(i => i.Def.HasTag(Tag.Blade)).ToList();
-            var bows = f.Items.Where(i => i.Def.HasTag(Tag.Ranged) && i.Def.HasTag(Tag.Weapon)).ToList();
+            int naturals = f.Items.Count(i => i.Def.HasTag(Tag.Nature));
+            var blades = f.Items.Where(i => i.Def.DealsDamage && i.Def.HasTag(Tag.Slashing)).ToList();
+            var bows = f.Items.Where(i => i.Def.HasTag(Tag.Ranged) && i.Def.DealsDamage).ToList();
             foreach (var i in f.Items)
             {
-                bool weapon = i.Def.HasTag(Tag.Weapon), blade = i.Def.HasTag(Tag.Blade), shield = i.Def.HasTag(Tag.Shield);
-                // Bonus Shield Gain and Shield Wall work on Shield and Armor items (Iron Helm, Thick Bark, Battle Standard).
-                bool guard = shield || i.Def.HasTag(Tag.Armor);
+                bool weapon = i.Def.DealsDamage, blade = weapon && i.Def.HasTag(Tag.Slashing), shield = i.Def.HasTag(Tag.Shield);
+                // Bonus Shield Gain and Shield Wall work on Shield and Armour items (any Defensive item).
+                bool guard = i.Def.HasTag(Tag.Defensive);
                 if (guard) i.BonusShield += s.ShieldGain;
-                if (guard && s.ShieldWallPct > 0 && i.Adjacent.Any(o => o.Def.HasTag(Tag.Shield) || o.Def.HasTag(Tag.Armor))) i.ShieldPct += s.ShieldWallPct;
-                if (weapon && i.Def.HasTag(Tag.Natural)) i.BonusDamage += s.NaturalDamage;
+                if (guard && s.ShieldWallPct > 0 && i.Adjacent.Any(o => o.Def.HasTag(Tag.Defensive))) i.ShieldPct += s.ShieldWallPct;
+                if (weapon && i.Def.HasTag(Tag.Nature)) i.BonusDamage += s.NaturalDamage;
                 if (blade) i.BonusDamage += s.BladeDamage;
                 if (blade) i.CritPct += s.BladeCritPct;
                 if (weapon) i.BonusDamage += s.OverrunPerNatural * naturals;
                 if (shield && s.ShieldChargeMs > 0)
-                    i.ExtraOnFire.Add(new Effect { Trigger = Trigger.OnFire, Action = GameAction.Charge(s.ShieldChargeMs), Target = Target.Adjacent, TargetTag = Tag.Weapon });
+                    i.ExtraOnFire.Add(new Effect { Trigger = Trigger.OnFire, Action = GameAction.Charge(s.ShieldChargeMs), Target = Target.Adjacent, OnlyWeapons = true });
                 if (blade && s.SerratedBleed > 0)
                     i.ExtraOnFire.Add(new Effect { Trigger = Trigger.OnFire, Action = GameAction.Bleed(s.SerratedBleed), Target = Target.Enemy });
                 if (blade && s.DancingBladesMs > 0)
-                    i.ExtraOnFire.Add(new Effect { Trigger = Trigger.OnFire, Action = GameAction.Haste(s.DancingBladesMs), Target = Target.Adjacent, TargetTag = Tag.Blade });
+                    i.ExtraOnFire.Add(new Effect { Trigger = Trigger.OnFire, Action = GameAction.Haste(s.DancingBladesMs), Target = Target.Adjacent, TargetTag = Tag.Slashing, OnlyWeapons = true });
                 if (weapon && i.Def.HasTag(Tag.Ranged))
                 {
                     i.SpeedPct += s.RangedSpeedPct;
@@ -177,10 +177,10 @@ namespace GridBattle
                     if (m.ShieldBash > 0)
                         i.ExtraOnFire.Add(new Effect { Trigger = Trigger.OnFire, Action = GameAction.Damage(m.ShieldBash), Target = Target.Enemy });
                 }
-                if (i.Def.HasTag(Tag.Weapon))
+                if (i.Def.DealsDamage)
                 {
                     i.BonusDamage += m.WeaponDamage;
-                    if (i.Def.HasTag(Tag.Blade))
+                    if (i.Def.HasTag(Tag.Slashing))
                     {
                         i.BonusDamage += m.BladeDamage;
                         if (m.BladeBleed > 0)
@@ -190,15 +190,16 @@ namespace GridBattle
             }
         }
 
-        /// <summary>Martial Law only works while the grid has no Natural or Magic items.</summary>
+        /// <summary>Martial Law only works while the grid has no Nature or Elemental items.</summary>
         private static bool MartialLawActive(FighterState f) =>
-            f.Skills.MartialLawMs > 0 && !f.Items.Any(i => i.Def.HasTag(Tag.Natural) || i.Def.HasTag(Tag.Magic));
+            f.Skills.MartialLawMs > 0 && !f.Items.Any(i => i.Def.HasTag(Tag.Elemental));
 
         private static Target DefaultTarget(GameAction a)
         {
             switch (a.Type)
             {
                 case ActionType.Damage:
+                case ActionType.Shatter:
                 case ActionType.Burn:
                 case ActionType.Poison:
                 case ActionType.Bleed:
@@ -217,17 +218,20 @@ namespace GridBattle
         private static bool ConditionMet(Effect e, ItemState src) =>
             !e.AdjacentTag.HasValue || src.Adjacent.Any(o => o.Def.HasTag(e.AdjacentTag.Value));
 
-        private List<ItemState> ItemTargets(Effect e, ItemState src)
+        /// <param name="ctx">The item whose firing caused the trigger (OnEnemyFire), for Target.TriggerItem.</param>
+        private List<ItemState> ItemTargets(Effect e, ItemState src, ItemState ctx = null)
         {
             var owner = Fighters[src.Side];
             var enemy = Fighters[1 - src.Side];
             var target = e.Target == Target.Default ? DefaultTarget(e.Action) : e.Target;
             List<ItemState> ByTag(IEnumerable<ItemState> list) =>
                 list.Where(i => (!e.TargetTag.HasValue || i.Def.HasTag(e.TargetTag.Value)) && (!e.TargetTag2.HasValue || i.Def.HasTag(e.TargetTag2.Value))
-                                && (!e.ExcludeTag.HasValue || !i.Def.HasTag(e.ExcludeTag.Value))).ToList();
+                                && (!e.ExcludeTag.HasValue || !i.Def.HasTag(e.ExcludeTag.Value))
+                                && (!e.OnlyWeapons || i.Def.DealsDamage)).ToList();
             switch (target)
             {
                 case Target.ThisItem: return new List<ItemState> { src };
+                case Target.TriggerItem: return ctx != null ? new List<ItemState> { ctx } : new List<ItemState>();
                 case Target.Adjacent: return ByTag(src.Adjacent);
                 case Target.AllOwn: return ByTag(owner.Items);
                 case Target.EnemyRandomItem:
@@ -329,7 +333,7 @@ namespace GridBattle
             {
                 foreach (var i in f.Items)
                 {
-                    if (i.Cooldown <= 0) continue;
+                    if (i.Cooldown <= 0 || i.UsesLeft == 0) continue;
                     // Queued charge: one every ChargeIntervalMs. Charge beyond full is lost; later queued charges
                     // count towards the next activation.
                     if (i.ChargeQueue.Count > 0 && T >= i.NextChargeAt)
@@ -371,7 +375,7 @@ namespace GridBattle
                 {
                     if (k >= q.Count) continue;
                     var item = q[k];
-                    if (item.Progress >= item.Cooldown) Fire(item);
+                    if (item.UsesLeft != 0 && item.Progress >= item.Cooldown) Fire(item);
                 }
         }
 
@@ -408,6 +412,7 @@ namespace GridBattle
         private void Fire(ItemState item)
         {
             item.Progress = 0;
+            if (item.UsesLeft > 0) item.UsesLeft -= 1;
             FireOnce(item);
         }
 
@@ -425,10 +430,14 @@ namespace GridBattle
                     if (e.Trigger == Trigger.OnAdjacentFire) { Resolve(e, adj); triggered = true; }
                 if (triggered) Triggered(adj);
             }
+            // Enemy items watching for fire (Desert Sands) react to the item that fired.
+            foreach (var foe in Fighters[1 - item.Side].Items)
+                foreach (var e in foe.Def.Effects)
+                    if (e.Trigger == Trigger.OnEnemyFire) Resolve(e, foe, item);
             var owner = Fighters[item.Side];
-            if (!item.Def.HasTag(Tag.Weapon) && MartialLawActive(owner))
+            if (!item.Def.DealsDamage && MartialLawActive(owner))
             {
-                var weapon = _rng.Pick(owner.Items.Where(i => i.Cooldown > 0 && i.Def.HasTag(Tag.Weapon)).ToList());
+                var weapon = _rng.Pick(owner.Items.Where(i => i.Cooldown > 0 && i.Def.DealsDamage).ToList());
                 if (weapon != null) ApplyItemAction(GameAction.Charge(owner.Skills.MartialLawMs), weapon, item);
             }
         }
@@ -446,7 +455,7 @@ namespace GridBattle
             }
         }
 
-        private void Resolve(Effect e, ItemState src)
+        private void Resolve(Effect e, ItemState src, ItemState ctx = null)
         {
             if (!ConditionMet(e, src)) return;
             var owner = Fighters[src.Side];
@@ -455,7 +464,7 @@ namespace GridBattle
 
             if (a.IsItemAction)
             {
-                foreach (var t in ItemTargets(e, src)) ApplyItemAction(a, t, src);
+                foreach (var t in ItemTargets(e, src, ctx)) ApplyItemAction(a, t, src);
                 return;
             }
 
@@ -468,17 +477,24 @@ namespace GridBattle
                 case ActionType.Damage:
                 {
                     int amount = a.Amount + src.BonusDamage + src.FadingBonus;
-                    if (owner.Skills.CallOfTheWild && src.Def.HasTag(Tag.Natural) && src.Def.HasTag(Tag.Weapon) && who == enemy) amount += enemy.Bleed;
+                    if (owner.Skills.CallOfTheWild && src.Def.HasTag(Tag.Nature) && src.Def.DealsDamage && who == enemy) amount += enemy.Bleed;
                     if (src.DamagePct != 0) amount = JsMath.Round(amount * (100 + src.DamagePct) / 100.0);
                     bool crit = src.CritPct > 0 && _rng.Chance(src.CritPct);
-                    bool rangedCrit = crit && src.Def.HasTag(Tag.Ranged) && src.Def.HasTag(Tag.Weapon);
+                    bool rangedCrit = crit && src.Def.HasTag(Tag.Ranged) && src.Def.DealsDamage;
                     if (crit) amount *= rangedCrit && owner.Skills.Deadeye ? 3 : 2;
                     bool thorns = who == enemy && who.Skills.Thorns > 0 && who.Shield > 0;
-                    DealDamage(who, amount, DamageKind.Hit, false, crit, src.Uid);
+                    DealDamage(who, amount, DamageKind.Hit, a.Pierce, crit, src.Uid);
                     if (thorns) DealDamage(owner, who.Skills.Thorns, DamageKind.Thorns, false, false);
                     // Pinning Shot: a Ranged crit slows a random enemy item.
                     if (rangedCrit && who == enemy && owner.Skills.PinningSlowMs > 0)
                         Resolve(new Effect { Trigger = Trigger.OnFire, Action = GameAction.Slow(owner.Skills.PinningSlowMs), Target = Target.EnemyRandomItem }, src);
+                    break;
+                }
+                case ActionType.Shatter:
+                {
+                    int amount = Math.Min(who.Shield, a.Amount);
+                    who.Shield -= amount;
+                    Events.Add(new SimEvent { T = T, Type = SimEventType.Shatter, Side = who.Side, Amount = amount, SourceUid = src.Uid });
                     break;
                 }
                 case ActionType.Shield:

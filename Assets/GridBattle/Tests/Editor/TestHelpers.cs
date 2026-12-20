@@ -33,7 +33,7 @@ namespace GridBattle.Tests
         {
             var pool = Items.All;
             var run = Run.New(seed);
-            for (int guard = 0; guard < 100 && !Run.IsOver(run); guard++)
+            for (int guard = 0; guard < 200 && !Run.IsOver(run); guard++)
             {
                 if (run.phase == RunPhase.Loot)
                 {

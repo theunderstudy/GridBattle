@@ -34,7 +34,7 @@ namespace GridBattle.UI
                 if (i == Run.StepsPerAct - 1) d.AddToClassList("boss");
                 dots.Add(d);
             }
-            root.Add(El("row-between", Lbl($"Act {run.act} of {Run.Acts}", "title"), dots));
+            root.Add(El("row-between", Lbl(Run.StepLabel(run), "title"), dots));
 
             bool locked = run.phase != RunPhase.Map;
             int sel = Math.Min(selectedIndex, step.choices.Count - 1);
@@ -224,7 +224,7 @@ namespace GridBattle.UI
         public static void CharacterInfo(VisualElement root, RunState run, DefLookup getDef, Action<string> openSkills = null)
         {
             root.Clear();
-            var kit = MetaData.Warrior;
+            var kit = MetaData.Pilgrim;
             int max = Run.MaxHp(run, getDef);
             int hp = Math.Max(0, run.hp);
 
@@ -240,7 +240,7 @@ namespace GridBattle.UI
                 Ui.Breathe(badge);
                 portrait.RegisterCallback<ClickEvent>(_ => openSkills(null));
             }
-            var who = El("char-who", Lbl(kit.Name, "char-name"), Lbl($"Act {run.act} · Step {run.step + 1} of {Run.StepsPerAct}", "muted char-sub"));
+            var who = El("char-who", Lbl(kit.Name, "char-name"), Lbl($"{Run.StepLabel(run)} · Step {run.step + 1} of {Run.StepsPerAct}", "muted char-sub"));
             root.Add(El("char-head", portrait, who));
 
             var bar = El("char-hp-bar");
@@ -486,6 +486,12 @@ namespace GridBattle.UI
 
             var chips = El("chips");
             foreach (var t in def.Tags) chips.Add(Lbl(t.ToString(), "chip"));
+            if (def.Exclusive == Exclusivity.Teaser) chips.Add(Lbl("From beyond the Inferno", "chip buffed"));
+            else if (def.Exclusive == Exclusivity.Elite) chips.Add(Lbl("Elite gear", "chip"));
+            else if (def.Exclusive == Exclusivity.Boss) chips.Add(Lbl("Boss gear", "chip"));
+            else if (def.Exclusive == Exclusivity.Event) chips.Add(Lbl("Event reward", "chip"));
+            else if (def.Exclusive == Exclusivity.Signature) chips.Add(Lbl("Signature gear", "chip"));
+            else if (def.ShopCircle >= 0) chips.Add(Lbl("Merchant special", "chip"));
             if (def.Cooldown > 0)
             {
                 int eff = p?.EffectiveCooldown ?? def.Cooldown;
@@ -629,15 +635,15 @@ namespace GridBattle.UI
             bool won = run.phase == RunPhase.Won;
             var card = El("panel summary " + (won ? "win" : "lose"));
             card.Add(Lbl(won ? "Victory!" : "Defeated", "summary-title"));
-            card.Add(Lbl(won ? "The Warlord has fallen. Your legend is complete."
-                : $"Slain by {(string.IsNullOrEmpty(run.killedBy) ? "an enemy" : run.killedBy)} in Act {run.act}.", "muted wrap"));
+            card.Add(Lbl(won ? "Lucifer lies frozen at the bottom of Hell. You climb out to see the stars again."
+                : $"Slain by {(string.IsNullOrEmpty(run.killedBy) ? "an enemy" : run.killedBy)} in {Run.StepLabel(run)}.", "muted wrap"));
             var stats = El("summary-stats");
             void Stat(string label, int value, bool last = false) =>
                 stats.Add(El("sstat" + (last ? " last" : ""), Lbl(value.ToString(), "sv"), Lbl(label, "sl")));
             Stat("Fights won", run.stats.fightsWon);
             Stat("Elites", run.stats.elitesWon);
             Stat("Bosses", run.stats.bossesWon);
-            Stat("Act reached", run.act, true);
+            Stat("Circle reached", Run.CircleOf(run), true);
             card.Add(stats);
             if (run.xpEarned > 0) card.Add(Lbl($"+{run.xpEarned} XP towards your Camp Level", "summary-xp"));
             card.Add(Lbl("FINAL BUILD", "zone-label"));
@@ -700,7 +706,7 @@ namespace GridBattle.UI
         }
 
         /// <summary>
-        /// Landing screen. Left: Camp Level and the backpack of owned items. Centre: adventures, then the Warrior's
+        /// Landing screen. Left: Camp Level and the backpack of owned items. Centre: adventures, then the Pilgrim's
         /// starting grid; while the talents chart is open, it covers them. Right: the Talents button, then details
         /// of the selected item or talent. Drag items between the backpack and starting grid.
         /// Stacks into one column in portrait.
@@ -739,7 +745,7 @@ namespace GridBattle.UI
             // it isn't attached, so nothing can be dropped onto it.
             var mid = El("landing-col adventure-col");
             var hero = El("panel start-panel");
-            hero.Add(El("section-head", Lbl(MetaData.Warrior.Name, "hs-name"), Lbl("Starting grid: what you begin each run with", "muted")));
+            hero.Add(El("section-head", Lbl(MetaData.Pilgrim.Name, "hs-name"), Lbl("Starting grid: what you begin each run with", "muted")));
             hero.Add(El("hub-grid-wrap", startEl));
             cols.Add(mid);
 

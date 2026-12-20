@@ -1,0 +1,44 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 53e06cef765576e46bb11f58648aaa62, type: 3}
+  m_Name: minotaur
+  m_EditorClassIdentifier: GridBattle.Content::GridBattle.Content.EnemyAsset
+  id: minotaur
+  displayName: The Minotaur
+  tier: 0
+  acts: 01000000
+  circle: 7
+  theme: Horns
+  pool:
+  - {fileID: 11400000, guid: d0d06675366f6fb428b254d789fb88d8, type: 2}
+  - {fileID: 11400000, guid: dd3dd11032271cd40becb9177198e4eb, type: 2}
+  - {fileID: 11400000, guid: c0ea99e293b580f4cb6f8707e36ad11f, type: 2}
+  - {fileID: 11400000, guid: 7973cd1b3c925fc419663a86ed41483a, type: 2}
+  loadouts:
+  - width: 4
+    items:
+    - item: {fileID: 11400000, guid: d0d06675366f6fb428b254d789fb88d8, type: 2}
+      x: 0
+      y: 0
+    - item: {fileID: 11400000, guid: 7973cd1b3c925fc419663a86ed41483a, type: 2}
+      x: 0
+      y: 2
+    - item: {fileID: 11400000, guid: dd3dd11032271cd40becb9177198e4eb, type: 2}
+      x: 1
+      y: 0
+    - item: {fileID: 11400000, guid: c0ea99e293b580f4cb6f8707e36ad11f, type: 2}
+      x: 2
+      y: 0
+    - item: {fileID: 11400000, guid: d0d06675366f6fb428b254d789fb88d8, type: 2}
+      x: 3
+      y: 0
+  extraLoot: []

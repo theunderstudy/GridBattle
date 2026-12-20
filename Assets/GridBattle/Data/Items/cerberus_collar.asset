@@ -1,0 +1,106 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ee5e9434a37b92749a170fa069b2f7db, type: 3}
+  m_Name: cerberus_collar
+  m_EditorClassIdentifier: GridBattle.Content::GridBattle.Content.ItemAsset
+  id: cerberus_collar
+  displayName: Cerberus Collar
+  width: 1
+  height: 2
+  tags: 0b0000000d0000000a000000
+  rarity: 1
+  cooldownMs: 3000
+  price: 6
+  minAct: 1
+  minCircle: 3
+  exclusive: 5
+  shopCircle: -1
+  usesPerBattle: 0
+  consumable: 0
+  description: Deal 3 damage. +3 if adjacent to a Demonic item. +3 if adjacent to
+    a Sulphur item.
+  effects:
+  - trigger: 0
+    action: 0
+    amount: 3
+    ms: 0
+    pct: 0
+    target: 0
+    filterByTag: 0
+    targetTag: 0
+    filterByTag2: 0
+    targetTag2: 0
+    requireAdjacent: 0
+    adjacentTag: 0
+    excludeByTag: 0
+    excludeTag: 0
+    filterTrigger: 0
+    triggerTag: 0
+    filterTrigger2: 0
+    triggerTag2: 0
+    threshold: 0
+    pierce: 0
+    grantedAction: 0
+    grantedAmount: 0
+    grantedMs: 0
+    grantedPct: 0
+    grantedTarget: 0
+  - trigger: 4
+    action: 10
+    amount: 3
+    ms: 0
+    pct: 0
+    target: 3
+    filterByTag: 0
+    targetTag: 0
+    filterByTag2: 0
+    targetTag2: 0
+    requireAdjacent: 1
+    adjacentTag: 13
+    excludeByTag: 0
+    excludeTag: 0
+    filterTrigger: 0
+    triggerTag: 0
+    filterTrigger2: 0
+    triggerTag2: 0
+    threshold: 0
+    pierce: 0
+    grantedAction: 0
+    grantedAmount: 0
+    grantedMs: 0
+    grantedPct: 0
+    grantedTarget: 0
+  - trigger: 4
+    action: 10
+    amount: 3
+    ms: 0
+    pct: 0
+    target: 3
+    filterByTag: 0
+    targetTag: 0
+    filterByTag2: 0
+    targetTag2: 0
+    requireAdjacent: 1
+    adjacentTag: 10
+    excludeByTag: 0
+    excludeTag: 0
+    filterTrigger: 0
+    triggerTag: 0
+    filterTrigger2: 0
+    triggerTag2: 0
+    threshold: 0
+    pierce: 0
+    grantedAction: 0
+    grantedAmount: 0
+    grantedMs: 0
+    grantedPct: 0
+    grantedTarget: 0

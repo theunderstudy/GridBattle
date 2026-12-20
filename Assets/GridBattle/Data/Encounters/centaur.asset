@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 53e06cef765576e46bb11f58648aaa62, type: 3}
+  m_Name: centaur
+  m_EditorClassIdentifier: GridBattle.Content::GridBattle.Content.EnemyAsset
+  id: centaur
+  displayName: Centaur of Phlegethon
+  tier: 0
+  acts: 01000000
+  circle: 7
+  theme: Bows
+  pool:
+  - {fileID: 11400000, guid: 65811432b653e3e448ecd4fc250b7e5f, type: 2}
+  - {fileID: 11400000, guid: 32634a165336a6b4ebad16752afb68f0, type: 2}
+  - {fileID: 11400000, guid: f84e19dbc03373948ad1642d468b9f64, type: 2}
+  - {fileID: 11400000, guid: dd3dd11032271cd40becb9177198e4eb, type: 2}
+  loadouts:
+  - width: 4
+    items:
+    - item: {fileID: 11400000, guid: 65811432b653e3e448ecd4fc250b7e5f, type: 2}
+      x: 0
+      y: 0
+    - item: {fileID: 11400000, guid: f84e19dbc03373948ad1642d468b9f64, type: 2}
+      x: 0
+      y: 2
+    - item: {fileID: 11400000, guid: dd3dd11032271cd40becb9177198e4eb, type: 2}
+      x: 2
+      y: 0
+    - item: {fileID: 11400000, guid: 32634a165336a6b4ebad16752afb68f0, type: 2}
+      x: 3
+      y: 0
+  extraLoot: []

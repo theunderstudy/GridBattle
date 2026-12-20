@@ -110,7 +110,7 @@ namespace GridBattle.EditorTools
                     var e = _shownEnemies[i];
                     var problems = Problems(e);
                     var l = (Label)el;
-                    l.text = $"{(problems.Count > 0 ? "⚠ " : "")}A{string.Join("/", e.acts ?? new int[0])} · {TierTag(e.tier)} · {e.displayName}";
+                    l.text = $"{(problems.Count > 0 ? "⚠ " : "")}C{e.circle} · {TierTag(e.tier)} · {e.displayName}";
                     l.style.color = problems.Count > 0 ? new Color(1f, .55f, .45f) : (e.tier == EnemyTier.Boss ? new Color(1f, .8f, .4f) : StyleKeyword.Null);
                     l.tooltip = problems.Count > 0 ? string.Join("\n", problems) : e.id;
                 },
@@ -200,7 +200,7 @@ namespace GridBattle.EditorTools
             _shownEnemies.Clear();
             _shownEnemies.AddRange(_db.enemies.Where(e => e != null)
                 .Where(e => q.Length == 0 || (e.displayName ?? "").ToLowerInvariant().Contains(q) || (e.id ?? "").Contains(q))
-                .OrderBy(e => e.acts != null && e.acts.Length > 0 ? e.acts.Min() : 99).ThenBy(e => e.tier));
+                .OrderBy(e => e.acts != null && e.acts.Length > 0 ? e.acts.Min() : 99).ThenBy(e => e.circle).ThenBy(e => e.tier));
             _list.itemsSource = _shownEnemies;
             _list.RefreshItems();
             int sel = _shownEnemies.IndexOf(_enemy);
@@ -280,7 +280,7 @@ namespace GridBattle.EditorTools
             _detail.Add(head);
 
             var fields = new VisualElement();
-            foreach (var p in new[] { "id", "displayName", "tier", "acts", "theme", "pool" })
+            foreach (var p in new[] { "id", "displayName", "tier", "acts", "circle", "theme", "pool", "extraLoot" })
                 fields.Add(new PropertyField(so.FindProperty(p)));
             fields.Bind(so);
             fields.TrackSerializedObjectValue(so, _ => RefreshList());
@@ -557,12 +557,6 @@ namespace GridBattle.EditorTools
         private void DeleteEncounter()
         {
             if (_enemy == null) return;
-            if (Enemies.OpeningFights.Contains(_enemy.id) &&
-                Enemies.OpeningFights.Count(id => id != _enemy.id && Enemies.All.Any(e => e.Id == id)) == 0)
-            {
-                EditorUtility.DisplayDialog("Delete encounter", $"{_enemy.displayName} is the last opening fight left (Enemies.OpeningFights) and can't be deleted.", "OK");
-                return;
-            }
             if (!EditorUtility.DisplayDialog("Delete encounter",
                     $"Remove {_enemy.displayName} from the database and move its asset to the trash?", "Delete", "Cancel")) return;
             var path = AssetDatabase.GetAssetPath(_enemy);
@@ -641,7 +635,7 @@ namespace GridBattle.EditorTools
             if (l.items.Any(p => p.item == null)) list.Add("missing item reference");
             if (l.items.Any(p => p.item != null && !InBounds(l, p.item, p.x, p.y))) list.Add("item outside the grid");
             if (l.items.Any(p => p.item != null && Overlaps(l, p, p.item, p.x, p.y))) list.Add("items overlap");
-            if (!l.items.Any(p => p.item != null && p.item.tags != null && p.item.tags.Contains(Tag.Weapon))) list.Add("no weapon");
+            if (!l.items.Any(p => p.item != null && TagRules.DealsDamage(p.item.ToDef()))) list.Add("nothing that deals damage");
             return list;
         }
 
@@ -671,11 +665,10 @@ namespace GridBattle.EditorTools
         private static Color CategoryColor(ItemAsset it)
         {
             var tags = it.tags ?? new Tag[0];
-            if (tags.Contains(Tag.Weapon)) return new Color(.45f, .2f, .2f);
-            if (tags.Contains(Tag.Shield)) return new Color(.2f, .3f, .45f);
-            if (tags.Contains(Tag.Armor)) return new Color(.3f, .32f, .36f);
-            if (tags.Contains(Tag.Potion)) return new Color(.18f, .38f, .26f);
-            if (tags.Contains(Tag.Magic)) return new Color(.18f, .35f, .42f);
+            if (TagRules.HasTag(tags, Tag.Defensive)) return new Color(.2f, .3f, .45f);
+            if (TagRules.HasTag(tags, Tag.Divine)) return new Color(.42f, .36f, .18f);
+            if (TagRules.HasTag(tags, Tag.Elemental)) return new Color(.18f, .35f, .42f);
+            if (TagRules.HasTag(tags, Tag.Physical)) return new Color(.45f, .2f, .2f);
             return new Color(.34f, .24f, .45f);
         }
 

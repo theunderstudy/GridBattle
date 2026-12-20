@@ -67,18 +67,23 @@ namespace GridBattle.UI
             e.schedule.Execute(() => e.ToggleInClassList(cls)).Every(periodMs);
     }
 
-    public enum Category { Weapon, Shield, Jewelry, Potion, Armor }
+    /// <summary>Tile colour: the item's first parent category (Physical, Elemental, Divine, Defensive).</summary>
+    public enum Category { Physical, Elemental, Divine, Defensive }
 
     /// <summary>Placeholder visuals: a short glyph per item on a tile coloured by category. Swap for real art later.</summary>
     public static class Visuals
     {
         public static Category CategoryOf(ItemDef d)
         {
-            if (d.HasTag(Tag.Weapon)) return Category.Weapon;
-            if (d.HasTag(Tag.Shield)) return Category.Shield;
-            if (d.HasTag(Tag.Potion)) return Category.Potion;
-            if (d.HasTag(Tag.Armor)) return Category.Armor;
-            return Category.Jewelry;
+            var parents = TagRules.ParentsOf(d.Tags);
+            if (parents.Count == 0) return Category.Physical;
+            switch (parents[0])
+            {
+                case Tag.Elemental: return Category.Elemental;
+                case Tag.Divine: return Category.Divine;
+                case Tag.Defensive: return Category.Defensive;
+                default: return Category.Physical;
+            }
         }
 
         public static string CatClass(ItemDef d) => "cat-" + CategoryOf(d).ToString().ToLowerInvariant();
@@ -116,7 +121,8 @@ namespace GridBattle.UI
         {
             switch (t)
             {
-                case ActionType.Damage: return "dmg";
+                case ActionType.Damage:
+                case ActionType.Shatter: return "dmg";
                 case ActionType.Shield: return "shield";
                 case ActionType.Heal:
                 case ActionType.HealPerBleed: return "heal";
@@ -210,7 +216,8 @@ namespace GridBattle.UI
         {
             switch (a.Type)
             {
-                case ActionType.Damage: return $"Deal {a.Amount} damage";
+                case ActionType.Damage: return a.Pierce ? $"Deal {a.Amount} damage that ignores Shield" : $"Deal {a.Amount} damage";
+                case ActionType.Shatter: return $"Shatter {a.Amount} enemy Shield";
                 case ActionType.Shield: return $"Gain {a.Amount} Shield";
                 case ActionType.Heal: return $"Heal {a.Amount}";
                 case ActionType.Cleanse: return "Remove all Burn and Poison";
@@ -241,6 +248,7 @@ namespace GridBattle.UI
                 case Trigger.OnAdjacentFire: return "NEIGHBOUR FIRES";
                 case Trigger.OnLowHP: return "LOW HP";
                 case Trigger.OnAllyTrigger: return "ALLY TRIGGERS";
+                case Trigger.OnEnemyFire: return "ENEMY FIRES";
                 default: return "PASSIVE";
             }
         }

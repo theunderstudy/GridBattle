@@ -52,12 +52,15 @@ namespace GridBattle
                         TriggerTag = e.TriggerTag,
                         TriggerTag2 = e.TriggerTag2,
                         Threshold = e.Threshold,
+                        OnlyWeapons = e.OnlyWeapons,
                     }).ToArray(),
                     UsesPerBattle = def.UsesPerBattle,
                     Consumable = def.Consumable,
                     Price = def.Price * m,
                     MinAct = def.MinAct,
-                    BossOnly = def.BossOnly,
+                    MinCircle = def.MinCircle,
+                    Exclusive = def.Exclusive,
+                    ShopCircle = def.ShopCircle,
                     // The base text quotes level-1 numbers; the UI lists the scaled effects instead.
                     Description = "",
                 };
@@ -74,6 +77,7 @@ namespace GridBattle
             Amount = a.Amount * m,
             Ms = a.Ms * m,
             Pct = a.Pct * m,
+            Pierce = a.Pierce,
             Granted = Scale(a.Granted, m),
             GrantedTarget = a.GrantedTarget,
         };

@@ -1,0 +1,45 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 53e06cef765576e46bb11f58648aaa62, type: 3}
+  m_Name: capaneus
+  m_EditorClassIdentifier: GridBattle.Content::GridBattle.Content.EnemyAsset
+  id: capaneus
+  displayName: Capaneus
+  tier: 0
+  acts: 01000000
+  circle: 7
+  theme: Defiance under fire
+  pool:
+  - {fileID: 11400000, guid: 1f5d06bdbcb45054c9d729f51ecb3804, type: 2}
+  - {fileID: 11400000, guid: af1a14f101930a448bd010f779120096, type: 2}
+  - {fileID: 11400000, guid: cc5033b0d11f8714992f0116878fb412, type: 2}
+  - {fileID: 11400000, guid: fdddd06f8bc6dc54ab5b158d42cc3d80, type: 2}
+  - {fileID: 11400000, guid: 7973cd1b3c925fc419663a86ed41483a, type: 2}
+  loadouts:
+  - width: 4
+    items:
+    - item: {fileID: 11400000, guid: 1f5d06bdbcb45054c9d729f51ecb3804, type: 2}
+      x: 0
+      y: 0
+    - item: {fileID: 11400000, guid: af1a14f101930a448bd010f779120096, type: 2}
+      x: 1
+      y: 0
+    - item: {fileID: 11400000, guid: cc5033b0d11f8714992f0116878fb412, type: 2}
+      x: 1
+      y: 1
+    - item: {fileID: 11400000, guid: fdddd06f8bc6dc54ab5b158d42cc3d80, type: 2}
+      x: 2
+      y: 0
+    - item: {fileID: 11400000, guid: 7973cd1b3c925fc419663a86ed41483a, type: 2}
+      x: 3
+      y: 0
+  extraLoot: []

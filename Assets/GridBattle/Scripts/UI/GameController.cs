@@ -486,7 +486,7 @@ namespace GridBattle.UI
             _statGold.text = $"{_run.gold} gold";
             _goldAmount.text = _run.gold.ToString();
             UpdateBenchSell();
-            _statAct.text = Run.IsOver(_run) ? "Run over" : $"Act {_run.act} · {_run.step + 1}/{Run.StepsPerAct}";
+            _statAct.text = Run.IsOver(_run) ? "Run over" : $"{Run.StepLabel(_run)} · {_run.step + 1}/{Run.StepsPerAct}";
             _statSize.text = $"{_run.board.grid.width}×{_run.board.grid.height}";
             bool ready = !_inHub && !Run.IsOver(_run) && SkillPanel.AnyAffordable(_run, GetDef);
             Show(_statXp, !_inHub && !Run.IsOver(_run));
@@ -671,7 +671,7 @@ namespace GridBattle.UI
                 var o = _run.loot[li];
                 bool merges = Visuals.WouldMerge(_run.board, o.defId);
                 var take = Btn(merges ? "Take ^^" : "Take", "primary d-take", () => TakeLoot(li));
-                string note = (o.IsDrop ? $"Reward · dropped by {o.droppedBy}" : "Reward")
+                string note = (o.IsDrop ? $"Reward · dropped by {o.droppedBy}" : o.HasNote ? $"Reward · {o.note}" : "Reward")
                     + (merges ? " · merges with yours into Level 2" : "");
                 Panels.ItemDetails(_details, GetDef(o.defId), null, note, 1, take);
                 return;
@@ -839,7 +839,7 @@ namespace GridBattle.UI
             });
         }
 
-        public void StartNewRun() => StartNewRun(Adventures.Forest);
+        public void StartNewRun() => StartNewRun(Adventures.Inferno);
 
         public void StartNewRun(string adventure)
         {

@@ -89,6 +89,9 @@ namespace GridBattle
                 if (d.W < 1 || d.H < 1 || d.H > gridHeight) P($"invalid shape {d.W}x{d.H}");
                 if (d.Cooldown < 0) P("cooldown must be positive");
                 if (d.Cooldown % 100 != 0) P("cooldown must be a multiple of the tick");
+                if (d.Tags == null || d.Tags.Length == 0) P("no tags");
+                if (d.MinCircle < 0 || d.MinCircle > 9) P($"minCircle {d.MinCircle} is outside 0..9");
+                if (d.ShopCircle > 9) P($"shopCircle {d.ShopCircle} is outside 0..9");
                 foreach (var e in d.Effects)
                 {
                     bool passiveAction = e.Action.IsPassiveOnly;
@@ -97,6 +100,9 @@ namespace GridBattle
                     if (e.Trigger == Trigger.OnFire && d.Cooldown == 0) P("OnFire effect but no cooldown");
                     if (e.Trigger == Trigger.OnLowHP && (e.Threshold <= 0 || e.Threshold >= 1)) P("OnLowHP needs threshold in (0,1)");
                     if (e.Trigger == Trigger.OnAllyTrigger && !e.TriggerTag.HasValue && !e.TriggerTag2.HasValue) P("OnAllyTrigger needs a trigger tag");
+                    if (e.Target == Target.TriggerItem && e.Trigger != Trigger.OnEnemyFire) P("TriggerItem target needs trigger OnEnemyFire");
+                    if (e.Target == Target.TriggerItem && !e.Action.IsItemAction) P("TriggerItem target needs an item action (haste/slow/freeze/charge)");
+                    if (e.Action.Pierce && e.Action.Type != ActionType.Damage) P("Pierce only applies to Damage");
                 }
             }
             return problems;

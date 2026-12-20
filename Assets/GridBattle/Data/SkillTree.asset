@@ -32,7 +32,7 @@ MonoBehaviour:
     costs: 010000000100000001000000
     effect: 2
     values: 010000000200000003000000
-    description: Shield and Armor items give +{0} shield.
+    description: Shield and Armour items give +{0} shield.
     condition: 0
     conditionCount: 0
     requires:
@@ -45,7 +45,7 @@ MonoBehaviour:
     costs: 010000000100000001000000
     effect: 3
     values: 010000000200000003000000
-    description: Natural weapons deal +{0} damage.
+    description: Nature weapons deal +{0} damage.
     condition: 0
     conditionCount: 0
     requires:
@@ -58,7 +58,7 @@ MonoBehaviour:
     costs: 020000000200000002000000
     effect: 4
     values: 320000004b00000064000000
-    description: With exactly one Blade, it deals +{0}% damage.
+    description: With exactly one Slashing weapon, it deals +{0}% damage.
     condition: 0
     conditionCount: 0
     requires:
@@ -71,7 +71,7 @@ MonoBehaviour:
     costs: 020000000200000002000000
     effect: 6
     values: 0a000000140000001e000000
-    description: Blades get +{0}% crit chance.
+    description: Slashing weapons get +{0}% crit chance.
     condition: 0
     conditionCount: 0
     requires:
@@ -112,7 +112,7 @@ MonoBehaviour:
     costs: 020000000200000002000000
     effect: 8
     values: 010000000200000003000000
-    description: Blades deal +{0} damage.
+    description: Slashing weapons deal +{0} damage.
     condition: 0
     conditionCount: 0
     requires:
@@ -138,7 +138,7 @@ MonoBehaviour:
     costs: 0200000002000000
     effect: 10
     values: 0100000002000000
-    description: Every weapon deals +{0} damage for each Natural item on your grid.
+    description: Every weapon deals +{0} damage for each Nature item on your grid.
     condition: 1
     conditionCount: 3
     requires:
@@ -151,7 +151,7 @@ MonoBehaviour:
     costs: 020000000200000002000000
     effect: 15
     values: 320000004b00000064000000
-    description: Shield and Armor items next to another Shield or Armor item give +{0}% shield.
+    description: Shield and Armour items next to another Shield or Armour item give +{0}% shield.
     condition: 5
     conditionCount: 3
     requires:
@@ -164,7 +164,7 @@ MonoBehaviour:
     costs: 0200000002000000
     effect: 14
     values: 0100000002000000
-    description: Blades apply {0} Bleed when they fire.
+    description: Slashing weapons apply {0} Bleed when they fire.
     condition: 0
     conditionCount: 0
     requires:
@@ -191,7 +191,7 @@ MonoBehaviour:
     costs: 03000000
     effect: 11
     values: e8030000
-    description: While you have no Natural or Magic items, each non-weapon item that
+    description: While you have no Nature or Elemental items, each non-weapon item that
       fires charges a random weapon {0}.
     condition: 0
     conditionCount: 0
@@ -205,7 +205,7 @@ MonoBehaviour:
     costs: 03000000
     effect: 13
     values: 01000000
-    description: Natural weapons deal extra damage equal to the enemy's Bleed.
+    description: Nature weapons deal extra damage equal to the enemy's Bleed.
     condition: 0
     conditionCount: 0
     requires:
@@ -219,7 +219,7 @@ MonoBehaviour:
     costs: 03000000
     effect: 12
     values: f4010000
-    description: When a Blade fires, adjacent Blades are hasted for {0}.
+    description: When a Slashing weapon fires, adjacent Slashing weapons are hasted for {0}.
     condition: 3
     conditionCount: 2
     requires:

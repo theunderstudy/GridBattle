@@ -28,13 +28,17 @@ namespace GridBattle.Tests
         }
 
         [Test]
-        public void TheStartingKitHasTheLevelOneShieldAndBladeTalents()
+        public void ThePilgrimsKitHasAShieldButNoBlade()
         {
+            // The staff is Blunt: a weapon, but not a Blade.
             var kit = new ItemGrid(3, 3, MetaData.DefaultStartGrid);
-            CollectionAssert.AreEqual(new[] { "has_shield", "has_sword" }, Active(kit, 1));
-            // At level 2, Sword and Board turns on: one Blade, one Shield, nothing else.
-            CollectionAssert.AreEqual(new[] { "has_shield", "has_sword", "sword_and_board" }, Active(kit, 2));
-            var locked = S(kit, 1, "sword_and_board");
+            CollectionAssert.AreEqual(new[] { "has_shield" }, Active(kit, 1));
+            CollectionAssert.AreEqual(new[] { "has_shield" }, Active(kit, 3));
+            // A gladius and buckler: the level-one Shield and Blade talents, then Sword and Board at level 2.
+            var sword = G(3, ("legion_gladius", 0, 0), ("pilgrims_buckler", 1, 0));
+            CollectionAssert.AreEqual(new[] { "has_shield", "has_sword" }, Active(sword, 1));
+            CollectionAssert.AreEqual(new[] { "has_shield", "has_sword", "sword_and_board" }, Active(sword, 2));
+            var locked = S(sword, 1, "sword_and_board");
             Assert.IsFalse(locked.Unlocked);
             StringAssert.Contains("Camp Level 2", locked.Reason);
         }
@@ -42,15 +46,15 @@ namespace GridBattle.Tests
         [Test]
         public void SwappingItemsSwitchesTalents()
         {
-            // Sword and Board stops once a second Weapon goes in; Versatile starts (two weapon types).
-            var g = G(3, ("iron_sword", 0, 0), ("buckler", 1, 0), ("shortbow", 2, 0));
+            // Sword and Board stops once a second weapon goes in; Versatile starts (two weapon types).
+            var g = G(3, ("legion_gladius", 0, 0), ("pilgrims_buckler", 1, 0), ("hunters_bow", 2, 0));
             CollectionAssert.AreEqual(new[] { "has_shield", "has_sword", "two_types" }, Active(g, 2));
             StringAssert.Contains("exactly one Weapon", S(g, 2, "sword_and_board").Reason);
-            // Lone Blade: just the sword, no shield.
-            CollectionAssert.AreEqual(new[] { "has_sword", "lone_blade" }, Active(G(3, ("iron_sword", 0, 0)), 3));
+            // Lone Blade: just the gladius, no shield.
+            CollectionAssert.AreEqual(new[] { "has_sword", "lone_blade" }, Active(G(3, ("legion_gladius", 0, 0)), 3));
             // No weapons with a shield, then three shields.
-            CollectionAssert.AreEqual(new[] { "has_shield", "no_weapons" }, Active(G(3, ("buckler", 0, 0)), 3));
-            var three = G(3, ("buckler", 0, 0), ("buckler", 1, 0), ("buckler", 2, 0));
+            CollectionAssert.AreEqual(new[] { "has_shield", "no_weapons" }, Active(G(3, ("pilgrims_buckler", 0, 0)), 3));
+            var three = G(3, ("pilgrims_buckler", 0, 0), ("pilgrims_buckler", 1, 0), ("pilgrims_buckler", 2, 0));
             CollectionAssert.AreEqual(new[] { "has_shield", "no_weapons", "three_shields" }, Active(three, 3));
             Assert.IsFalse(S(three, 2, "three_shields").Active, "level 3 talent");
         }
@@ -58,42 +62,45 @@ namespace GridBattle.Tests
         [Test]
         public void ParentsMustHoldToo()
         {
-            // Three shields plus a sword: Three Shields needs No Weapons.
-            var g = G(4, ("buckler", 0, 0), ("buckler", 1, 0), ("buckler", 2, 0), ("iron_sword", 3, 0));
+            // Three shields plus a gladius: Three Shields needs No Weapons.
+            var g = G(4, ("pilgrims_buckler", 0, 0), ("pilgrims_buckler", 1, 0), ("pilgrims_buckler", 2, 0), ("legion_gladius", 3, 0));
             var s = S(g, 3, "three_shields");
             Assert.IsFalse(s.Active);
             StringAssert.Contains("No Weapons", s.Reason);
-            // Wide Blade needs Lone Blade: a Greataxe with a shield isn't enough.
-            Assert.IsTrue(S(G(3, ("greataxe", 0, 0)), 3, "wide_blade").Active);
-            Assert.IsFalse(S(G(3, ("greataxe", 0, 0), ("buckler", 2, 0)), 3, "wide_blade").Active);
+            // Wide Blade needs a Blade two tiles wide: no Inferno blade is, so it stays off for a lone gladius.
+            var wide = S(G(3, ("legion_gladius", 0, 0)), 3, "wide_blade");
+            Assert.IsFalse(wide.Active);
+            StringAssert.Contains("2 tiles wide", wide.Reason);
+            Assert.IsTrue(S(G(3, ("legion_gladius", 0, 0)), 3, "lone_blade").Active);
+            Assert.IsFalse(S(G(3, ("legion_gladius", 0, 0), ("pilgrims_buckler", 2, 0)), 3, "lone_blade").Active);
         }
 
         [Test]
         public void AdjacentBladesAndWeaponTypes()
         {
-            Assert.IsTrue(S(G(3, ("dagger", 0, 0), ("dagger", 1, 0)), 2, "two_blades").Active);
-            Assert.IsFalse(S(G(3, ("dagger", 0, 0), ("dagger", 2, 0)), 2, "two_blades").Active, "a gap between them");
-            Assert.IsTrue(S(G(3, ("dagger", 0, 0), ("dagger", 1, 0), ("dagger", 2, 0)), 3, "three_blades").Active);
-            // Blade, Ranged and a Spear (Melee) touching: Arsenal.
-            var mix = G(3, ("dagger", 0, 0), ("shortbow", 1, 0), ("spear", 2, 0));
-            Assert.AreEqual(new[] { "Blade", "Ranged", "Melee", "Natural" },
-                new[] { "dagger", "shortbow", "spear", "oaken_club" }.Select(id => Loadout.WeaponType(Items.Lookup(id))).ToArray());
+            Assert.IsTrue(S(G(3, ("leopard_claw", 0, 0), ("leopard_claw", 1, 0)), 2, "two_blades").Active);
+            Assert.IsFalse(S(G(3, ("leopard_claw", 0, 0), ("leopard_claw", 2, 0)), 2, "two_blades").Active, "a gap between them");
+            Assert.IsTrue(S(G(3, ("leopard_claw", 0, 0), ("leopard_claw", 1, 0), ("leopard_claw", 2, 0)), 3, "three_blades").Active);
+            // Slashing, Ranged and Piercing touching: Arsenal.
+            var mix = G(3, ("leopard_claw", 0, 0), ("hunters_bow", 1, 0), ("lions_fang", 2, 0));
+            Assert.AreEqual(new[] { "Slashing", "Ranged", "Piercing", "Blunt", "Elemental", "Divine" },
+                new[] { "leopard_claw", "hunters_bow", "lions_fang", "pilgrims_staff", "pitch_of_malebolge", "ray_of_the_empyrean" }.Select(id => Loadout.WeaponType(Items.Lookup(id))).ToArray());
             Assert.IsTrue(S(mix, 2, "three_types").Active);
-            Assert.IsFalse(S(G(3, ("dagger", 0, 0), ("shortbow", 2, 0)), 2, "three_types").Active, "only two types");
+            Assert.IsFalse(S(G(3, ("leopard_claw", 0, 0), ("hunters_bow", 2, 0)), 2, "three_types").Active, "only two types");
         }
 
         [Test]
         public void ActiveTalentsChangeTheBattle()
         {
-            // Starting kit at Camp Level 2: sword 8 + 1 (Has a Blade) + 2 (Sword and Board); buckler 4 + 1 shield and 2 bash damage.
-            var a = Fighter("A", 100, ("iron_sword", 0, 0), ("buckler", 1, 0));
+            // Gladius and buckler at Camp Level 2: gladius 8 + 1 (Has a Blade) + 2 (Sword and Board); buckler 10 + 1 shield and 2 bash damage.
+            var a = Fighter("A", 100, ("legion_gladius", 0, 0), ("pilgrims_buckler", 1, 0));
             var none = Battle.Preview(a, Items.Lookup);
             a.TalentLevel = 2;
             var p = Battle.Preview(a, Items.Lookup);
             Assert.AreEqual(none.Items[0].BonusDamage + 3, p.Items[0].BonusDamage);
             var r = Fight(a, Dummy(), 1);
             Assert.IsTrue(r.Events.Any(e => e.Type == SimEventType.Damage && e.Side == 1 && e.Amount == 2), "the buckler bashes for 2");
-            Assert.IsTrue(r.Events.Any(e => e.Type == SimEventType.Shield && e.Side == 0 && e.Amount == 5), "the buckler gives 4 + 1 shield");
+            Assert.IsTrue(r.Events.Any(e => e.Type == SimEventType.Shield && e.Side == 0 && e.Amount == 11), "the buckler gives 10 + 1 shield");
             // Enemies never get talents.
             Assert.IsFalse(Talents.ForBattle(a.Grid, 0, Items.Lookup).Any);
         }
@@ -101,7 +108,7 @@ namespace GridBattle.Tests
         [Test]
         public void PairedBladesBleed()
         {
-            var a = FighterW("A", 100, 3, ("dagger", 0, 0), ("dagger", 1, 0));
+            var a = FighterW("A", 100, 3, ("leopard_claw", 0, 0), ("leopard_claw", 1, 0));
             a.TalentLevel = 2;
             var r = Fight(a, Dummy(), 1);
             Assert.IsTrue(r.Events.Any(e => e.Type == SimEventType.Damage && e.Side == 1 && e.Kind == DamageKind.Bleed));

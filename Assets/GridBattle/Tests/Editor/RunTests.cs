@@ -12,8 +12,8 @@ namespace GridBattle.Tests
             var run = Run.New(11);
             run.board.grid = new ItemGrid(3, 3, new[]
             {
-                new PlacedItem("greataxe", 0, 0), new PlacedItem("ring_of_haste", 2, 0),
-                new PlacedItem("whetstone", 2, 1), new PlacedItem("healing_potion", 2, 2),
+                new PlacedItem("chirons_longbow", 0, 0), new PlacedItem("infernal_gale", 2, 0),
+                new PlacedItem("whetstone", 2, 1), new PlacedItem("beatrices_veil", 0, 2),
             });
             run.hp = 1000;
             run.baseMaxHp = 1000;
@@ -21,42 +21,59 @@ namespace GridBattle.Tests
             return run;
         }
 
+        private static int StepOf(NodeType type, int nth = 0) =>
+            Enumerable.Range(0, Run.StepsPerAct).Where(s => Run.Act1Steps[s].Types.Contains(type)).Skip(nth).First();
+
         [Test]
-        public void MapHasThreeActsOfSevenStepsEndingInBoss()
+        public void TheMapIsOneActThatDescendsToLucifer()
         {
             var run = Run.New(5);
-            Assert.AreEqual(Run.Acts * Run.StepsPerAct, run.map.Count);
-            for (int a = 0; a < Run.Acts; a++)
+            Assert.AreEqual(1, Run.Acts);
+            Assert.AreEqual(Run.StepsPerAct, run.map.Count);
+            var last = run.map[run.map.Count - 1];
+            Assert.AreEqual(1, last.choices.Count);
+            Assert.AreEqual(NodeType.Boss, last.choices[0].type);
+            Assert.AreEqual("lucifer", last.choices[0].enemyId);
+            for (int s = 0; s < Run.StepsPerAct; s++)
             {
-                var last = run.map[a * Run.StepsPerAct + Run.StepsPerAct - 1];
-                Assert.AreEqual(1, last.choices.Count);
-                Assert.AreEqual(NodeType.Boss, last.choices[0].type);
-                for (int s = 0; s < Run.StepsPerAct; s++)
-                    foreach (var n in run.map[a * Run.StepsPerAct + s].choices.Where(c => c.HasEnemy))
-                        CollectionAssert.Contains(Enemies.Get(n.enemyId).Acts, a + 1);
+                CollectionAssert.AreEqual(Run.Act1Steps[s].Types, run.map[s].choices.Select(c => c.type), $"step {s}");
+                foreach (var n in run.map[s].choices.Where(c => c.HasEnemy))
+                    Assert.AreEqual(Run.Act1Steps[s].Circle, Enemies.Get(n.enemyId).Circle, $"{n.enemyId} at step {s}");
             }
         }
 
         [Test]
-        public void Act1HasNoRestOrMerchantBeforeThePreEliteMerchant()
+        public void MerchantsSitInLimboGreedAndOnTheFrozenLake()
         {
-            for (uint seed = 1; seed <= 50; seed++)
-            {
-                var map = Run.New(seed).map;
-                for (int step = 0; step < 4; step++)
-                    Assert.IsTrue(map[step].choices.All(c => c.HasEnemy), $"seed {seed} step {step}");
-                Assert.AreEqual(NodeType.Shop, map[4].choices.Single().type);
-            }
+            var labels = Run.Act1Steps.Where(t => t.Types.Contains(NodeType.Shop)).Select(t => t.Label).ToList();
+            CollectionAssert.AreEqual(new[] { "Limbo · The Noble Castle", "Circle IV · Greed", "The Frozen Lake" }, labels);
+            Assert.IsTrue(Run.Act1Steps[StepOf(NodeType.Rest)].Types.Contains(NodeType.Shop), "Greed offers a rest beside its merchant");
+            Assert.AreEqual(Run.StepsPerAct - 2, StepOf(NodeType.Shop, 2), "the last merchant is the step before Lucifer");
+            Assert.AreEqual(0, Run.CircleOf(1, 0));
+            Assert.AreEqual(9, Run.CircleOf(1, Run.StepsPerAct - 1));
         }
 
         [Test]
-        public void MapLayoutVariesBetweenRuns()
+        public void TheDarkWoodOpensWithTwoOfTheThreeBeasts()
+        {
+            var beasts = new[] { "leopard", "lion", "she_wolf" };
+            var seen = new HashSet<string>();
+            for (uint seed = 1; seed <= 30; seed++)
+            {
+                var first = Run.New(seed).map[0];
+                Assert.AreEqual(2, first.choices.Count);
+                foreach (var c in first.choices) { CollectionAssert.Contains(beasts, c.enemyId); seen.Add(c.enemyId); }
+                Assert.AreNotEqual(first.choices[0].enemyId, first.choices[1].enemyId);
+            }
+            Assert.AreEqual(3, seen.Count, "every beast turns up");
+        }
+
+        [Test]
+        public void MapEnemiesVaryBetweenRuns()
         {
             string Layout(uint seed) => string.Join("|", Run.New(seed).map.Select(s => string.Join(",", s.choices.Select(c => c.enemyId ?? c.type.ToString()))));
             var layouts = Enumerable.Range(1, 20).Select(i => Layout((uint)i)).Distinct().Count();
-            Assert.Greater(layouts, 15);
-            var rowSizes = Enumerable.Range(1, 20).SelectMany(i => Run.New((uint)i).map.Take(4).Skip(1).Select(s => s.choices.Count)).Distinct().ToList();
-            CollectionAssert.IsSubsetOf(new[] { 2, 3 }, rowSizes);
+            Assert.Greater(layouts, 10);
         }
 
         [Test]
@@ -83,87 +100,21 @@ namespace GridBattle.Tests
         }
 
         [Test]
-        public void AConsumableThatFiresIsUsedUpForTheRestOfTheRun()
-        {
-            // Just above 40% HP: the first hit drops below it and the Healing Potion fires.
-            var run = Winnable(out var node);
-            run.hp = 401;
-            var r = Run.ResolveFight(run, node, Items.Lookup, Items.All, false);
-            Assert.AreEqual(0, r.Result.Winner);
-            CollectionAssert.AreEqual(new[] { "Healing Potion" }, r.Run.lastConsumed);
-            Assert.IsFalse(r.Run.board.grid.items.Any(p => p.defId == "healing_potion"), "used up");
-            Assert.AreEqual(3, r.Run.board.grid.items.Count, "the other items stay");
-            Assert.IsTrue(run.board.grid.items.Any(p => p.defId == "healing_potion"), "input state must not be mutated");
-
-            // Not triggered (full HP): kept.
-            var full = Winnable(out var node2);
-            var r2 = Run.ResolveFight(full, node2, Items.Lookup, Items.All, false);
-            CollectionAssert.IsEmpty(r2.Run.lastConsumed);
-            Assert.IsTrue(r2.Run.board.grid.items.Any(p => p.defId == "healing_potion"));
-        }
-
-        [Test]
-        public void EnemyHpRisesThroughEveryAct()
+        public void EnemyHpRisesThroughTheDescent()
         {
             var run = Run.New(3);
-            int At(int act, int step, EnemyTier t) { run.act = act; run.step = step; return Run.EnemyHp(run, t); }
-            Assert.AreEqual(30, At(1, 0, EnemyTier.Normal));
-            Assert.AreEqual(90, At(1, 7, EnemyTier.Boss));
-            Assert.AreEqual(65, At(1, 5, EnemyTier.Elite), "elites keep their old HP after the merchant moved ahead of them");
-            Assert.AreEqual(65, At(2, 0, EnemyTier.Normal));
-            Assert.AreEqual(100, At(3, 0, EnemyTier.Normal));
-            Assert.AreEqual(195, At(3, 7, EnemyTier.Boss));
-        }
-
-        [Test]
-        public void EachActEndsWithMerchantThenElitesThenRestThenBoss()
-        {
-            var map = Run.New(7).map;
-            for (int act = 0; act < Run.Acts; act++)
-            {
-                var steps = map.Skip(act * Run.StepsPerAct).Take(Run.StepsPerAct).ToList();
-                CollectionAssert.AreEqual(new[] { NodeType.Shop }, steps[4].choices.Select(c => c.type));
-                CollectionAssert.AreEqual(new[] { NodeType.Elite, NodeType.Elite }, steps[5].choices.Select(c => c.type));
-                CollectionAssert.AreEqual(new[] { NodeType.Rest }, steps[6].choices.Select(c => c.type));
-                CollectionAssert.AreEqual(new[] { NodeType.Boss }, steps[7].choices.Select(c => c.type));
-                // The single merchant reaches either elite, and either elite reaches the rest site.
-                Assert.IsTrue(Run.Connected(0, 1, 0, 2) && Run.Connected(0, 1, 1, 2));
-                Assert.IsTrue(Run.Connected(0, 2, 0, 1) && Run.Connected(1, 2, 0, 1));
-            }
-        }
-
-        [Test]
-        public void Acts2And3HideTheirThirdEliteAmongTheNormalFights()
-        {
-            Assert.IsTrue(Enemies.Get("mounted_bandit").Tier == EnemyTier.Elite && Enemies.Get("mounted_bandit").Acts.Contains(2));
-            Assert.IsTrue(Enemies.Get("siege_crew").Tier == EnemyTier.Elite && Enemies.Get("siege_crew").Acts.Contains(3));
-            var seen = new HashSet<string>();
-            for (uint seed = 1; seed <= 30; seed++)
-            {
-                var map = Run.New(seed).map;
-                for (int act = 1; act <= Run.Acts; act++)
-                {
-                    var steps = map.Skip((act - 1) * Run.StepsPerAct).Take(Run.StepsPerAct).ToList();
-                    var optional = steps.Take(4).SelectMany(s => s.choices).Where(c => c.type == NodeType.Elite).ToList();
-                    if (act == 1) { Assert.IsEmpty(optional, "Act 1 has only its two elites"); continue; }
-                    Assert.AreEqual(1, optional.Count, $"seed {seed} act {act}: one optional elite");
-                    int row = steps.FindIndex(s => s.choices.Contains(optional[0]));
-                    Assert.That(row, Is.InRange(1, 3));
-                    Assert.That(steps[row].choices.Count, Is.GreaterThanOrEqualTo(2), "it is an option, not forced");
-                    // The forced elite row offers the other two.
-                    var forced = steps[5].choices.Select(c => c.enemyId).ToList();
-                    CollectionAssert.DoesNotContain(forced, optional[0].enemyId);
-                    Assert.AreEqual(2, forced.Distinct().Count());
-                    seen.Add(optional[0].enemyId);
-                }
-            }
-            Assert.That(seen, Has.Member("mounted_bandit").And.Member("siege_crew"), "any of the three can be the optional one");
+            int At(int step, EnemyTier t) { run.act = 1; run.step = step; return Run.EnemyHp(run, t); }
+            Assert.AreEqual(30, At(0, EnemyTier.Normal));
+            Assert.AreEqual(35, At(1, EnemyTier.Normal));
+            Assert.AreEqual(85, At(7, EnemyTier.Elite), "the Furies: (30 + 35) × 1.3");
+            Assert.AreEqual(14, Run.StepsPerAct);
+            Assert.AreEqual(143, At(Run.StepsPerAct - 1, EnemyTier.Boss), "Lucifer: (30 + 65) × 1.5, rounded");
         }
 
         [Test]
         public void EnemiesStartAtFullHpIncludingItemBonusesButThePlayerDoesNot()
         {
-            var grid = new ItemGrid(3, 3, new[] { new PlacedItem("amulet_of_vigor", 0, 0) });
+            var grid = new ItemGrid(3, 3, new[] { new PlacedItem("she_wolf_hide", 0, 0) });
             var enemy = new FighterInput { Name = "E", Hp = 50, BaseMaxHp = 50, StartFull = true, Grid = grid };
             var player = new FighterInput { Name = "P", Hp = 50, BaseMaxHp = 50, Grid = grid };
             var b = new Battle(player, enemy, new BattleOptions { Seed = 1, GetDef = Items.Lookup });
@@ -178,13 +129,12 @@ namespace GridBattle.Tests
         }
 
         [Test]
-        public void GoldPerWinIsCutByAboutAThird()
+        public void GoldPerWinScalesWithTier()
         {
-            Assert.AreEqual(3, Run.GoldForWin(EnemyTier.Normal, 1));
-            Assert.AreEqual(5, Run.GoldForWin(EnemyTier.Elite, 1));
-            Assert.AreEqual(7, Run.GoldForWin(EnemyTier.Boss, 1));
-            Assert.AreEqual(5, Run.GoldForWin(EnemyTier.Normal, 3));
-            Assert.AreEqual(9, Run.GoldForWin(EnemyTier.Boss, 3));
+            Assert.AreEqual(4, Run.GoldForWin(EnemyTier.Normal, 1));
+            Assert.AreEqual(7, Run.GoldForWin(EnemyTier.Elite, 1));
+            Assert.AreEqual(10, Run.GoldForWin(EnemyTier.Boss, 1));
+            Assert.AreEqual(5, Run.GoldForWin(EnemyTier.Normal, 2));
         }
 
         [Test]
@@ -195,18 +145,13 @@ namespace GridBattle.Tests
             Assert.AreEqual(0, r.Result.Winner);
             Assert.AreEqual(RunPhase.Loot, r.Run.phase);
             Assert.AreEqual(Loot.Offers, r.Run.loot.Count);
-            Assert.AreEqual(2, Loot.Offers, "two rewards to choose from");
+            Assert.AreEqual(3, Loot.Offers, "three rewards to choose from");
             Assert.AreEqual(1, r.Run.step);
             Assert.AreEqual(1, r.Run.stats.fightsWon);
             int taken = 1000 - Math.Max(1, r.Result.Final[0].Hp);
-            Assert.AreEqual(1000 - taken, r.Run.hp, "no heal after a win without Field Medic");
+            Assert.AreEqual(Math.Min(1000, 1000 - taken + 100), r.Run.hp, "a win heals 10% of max HP");
             Assert.AreEqual(1000, run.hp, "input state must not be mutated");
-
-            // With Field Medic's post-win heal (10% here) the win heals.
-            var medic = run.Clone();
-            medic.mods.postWinHeal = 0.1;
-            var healed = Run.ResolveFight(medic, node, Items.Lookup, Items.All, false);
-            Assert.AreEqual(Math.Min(1000, 1000 - taken + 100), healed.Run.hp);
+            Assert.AreEqual(Run.StartGold + Run.GoldForWin(EnemyTier.Normal, 1), r.Run.gold);
         }
 
         [Test]
@@ -226,12 +171,11 @@ namespace GridBattle.Tests
         {
             var run = Winnable(out var node);
             var after = Run.ResolveFight(run, node, Items.Lookup, Items.All, false).Run;
-            after.loot[0] = new LootOffer { defId = "lucky_charm" };
-            after.board.grid.items.RemoveAll(p => p.defId == "healing_potion");
+            after.loot[0] = new LootOffer { defId = "centurion_helm" };
             var t = Run.TakeLoot(after, 0, Items.Lookup).Value;
             Assert.AreEqual(RunPhase.Map, t.run.phase);
             Assert.AreEqual(ContainerId.Grid, t.where.Container);
-            Assert.AreEqual("lucky_charm", t.run.board.grid.items[t.where.Index].defId);
+            Assert.AreEqual("centurion_helm", t.run.board.grid.items[t.where.Index].defId);
         }
 
         [Test]
@@ -239,10 +183,10 @@ namespace GridBattle.Tests
         {
             var run = Winnable(out var node);
             var after = Run.ResolveFight(run, node, Items.Lookup, Items.All, false).Run;
-            after.loot[0] = new LootOffer { defId = "dagger" };
+            after.loot[0] = new LootOffer { defId = "legion_gladius" };
             var t = Run.TakeLoot(after, 0, Items.Lookup).Value;
             Assert.AreEqual(ContainerId.Bench, t.where.Container);
-            Assert.AreEqual("dagger", t.run.board.bench.items[t.where.Index].defId);
+            Assert.AreEqual("legion_gladius", t.run.board.bench.items[t.where.Index].defId);
         }
 
         [Test]
@@ -250,11 +194,11 @@ namespace GridBattle.Tests
         {
             var run = Winnable(out var node);
             var after = Run.ResolveFight(run, node, Items.Lookup, Items.All, false).Run;
-            after.loot[0] = new LootOffer { defId = "dagger" };
-            Assert.IsNull(Run.TakeLootAt(after, 0, ContainerId.Grid, 0, 0, Items.Lookup), "occupied by the greataxe");
+            after.loot[0] = new LootOffer { defId = "leopard_claw" };
+            Assert.IsNull(Run.TakeLootAt(after, 0, ContainerId.Grid, 0, 0, Items.Lookup), "occupied by the longbow");
             var t = Run.TakeLootAt(after, 0, ContainerId.Bench, 2, 1, Items.Lookup).Value;
             var placed = t.run.board.bench.items[t.where.Index];
-            Assert.AreEqual(("dagger", 2, 1), (placed.defId, placed.x, placed.y));
+            Assert.AreEqual(("leopard_claw", 2, 1), (placed.defId, placed.x, placed.y));
         }
 
         [Test]
@@ -269,19 +213,24 @@ namespace GridBattle.Tests
         }
 
         [Test]
-        public void WinningAct1EliteGrowsGrid()
+        public void BeatingHeresyGrowsTheGrid()
         {
             var run = Winnable(out _);
-            run.step = 5;
-            var node = Run.CurrentStep(run).choices[0];
-            Assert.AreEqual(NodeType.Elite, node.type);
+            run.step = StepOf(NodeType.Elite);
+            Assert.AreEqual("Circle VI · Heresy", Run.StepLabel(run));
+            var node = Run.CurrentStep(run).choices[1];
+            Assert.AreEqual(NodeType.Fight, node.type, "the normal fight grows the grid just as the elite does");
             var r = Run.ResolveFight(run, node, Items.Lookup, Items.All, false);
+            Assert.AreEqual(0, r.Result.Winner, "the Heretic should fall to a 1000 HP longbow");
             Assert.IsTrue(r.Grew);
             Assert.AreEqual(RunPhase.Loot, r.Run.phase);
             Assert.AreEqual(4, r.Run.board.grid.width);
             Assert.AreEqual(run.baseMaxHp + Run.GrowthMaxHp, r.Run.baseMaxHp);
             // Grows to the right: existing items keep their columns.
             Assert.AreEqual(run.board.grid.items[0].x, r.Run.board.grid.items[0].x);
+            // A fight that isn't on a growth row doesn't grow.
+            var plain = Winnable(out var first);
+            Assert.IsFalse(Run.ResolveFight(plain, first, Items.Lookup, Items.All, false).Grew);
         }
 
         [Test]
@@ -289,11 +238,11 @@ namespace GridBattle.Tests
         {
             var run = Run.New(1);
             run.hp = 50;
-            run.step = 2;
-            Assert.AreEqual(88, Run.Rest(run, Items.Lookup).hp, "30% of 125 Max HP, rounded");
-            Assert.AreEqual(3, Run.Rest(run, Items.Lookup).step);
+            run.step = StepOf(NodeType.Rest);
+            Assert.AreEqual(50 + 32, Run.Rest(run, Items.Lookup).hp, "30% of 105 Max HP (the laurel adds 5), rounded");
+            Assert.AreEqual(run.step + 1, Run.Rest(run, Items.Lookup).step);
             run.hp = Run.BaseMaxHp - 5;
-            Assert.AreEqual(Run.BaseMaxHp, Run.Rest(run, Items.Lookup).hp);
+            Assert.AreEqual(Run.BaseMaxHp + 5, Run.Rest(run, Items.Lookup).hp);
         }
 
         [Test]
@@ -312,7 +261,7 @@ namespace GridBattle.Tests
         {
             var run = Run.New(9);
             run.gold = 100;
-            run.step = 4; // guaranteed shop
+            run.step = StepOf(NodeType.Shop);
             var node = Run.CurrentStep(run).choices[0];
             var shop = Run.EnterShop(run, node, Items.All, Items.Lookup);
             Assert.AreEqual(RunPhase.Shop, shop.phase);
@@ -325,19 +274,41 @@ namespace GridBattle.Tests
             Assert.Greater(sold.gold, bought.Run.gold);
             var left = Run.LeaveShop(sold);
             Assert.AreEqual(RunPhase.Map, left.phase);
-            Assert.AreEqual(5, left.step);
+            Assert.AreEqual(run.step + 1, left.step);
+        }
+
+        [Test]
+        public void TheLimboMerchantAlwaysSellsTheLightOfTheNobleCastle()
+        {
+            for (uint seed = 1; seed <= 10; seed++)
+            {
+                var run = Run.New(seed);
+                run.step = StepOf(NodeType.Shop);
+                var shop = Run.EnterShop(run, Run.CurrentStep(run).choices[0], Items.All, Items.Lookup).shop;
+                Assert.AreEqual("light_of_the_noble_castle", shop.items[0].defId, $"seed {seed}");
+                CollectionAssert.AllItemsAreUnique(shop.items.Select(i => i.defId));
+                foreach (var i in shop.items.Skip(1)) Assert.LessOrEqual(Items.Get(i.defId).MinCircle, 2, $"seed {seed}: {i.defId} is too deep for Limbo's band");
+                // The Greed merchant doesn't sell Limbo's special.
+                var greed = Run.New(seed);
+                greed.step = StepOf(NodeType.Shop, 1);
+                var shop2 = Run.EnterShop(greed, Run.CurrentStep(greed).choices.First(c => c.type == NodeType.Shop), Items.All, Items.Lookup).shop;
+                Assert.IsFalse(shop2.items.Any(i => i.defId == "light_of_the_noble_castle"), $"seed {seed}");
+                Assert.IsFalse(shop2.items.Any(i => Items.Get(i.defId).IsExclusive), $"seed {seed}: exclusives aren't sold");
+            }
         }
 
         [Test]
         public void LaterFightsArePreviewedAtTheGridWidthYoullHaveThen()
         {
             var run = Run.New(5);
-            Assert.AreEqual(3, Run.AsOf(run, 1, 5).board.grid.width, "Act 1 elite: not grown yet");
-            Assert.AreEqual(4, Run.AsOf(run, 1, 7).board.grid.width, "Act 1 boss: after the elite");
-            Assert.AreEqual(5, Run.AsOf(run, 2, 0).board.grid.width);
-            Assert.AreEqual(6, Run.AsOf(run, 3, 3).board.grid.width);
-            var node = run.map[Run.StepsPerAct].choices[0];
-            var enemy = Run.EnemyFor(Run.AsOf(run, 2, 0), node, Items.Lookup);
+            int heresy = StepOf(NodeType.Elite), abyss = StepOf(NodeType.Elite, 1);
+            Assert.AreEqual(3, Run.AsOf(run, 1, heresy).board.grid.width, "Heresy: not grown yet");
+            Assert.AreEqual(4, Run.AsOf(run, 1, heresy + 1).board.grid.width, "Violence: after the gate of Dis");
+            Assert.AreEqual(4, Run.AsOf(run, 1, abyss).board.grid.width);
+            Assert.AreEqual(5, Run.AsOf(run, 1, abyss + 1).board.grid.width, "Fraud: after Geryon");
+            Assert.AreEqual(5, Run.AsOf(run, 1, Run.StepsPerAct - 1).board.grid.width);
+            var node = run.map[abyss + 1].choices[0];
+            var enemy = Run.EnemyFor(Run.AsOf(run, 1, abyss + 1), node, Items.Lookup);
             CollectionAssert.AreEqual(Enemies.Get(node.enemyId).Loadouts[5].Select(p => p.defId), enemy.Grid.items.Select(p => p.defId), "handcrafted loadout");
         }
 
@@ -347,14 +318,32 @@ namespace GridBattle.Tests
             var run = Run.New(5);
             var node = run.map[0].choices[0];
             var normal = Run.EnemyFor(run, node, Items.Lookup);
-            run.board = Board.Grow(Board.Grow(run.board, false), false); // e.g. Broad Shoulders, then a growth
+            run.board = Board.Grow(Board.Grow(run.board, false), false);
             var wide = Run.EnemyFor(run, node, Items.Lookup);
             Assert.AreEqual(3, wide.Grid.width);
             CollectionAssert.AreEqual(normal.Grid.items.Select(p => p.defId), wide.Grid.items.Select(p => p.defId));
             CollectionAssert.AreEqual(Enemies.Get(node.enemyId).Loadouts[3].Select(p => p.defId), wide.Grid.items.Select(p => p.defId));
-            Assert.AreEqual(4, Run.EnemyWidth(1, EnemyTier.Boss));
-            Assert.AreEqual(5, Run.EnemyWidth(2, EnemyTier.Elite));
-            Assert.AreEqual(6, Run.EnemyWidth(3, EnemyTier.Normal));
+            Assert.AreEqual(3, Run.EnemyWidth(1, 6));
+            Assert.AreEqual(4, Run.EnemyWidth(1, 7));
+            Assert.AreEqual(5, Run.EnemyWidth(1, 8));
+            Assert.AreEqual(5, Run.EnemyWidth(1, 9));
+        }
+
+        [Test]
+        public void BeatingLuciferWinsTheRun()
+        {
+            var run = Run.New(4);
+            run.step = Run.StepsPerAct - 1;
+            run.board = Board.Grow(Board.Grow(run.board, false), false);
+            run.board.grid = new ItemGrid(5, 3, new[] { new PlacedItem("giants_cudgel", 0, 0), new PlacedItem("giants_cudgel", 2, 0) });
+            run.hp = 5000;
+            run.baseMaxHp = 5000;
+            var node = Run.CurrentStep(run).choices[0];
+            Assert.AreEqual("lucifer", node.enemyId);
+            var r = Run.ResolveFight(run, node, Items.Lookup, Items.All, false);
+            Assert.AreEqual(0, r.Result.Winner);
+            Assert.AreEqual(RunPhase.Won, r.Run.phase);
+            Assert.AreEqual(1, r.Run.stats.bossesWon);
         }
     }
 }

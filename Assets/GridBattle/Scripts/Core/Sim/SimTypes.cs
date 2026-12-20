@@ -2,14 +2,79 @@
 // Nothing in GridBattle.Core may reference UnityEngine (enforced by the asmdef).
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace GridBattle
 {
-    /// <summary>Item tags. Append new tags at the end: data assets store them by number.</summary>
-    /// <summary>Item tags. New ones go at the end so saved assets keep their numbers. Melee = a close-range weapon.</summary>
-    public enum Tag { Weapon, Blade, Ranged, Magic, Shield, Jewelry, Potion, Armor, Natural, Melee }
+    /// <summary>
+    /// Item tags (the Inferno set). Four parent categories, each with sub-tags that imply it: Physical (Ranged,
+    /// Blunt, Slashing, Piercing), Elemental (Fire, Ice, Lightning, Nature, Sulphur), Divine (Holy, Demonic, Pure)
+    /// and Defensive (Shield, Armour). An item lists any tags it likes; <see cref="TagRules.HasTag"/> treats a
+    /// sub-tag as carrying its parent. New tags go at the end: data assets store them by number.
+    /// </summary>
+    public enum Tag
+    {
+        Physical, Ranged, Blunt, Slashing, Piercing,
+        Elemental, Fire, Ice, Lightning, Nature, Sulphur,
+        Divine, Holy, Demonic, Pure,
+        Defensive, Shield, Armour,
+    }
+
+    /// <summary>Which tags imply which parents, and what counts as a weapon.</summary>
+    public static class TagRules
+    {
+        /// <summary>The parent categories, in canonical order.</summary>
+        public static readonly Tag[] Parents = { Tag.Physical, Tag.Elemental, Tag.Divine, Tag.Defensive };
+
+        /// <summary>Parent tag implied by a sub-tag; null for a parent tag itself.</summary>
+        public static Tag? ParentOf(Tag t)
+        {
+            switch (t)
+            {
+                case Tag.Ranged: case Tag.Blunt: case Tag.Slashing: case Tag.Piercing: return Tag.Physical;
+                case Tag.Fire: case Tag.Ice: case Tag.Lightning: case Tag.Nature: case Tag.Sulphur: return Tag.Elemental;
+                case Tag.Holy: case Tag.Demonic: case Tag.Pure: return Tag.Divine;
+                case Tag.Shield: case Tag.Armour: return Tag.Defensive;
+                default: return null;
+            }
+        }
+
+        /// <summary>True if the tags list <paramref name="tag"/>, or list a sub-tag whose parent is it.</summary>
+        public static bool HasTag(IEnumerable<Tag> tags, Tag tag)
+        {
+            if (tags == null) return false;
+            foreach (var t in tags)
+                if (t == tag || ParentOf(t) == tag) return true;
+            return false;
+        }
+
+        /// <summary>Parent categories of an item, explicit or implied, in canonical order.</summary>
+        public static List<Tag> ParentsOf(IEnumerable<Tag> tags) => Parents.Where(p => HasTag(tags, p)).ToList();
+
+        /// <summary>Items that can hurt the enemy on their own (what "weapon" used to mean).</summary>
+        public static bool DealsDamage(ItemDef d) =>
+            d.Effects != null && d.Effects.Any(e => e.Trigger != Trigger.Passive && e.Action.Type == ActionType.Damage &&
+                                                   (e.Target == Target.Default || e.Target == Target.Enemy));
+    }
 
     public enum Rarity { Common, Rare, Epic, Legendary }
+
+    /// <summary>Where an item comes from when it isn't in the general table. Stored by number in assets.</summary>
+    public enum Exclusivity
+    {
+        /// <summary>The player's drop table and the merchant (gated by MinCircle).</summary>
+        None,
+        /// <summary>Only on elite boards: drops when you beat them.</summary>
+        Elite,
+        /// <summary>Only on boss boards.</summary>
+        Boss,
+        /// <summary>An event reward (an enemy's ExtraLoot), never rolled.</summary>
+        Event,
+        /// <summary>A glimpse of later acts: the rare teaser slot deep in Hell.</summary>
+        Teaser,
+        /// <summary>Named gear that only drops from the enemies that carry it; never in the player's drop table.</summary>
+        Signature,
+    }
 
     /// <summary>When an effect happens.</summary>
     public enum Trigger
@@ -20,10 +85,11 @@ namespace GridBattle
         OnLowHP,         // owner's HP fell below Threshold (re-arms when HP rises above it)
         Passive,         // static modifier computed once at battle start
         OnAllyTrigger,   // another friendly item with Trigger Tag (or Trigger Tag 2) triggered: fired, battle start, neighbour fired, low HP
+        OnEnemyFire,     // an enemy item fired (Target.TriggerItem is that item)
     }
 
-    /// <summary>Who/what an effect applies to. Default = pick by action type.</summary>
-    public enum Target { Default, Enemy, Self, ThisItem, Adjacent, AllOwn, EnemyRandomItem }
+    /// <summary>Who/what an effect applies to. Default = pick by action type. TriggerItem = the enemy item that just fired (OnEnemyFire).</summary>
+    public enum Target { Default, Enemy, Self, ThisItem, Adjacent, AllOwn, EnemyRandomItem, TriggerItem }
 
     public enum ActionType
     {
@@ -37,9 +103,11 @@ namespace GridBattle
         HealPerBleed,
         /// <summary>Passive: + Amount damage to the targets, which loses 1 each time they fire.</summary>
         FadingBonusDamage,
+        /// <summary>Remove up to Amount of the target's Shield.</summary>
+        Shatter,
     }
 
-    /// <summary>One action. Amount for damage/shield/heal/burn/poison/bonusDamage/maxHp, Ms for
+    /// <summary>One action. Amount for damage/shield/heal/burn/poison/bleed/shatter/bonusDamage/maxHp, Ms for
     /// haste/slow/freeze/charge, Pct for chargeSpeed/crit; GrantOnFire carries a nested action.</summary>
     public sealed class GameAction
     {
@@ -47,10 +115,15 @@ namespace GridBattle
         public int Amount;
         public int Ms;
         public int Pct;
+        /// <summary>Damage only: ignores Shield.</summary>
+        public bool Pierce;
         public GameAction Granted;
         public Target GrantedTarget;
 
         public static GameAction Damage(int n) => new GameAction { Type = ActionType.Damage, Amount = n };
+        /// <summary>Damage that ignores Shield.</summary>
+        public static GameAction PierceDamage(int n) => new GameAction { Type = ActionType.Damage, Amount = n, Pierce = true };
+        public static GameAction Shatter(int n) => new GameAction { Type = ActionType.Shatter, Amount = n };
         public static GameAction Shield(int n) => new GameAction { Type = ActionType.Shield, Amount = n };
         public static GameAction Heal(int n) => new GameAction { Type = ActionType.Heal, Amount = n };
         public static GameAction Burn(int n) => new GameAction { Type = ActionType.Burn, Amount = n };
@@ -80,18 +153,20 @@ namespace GridBattle
         public Trigger Trigger;
         public GameAction Action;
         public Target Target = Target.Default;
-        /// <summary>Restrict item targets to items carrying this tag.</summary>
+        /// <summary>Restrict item targets to items carrying this tag (parents implied).</summary>
         public Tag? TargetTag;
-        /// <summary>Also require this tag on item targets (e.g. Natural + Weapon).</summary>
+        /// <summary>Also require this tag on item targets.</summary>
         public Tag? TargetTag2;
         /// <summary>Condition: source item must be adjacent to an item with this tag.</summary>
         public Tag? AdjacentTag;
-        /// <summary>Leave out item targets carrying this tag (e.g. Melee but not Blade).</summary>
+        /// <summary>Leave out item targets carrying this tag.</summary>
         public Tag? ExcludeTag;
         /// <summary>OnAllyTrigger: the triggering item must have one of these tags.</summary>
         public Tag? TriggerTag, TriggerTag2;
         /// <summary>For OnLowHP: fraction of max HP (0..1).</summary>
         public double Threshold;
+        /// <summary>Item targets must deal damage (skills built in code only; not in data assets).</summary>
+        public bool OnlyWeapons;
     }
 
     public sealed class ItemDef
@@ -109,11 +184,21 @@ namespace GridBattle
         /// <summary>Used up when it fires: removed from the player's grid for the rest of the run.</summary>
         public bool Consumable;
         public int Price;
+        /// <summary>Earliest act it appears in the general table and shops.</summary>
         public int MinAct = 1;
-        public bool BossOnly;
+        /// <summary>In act 1, the earliest circle (0 = the dark wood, 9 = Cocytus) it appears in the general table and shops.</summary>
+        public int MinCircle;
+        /// <summary>Where it comes from when it isn't in the general table.</summary>
+        public Exclusivity Exclusive;
+        /// <summary>Sold by that circle's merchant only (never in loot); -1 = not a merchant special.</summary>
+        public int ShopCircle = -1;
         public string Description;
 
-        public bool HasTag(Tag t) => Array.IndexOf(Tags, t) >= 0;
+        /// <summary>True for the tag itself or any sub-tag that implies it (a Holy item is Divine).</summary>
+        public bool HasTag(Tag t) => TagRules.HasTag(Tags, t);
+        /// <summary>Can hurt the enemy on its own.</summary>
+        public bool DealsDamage => TagRules.DealsDamage(this);
+        public bool IsExclusive => Exclusive != Exclusivity.None;
     }
 
     [Serializable]
@@ -152,7 +237,7 @@ namespace GridBattle
     [Serializable]
     public class FighterBuffs
     {
-        /// <summary>+ flat damage on every Weapon's damage actions.</summary>
+        /// <summary>+ flat damage on every damage-dealing item's damage actions.</summary>
         public int weaponDamage;
         /// <summary>Shield at battle start.</summary>
         public int startShield;
@@ -182,36 +267,37 @@ namespace GridBattle
 
     /// <summary>
     /// Skill tree effects that work inside a battle, already resolved to numbers for the owned tiers.
-    /// Built by <see cref="Skills.ForBattle"/>.
+    /// Built by <see cref="Skills.ForBattle"/>. "Weapon" means an item that deals damage; "Blade" a Slashing
+    /// weapon; "Natural" a Nature item; "Ranged" a Ranged weapon.
     /// </summary>
     public sealed class FighterSkills
     {
         public int MaxHp;
-        /// <summary>+ shield on Shield items' shield actions.</summary>
+        /// <summary>+ shield on Shield and Armour items' shield actions.</summary>
         public int ShieldGain;
-        /// <summary>+ damage on Natural weapons.</summary>
+        /// <summary>+ damage on Nature weapons.</summary>
         public int NaturalDamage;
-        /// <summary>+ damage on Blades.</summary>
+        /// <summary>+ damage on Slashing weapons.</summary>
         public int BladeDamage;
-        /// <summary>Exactly one Blade: it deals this % more damage.</summary>
+        /// <summary>Exactly one Slashing weapon: it deals this % more damage.</summary>
         public int DuelistPct;
-        /// <summary>+ crit % on Blades.</summary>
+        /// <summary>+ crit % on Slashing weapons.</summary>
         public int BladeCritPct;
         /// <summary>Damage dealt back to the attacker when hit while you have shield.</summary>
         public int Thorns;
         /// <summary>A Shield item firing charges adjacent weapons by this many ms.</summary>
         public int ShieldChargeMs;
-        /// <summary>+ damage on every weapon for each Natural item on the grid.</summary>
+        /// <summary>+ damage on every weapon for each Nature item on the grid.</summary>
         public int OverrunPerNatural;
-        /// <summary>Shield items next to another Shield item give this % more shield.</summary>
+        /// <summary>Shield/Armour items next to another Shield/Armour item give this % more shield.</summary>
         public int ShieldWallPct;
-        /// <summary>Blades apply this much Bleed when they fire.</summary>
+        /// <summary>Slashing weapons apply this much Bleed when they fire.</summary>
         public int SerratedBleed;
-        /// <summary>No Natural or Magic items: a non-weapon firing charges a random weapon by this many ms.</summary>
+        /// <summary>No Nature or Elemental items: a non-weapon firing charges a random weapon by this many ms.</summary>
         public int MartialLawMs;
-        /// <summary>Natural weapons deal extra damage equal to the enemy's Bleed.</summary>
+        /// <summary>Nature weapons deal extra damage equal to the enemy's Bleed.</summary>
         public bool CallOfTheWild;
-        /// <summary>A Blade firing hastes adjacent Blades by this many ms.</summary>
+        /// <summary>A Slashing weapon firing hastes adjacent Slashing weapons by this many ms.</summary>
         public int DancingBladesMs;
         /// <summary>Ranged weapons: + charge speed %, + crit %, + damage.</summary>
         public int RangedSpeedPct, RangedCritPct, RangedDamage;
@@ -238,7 +324,7 @@ namespace GridBattle
 
     public enum DamageKind { Hit, Burn, Poison, SuddenDeath, Bleed, Thorns }
 
-    public enum SimEventType { Fire, Damage, Shield, Heal, DotApplied, ItemStatus, Charge, Cleanse, SuddenDeath, End, BleedReduced }
+    public enum SimEventType { Fire, Damage, Shield, Heal, DotApplied, ItemStatus, Charge, Cleanse, SuddenDeath, End, BleedReduced, Shatter }
 
     public enum ItemStatus { Haste, Slow, Freeze }
 
@@ -255,6 +341,7 @@ namespace GridBattle
         public bool DotIsPoison;
         /// <summary>For DotApplied: Bleed (DotIsPoison is false). For BleedReduced: Amount = stacks removed.</summary>
         public bool DotIsBleed;
+        /// <summary>For Shatter: shield actually removed.</summary>
         public int Amount;
         public int Blocked;
         public bool Crit;

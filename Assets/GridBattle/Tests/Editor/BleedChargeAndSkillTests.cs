@@ -11,17 +11,18 @@ namespace GridBattle.Tests
         private static ItemDef D(string id, Tag[] tags, int cd, params Effect[] fx) =>
             new ItemDef { Id = id, Name = id, W = 1, H = 1, Tags = tags, Cooldown = cd, Price = 1, Description = "", Effects = fx };
 
-        private static Effect OnFire(GameAction a, Target t = Target.Default, Tag? tag = null) =>
-            new Effect { Trigger = Trigger.OnFire, Action = a, Target = t, TargetTag = tag };
+        private static Effect OnFire(GameAction a, Target t = Target.Default, bool weaponsOnly = false) =>
+            new Effect { Trigger = Trigger.OnFire, Action = a, Target = t, OnlyWeapons = weaponsOnly };
 
         private static readonly Dictionary<string, ItemDef> Test = new Dictionary<string, ItemDef>
         {
-            { "charger", D("charger", new[] { Tag.Shield }, 1000, OnFire(GameAction.Charge(1500), Target.Adjacent, Tag.Weapon)) },
-            { "slowpoke", D("slowpoke", new[] { Tag.Weapon }, 3000, OnFire(GameAction.Damage(1))) },
-            { "bleeder", D("bleeder", new[] { Tag.Weapon }, 1000, OnFire(GameAction.Bleed(10))) },
-            { "healer", D("healer", new[] { Tag.Potion }, 2500, OnFire(GameAction.Heal(1))) },
-            { "cleanser", D("cleanser", new[] { Tag.Potion }, 1500, new Effect { Trigger = Trigger.OnFire, Action = new GameAction { Type = ActionType.Cleanse } }) },
-            { "wall", D("wall", new[] { Tag.Armor }, 0, new Effect { Trigger = Trigger.OnBattleStart, Action = GameAction.Shield(50) }) },
+            { "charger", D("charger", new[] { Tag.Shield }, 1000, OnFire(GameAction.Charge(1500), Target.Adjacent, true)) },
+            { "slowpoke", D("slowpoke", new[] { Tag.Physical }, 3000, OnFire(GameAction.Damage(1))) },
+            { "bleeder", D("bleeder", new[] { Tag.Physical }, 1000, OnFire(GameAction.Bleed(10))) },
+            { "healer", D("healer", new[] { Tag.Holy }, 2500, OnFire(GameAction.Heal(1))) },
+            { "cleanser", D("cleanser", new[] { Tag.Holy }, 1500, new Effect { Trigger = Trigger.OnFire, Action = new GameAction { Type = ActionType.Cleanse } }) },
+            { "wall", D("wall", new[] { Tag.Armour }, 0, new Effect { Trigger = Trigger.OnBattleStart, Action = GameAction.Shield(50) }) },
+            { "cap", D("cap", new[] { Tag.Armour }, 0, new Effect { Trigger = Trigger.OnBattleStart, Action = GameAction.Shield(5) }) },
         };
 
         private static ItemDef Get(string id) => Test.TryGetValue(id, out var d) ? d : Items.Get(id);
@@ -49,13 +50,6 @@ namespace GridBattle.Tests
             Assert.AreEqual(20, Damage(r, 1).First(e => e.Kind == DamageKind.Bleed).Amount, "bleed from 1s and 2s survives the cleanse at 1.5s and ticks at 3s");
         }
 
-        [Test]
-        public void ToothClawAndTuskItemsApplyOneBleedPerHit()
-        {
-            foreach (var id in new[] { "wolf_fang", "boar_tusk", "bear_claw" })
-                Assert.AreEqual(1, Items.Get(id).Effects.Single(e => e.Action.Type == ActionType.Bleed).Action.Amount, id);
-        }
-
         // ---------------- charge queue ----------------
 
         [Test]
@@ -79,20 +73,23 @@ namespace GridBattle.Tests
         [Test]
         public void DuelistOnlyWorksWithExactlyOneBlade()
         {
-            var one = Fight(WithSkills(Fighter("A", 100, ("iron_sword", 0, 0)), new FighterSkills { DuelistPct = 50 }), Dummy());
+            var one = Fight(WithSkills(Fighter("A", 100, ("legion_gladius", 0, 0)), new FighterSkills { DuelistPct = 50 }), Dummy());
             Assert.AreEqual(12, Damage(one, 1).First(e => e.Kind == DamageKind.Hit).Amount);
-            var two = Fight(WithSkills(Fighter("A", 100, ("iron_sword", 0, 0), ("dagger", 3, 0)), new FighterSkills { DuelistPct = 50 }), Dummy());
-            Assert.AreEqual(8, Damage(two, 1).First(e => e.Kind == DamageKind.Hit && two.ItemIndex[e.SourceUid].DefId == "iron_sword").Amount);
+            var two = Fight(WithSkills(Fighter("A", 100, ("legion_gladius", 0, 0), ("leopard_claw", 3, 0)), new FighterSkills { DuelistPct = 50 }), Dummy());
+            Assert.AreEqual(8, Damage(two, 1).First(e => e.Kind == DamageKind.Hit && two.ItemIndex[e.SourceUid].DefId == "legion_gladius").Amount);
+            // Whetstone is Slashing but deals no damage: it isn't a second Blade.
+            var stone = Fight(WithSkills(Fighter("A", 100, ("legion_gladius", 0, 0), ("whetstone", 3, 0)), new FighterSkills { DuelistPct = 50 }), Dummy());
+            Assert.AreEqual(12, Damage(stone, 1).First(e => e.Kind == DamageKind.Hit).Amount);
         }
 
         [Test]
         public void ShieldGainAndThorns()
         {
-            var r = Fight(WithSkills(Fighter("A", 100, ("buckler", 0, 0)), new FighterSkills { ShieldGain = 1 }), Dummy());
-            Assert.AreEqual(5, r.Events.First(e => e.Type == SimEventType.Shield && e.Side == 0).Amount);
+            var r = Fight(WithSkills(Fighter("A", 100, ("pilgrims_buckler", 0, 0)), new FighterSkills { ShieldGain = 1 }), Dummy());
+            Assert.AreEqual(11, r.Events.First(e => e.Type == SimEventType.Shield && e.Side == 0).Amount);
 
-            // Helm's 5 shield is up for the first enemy hit only.
-            var t = Fight(WithSkills(Fighter("A", 1000, ("iron_helm", 0, 0)), new FighterSkills { Thorns = 2 }), Fighter("B", 1000, ("iron_sword", 0, 0)));
+            // The cap's 5 shield is up for the first enemy hit only.
+            var t = FightT(WithSkills(Fighter("A", 1000, ("cap", 0, 0)), new FighterSkills { Thorns = 2 }), Fighter("B", 1000, ("legion_gladius", 0, 0)));
             var thorns = Damage(t, 1).Where(e => e.Kind == DamageKind.Thorns).ToList();
             Assert.AreEqual(1, thorns.Count);
             Assert.AreEqual((4000, 2), (thorns[0].T, thorns[0].Amount));
@@ -144,8 +141,8 @@ namespace GridBattle.Tests
             run = Buy(Buy(run, "shield_gain"), "thorns");
 
             run = Buy(run, "keen_edge");
-            Assert.AreEqual(SkillTree.Failure.Condition, Run.CanBuySkill(run, "overrun", Items.Lookup), "needs 3 Natural weapons");
-            run.board.bench.items = new List<PlacedItem> { new PlacedItem("wolf_fang", 0, 0), new PlacedItem("wolf_fang", 1, 0), new PlacedItem("boar_tusk", 2, 0) };
+            Assert.AreEqual(SkillTree.Failure.Condition, Run.CanBuySkill(run, "overrun", Items.Lookup), "needs 3 Nature weapons");
+            run.board.bench.items = new List<PlacedItem> { new PlacedItem("thorn_of_the_dark_wood", 0, 0), new PlacedItem("harpy_talons", 1, 0), new PlacedItem("serpent_of_the_thieves", 2, 0) };
             run = Buy(run, "overrun");
             run.board.bench.items.Clear();
             run = Buy(run, "overrun"); // tier 2 without the condition

@@ -1,4 +1,4 @@
-// Run state machine: map → battle → (grow) → loot → map (or shop / rest) … until death or the Act 3 boss falls.
+// Run state machine: map → battle → (grow) → loot → map (or shop / rest) … until death or Lucifer falls.
 // Pure functions over a serialisable RunState: each returns a new state and never mutates its input.
 using System;
 using System.Collections.Generic;
@@ -27,47 +27,68 @@ namespace GridBattle
         public static ShopResult Fail(ShopFailure f) => new ShopResult { Error = f };
     }
 
+    /// <summary>One row of the Inferno map: which circle it is in, what it offers, and whether winning there grows the grid.</summary>
+    public sealed class StepTemplate
+    {
+        /// <summary>0 = the dark wood, 1–9 = the circles.</summary>
+        public int Circle;
+        public string Label;
+        public NodeType[] Types;
+        /// <summary>Beating this row's fight widens the grid by a column (and adds max HP).</summary>
+        public bool Grow;
+        /// <summary>A merchant here leans its stock towards these tags.</summary>
+        public Tag[] Bias = Array.Empty<Tag>();
+    }
+
     public static class Run
     {
-        public const int Version = 7;
-        public const int Acts = 3;
-        public const int BaseMaxHp = 125;
+        public const int Version = 8;
+        /// <summary>Act 1, the Inferno, is the whole game for now; later acts are where the power keeps scaling.</summary>
+        public const int Acts = 1;
+        public const int BaseMaxHp = 100;
         public const int BenchWidth = 4;
-        /// <summary>No healing after a win by default; the Field Medic upgrade adds it.</summary>
-        public const double PostWinHeal = 0;
+        /// <summary>Fraction of max HP healed after every win.</summary>
+        public const double PostWinHeal = 0.1;
         public const double RestHeal = 0.3;
 
-        /// <summary>
-        /// Steps per act: opening fights, three random fight rows, the merchant (with healer), two elites, a rest
-        /// site, the boss. The merchant is a single node, so it reaches either elite.
-        /// </summary>
-        public const int StepsPerAct = 8;
+        private static StepTemplate Step(int circle, string label, NodeType[] types, bool grow = false, params Tag[] bias) =>
+            new StepTemplate { Circle = circle, Label = label, Types = types, Grow = grow, Bias = bias };
+        private static readonly NodeType[] F = { NodeType.Fight }, FF = { NodeType.Fight, NodeType.Fight };
 
         /// <summary>
-        /// The node types a map step offers. Layout varies per run (seeded): fight rows have 2 or 3 nodes, and in
-        /// Acts 2–3 a mid-act row may swap one fight for a Rest or the Merchant. Act 1 has no rest or merchant
-        /// before the pre-elite merchant.
+        /// The descent: the dark wood, then the nine circles. Merchants sit in Limbo, Greed and on the frozen lake
+        /// before Lucifer; the grid grows after Heresy (the gate of Dis) and after Geryon carries you into the abyss.
         /// </summary>
-        private static NodeType[] StepTypes(Rng rng, int act, int step)
+        public static readonly StepTemplate[] Act1Steps =
         {
-            NodeType[] Fights(int n) => Enumerable.Repeat(NodeType.Fight, n).ToArray();
-            switch (step)
-            {
-                case 0: return act == 1 ? new[] { NodeType.Fight } : Fights(2 + rng.Int(2));
-                case 1: return Fights(2 + rng.Int(2));
-                case 2:
-                case 3:
-                {
-                    var types = Fights(2 + rng.Int(2));
-                    if (act > 1 && rng.Chance(50)) types[rng.Int(types.Length)] = rng.Chance(50) ? NodeType.Rest : NodeType.Shop;
-                    return types;
-                }
-                case 4: return new[] { NodeType.Shop }; // guaranteed shop (with healer), linked to both elites
-                case 5: return new[] { NodeType.Elite, NodeType.Elite };
-                case 6: return new[] { NodeType.Rest }; // guaranteed rest before every boss
-                default: return new[] { NodeType.Boss };
-            }
-        }
+            Step(0, "The Dark Wood", FF),
+            Step(1, "Acheron & Limbo", FF),
+            Step(1, "Limbo · The Noble Castle", new[] { NodeType.Shop }, false, Tag.Physical, Tag.Defensive),
+            Step(2, "Circle II · Lust", F),
+            Step(3, "Circle III · Gluttony", F),
+            Step(4, "Circle IV · Greed", new[] { NodeType.Fight, NodeType.Shop, NodeType.Rest }, false, Tag.Blunt, Tag.Defensive),
+            Step(5, "Circle V · Wrath", F),
+            Step(6, "Circle VI · Heresy", new[] { NodeType.Elite, NodeType.Fight }, true),
+            Step(7, "Circle VII · Violence", FF),
+            Step(7, "Circle VII · The Abyss", new[] { NodeType.Elite }, true),
+            Step(8, "Circle VIII · Fraud", FF),
+            Step(9, "Circle IX · Treachery", new[] { NodeType.Elite, NodeType.Fight }),
+            Step(9, "The Frozen Lake", new[] { NodeType.Shop }, false, Tag.Ice, Tag.Defensive),
+            Step(9, "Judecca", new[] { NodeType.Boss }),
+        };
+
+        /// <summary>Steps per act: the length of the template.</summary>
+        public static readonly int StepsPerAct = Act1Steps.Length;
+
+        /// <summary>The template for a step; later acts (none yet) reuse the deepest row.</summary>
+        public static StepTemplate Template(int act, int step) =>
+            Act1Steps[Math.Max(0, Math.Min(Act1Steps.Length - 1, act <= 1 ? step : Act1Steps.Length - 1))];
+        public static StepTemplate Template(RunState run) => Template(run.act, run.step);
+
+        /// <summary>The circle the run is in (9 for anything past act 1).</summary>
+        public static int CircleOf(int act, int step) => act > 1 ? 9 : Template(act, step).Circle;
+        public static int CircleOf(RunState run) => CircleOf(run.act, run.step);
+        public static string StepLabel(RunState run) => Template(run).Label;
 
         // ---- difficulty knobs ----
         private static double TierHp(EnemyTier t) => t == EnemyTier.Normal ? 1 : t == EnemyTier.Elite ? 1.3 : 1.5;
@@ -76,11 +97,11 @@ namespace GridBattle
         private const double BossFill = 0.75;
         private const int EnemyHpBase = 30;
         private const int EnemyHpPerStep = 5;
-        private const double FillBase = 0.4, FillPerAct = 0.12, FillPerStep = 0.02, FillEliteBonus = 0.1;
+        private const double FillBase = 0.4, FillPerAct = 0.12, FillPerStep = 0.03, FillEliteBonus = 0.1;
 
         // ---- economy knobs ----
         public const int StartGold = 5;
-        private static int GoldPerWin(EnemyTier t) => t == EnemyTier.Normal ? 3 : t == EnemyTier.Elite ? 5 : 7;
+        private static int GoldPerWin(EnemyTier t) => t == EnemyTier.Normal ? 4 : t == EnemyTier.Elite ? 7 : 10;
         private const int GoldPerAct = 1;
         public const int ShopItemCount = 5;
         private const int ShopPricePerAct = 1;
@@ -97,47 +118,25 @@ namespace GridBattle
             for (int act = 1; act <= Acts; act++)
             {
                 var rng = new Rng(Seeds.Derive(seed, "map", act));
-                List<EnemyDef> ByTier(EnemyTier tier, int a) => Enemies.All.Where(e => e.Tier == tier && e.Acts.Contains(a)).ToList();
+                List<EnemyDef> ByTier(EnemyTier tier, int circle) =>
+                    Enemies.All.Where(e => e.Tier == tier && e.Acts.Contains(act) && (act > 1 || e.Circle == circle)).ToList();
                 var usedInAct = new HashSet<string>();
                 var usedLastStep = new HashSet<string>();
-                // Acts with three or more elites also hide one among the normal fights (steps 1–3), as an optional
-                // harder fight; the elite row still offers two others. Its own random stream keeps the rest of the
-                // map's layout unchanged.
-                var optRng = new Rng(Seeds.Derive(seed, "optional-elite", act));
-                int optStep = ByTier(EnemyTier.Elite, act).Count >= 3 ? 1 + optRng.Int(3) : -1;
                 for (int step = 0; step < StepsPerAct; step++)
                 {
+                    var template = Template(act, step);
                     var used = new HashSet<string>();
                     var ms = new MapStep();
-                    var types = StepTypes(rng, act, step);
-                    if (step == optStep)
+                    for (int i = 0; i < template.Types.Length; i++)
                     {
-                        var fights = Enumerable.Range(0, types.Length).Where(i => types[i] == NodeType.Fight).ToList();
-                        // Keep a normal fight beside it; a row with only one fight passes it on to the next row.
-                        if (fights.Count >= 2 || (step == 3 && fights.Count == 1)) types[fights[optRng.Int(fights.Count)]] = NodeType.Elite;
-                        else optStep++;
-                    }
-                    // Every run opens with one easy fight, picked from the opening fights that exist. It has its own
-                    // random stream so the rest of the map is the same whichever opener comes up.
-                    var openers = Enemies.OpeningFights.Where(id => Enemies.All.Any(e => e.Id == id)).ToList();
-                    if (act == 1 && step == 0 && openers.Count > 0)
-                    {
-                        string first = new Rng(Seeds.Derive(seed, "opener")).Pick(openers);
-                        ms.choices.Add(new MapNode { id = "a1s0c0", type = NodeType.Fight, enemyId = first });
-                        usedInAct.Add(first);
-                        usedLastStep = new HashSet<string> { first };
-                        map.Add(ms);
-                        continue;
-                    }
-                    for (int i = 0; i < types.Length; i++)
-                    {
-                        var type = types[i];
+                        var type = template.Types[i];
                         var node = new MapNode { id = $"a{act}s{step}c{i}", type = type };
                         if (type != NodeType.Rest && type != NodeType.Shop)
                         {
                             var tier = type == NodeType.Fight ? EnemyTier.Normal : type == NodeType.Elite ? EnemyTier.Elite : EnemyTier.Boss;
                             // Prefer enemies not yet met this act, then ones not in the previous row; never repeat within a row.
-                            var all = ByTier(tier, act);
+                            var all = ByTier(tier, template.Circle);
+                            if (all.Count == 0) throw new InvalidOperationException($"No {tier} enemy for circle {template.Circle}");
                             var options = all.Where(e => !used.Contains(e.Id) && !usedInAct.Contains(e.Id)).ToList();
                             if (options.Count == 0) options = all.Where(e => !used.Contains(e.Id) && !usedLastStep.Contains(e.Id)).ToList();
                             if (options.Count == 0) options = all.Where(e => !used.Contains(e.Id)).ToList();
@@ -155,10 +154,10 @@ namespace GridBattle
             return map;
         }
 
-        /// <summary>A fresh profile's setup: the Warrior, no upgrades.</summary>
+        /// <summary>A fresh profile's setup: the Pilgrim, no upgrades.</summary>
         public static RunSetup DefaultSetup() => new RunSetup
         {
-            Kit = MetaData.Warrior.Items,
+            Kit = MetaData.Pilgrim.Items,
             BaseMaxHp = BaseMaxHp,
             StartGold = StartGold,
             BenchWidth = BenchWidth,
@@ -190,7 +189,7 @@ namespace GridBattle
             {
                 version = Version,
                 seed = seed,
-                adventure = setup.Adventure ?? Adventures.Forest,
+                adventure = setup.Adventure ?? Adventures.Inferno,
                 act = 1,
                 step = 0,
                 hp = setup.BaseMaxHp,
@@ -311,41 +310,35 @@ namespace GridBattle
 
         public static int MaxHp(RunState run, DefLookup getDef) => Battle.Preview(PlayerFighter(run), getDef).MaxHp;
 
-        /// <summary>Overall progress index (0-based) used for difficulty scaling.</summary>
-        /// <summary>
-        /// How far into the run a step is, for enemy HP and grid fill. Counted on the original 7-step act (four fight
-        /// rows, elites, boss) so adding the rest site didn't make later fights tougher: the merchant and elites count
-        /// as step 4, the rest site and boss as step 6.
-        /// </summary>
-        private static int CurveStep(int step) => step <= 3 ? step : step <= 5 ? 4 : 6;
-        private const int CurveStepsPerAct = 7;
-        private static int Progress(RunState run) => (run.act - 1) * CurveStepsPerAct + CurveStep(run.step);
+        /// <summary>How far into the run a step is (0-based over the whole map), for enemy HP and grid fill.</summary>
+        private static int Progress(RunState run) => (run.act - 1) * StepsPerAct + run.step;
 
         public static int EnemyHp(RunState run, EnemyTier tier)
         {
-            // Rises steadily through the whole run (no per-act reduction).
+            // Rises steadily through the whole descent.
             return JsMath.Round((EnemyHpBase + EnemyHpPerStep * Progress(run)) * TierHp(tier));
         }
 
         private static double EnemyFill(RunState run, EnemyTier tier)
         {
             if (tier == EnemyTier.Boss) return BossFill;
-            double b = FillBase + FillPerAct * (run.act - 1) + FillPerStep * CurveStep(run.step);
+            double b = FillBase + FillPerAct * (run.act - 1) + FillPerStep * run.step;
             return Math.Min(1, tier == EnemyTier.Elite ? b + FillEliteBonus : b);
         }
 
-        /// <summary>The enemy a node will field. Deterministic: previews always match the real fight.</summary>
         /// <summary>
-        /// The grid width an encounter is built for, set by where it is on the map, never by the player's grid:
-        /// Act 1 is 3 wide (its boss 4), Act 2 is 5 and Act 3 is 6.
+        /// The grid width an encounter is built for, set by where it is on the map, never by the player's grid: the
+        /// dark wood through Heresy are 3 wide, Violence 4, Fraud and Treachery 5. Later acts use the full width.
         /// </summary>
-        public static int EnemyWidth(int act, EnemyTier tier) =>
-            act <= 1 ? (tier == EnemyTier.Boss ? 4 : 3) : act == 2 ? 5 : Board.MaxGridWidth;
+        public static int EnemyWidth(int act, int circle) =>
+            act > 1 ? Board.MaxGridWidth : circle <= 6 ? 3 : circle == 7 ? 4 : 5;
+        public static int EnemyWidth(RunState run) => EnemyWidth(run.act, CircleOf(run));
 
+        /// <summary>The enemy a node will field. Deterministic: previews always match the real fight.</summary>
         public static FighterInput EnemyFor(RunState run, MapNode node, DefLookup getDef)
         {
             var def = Enemies.Get(node.enemyId);
-            int width = EnemyWidth(run.act, def.Tier);
+            int width = EnemyWidth(run);
             int hp = EnemyHp(run, def.Tier);
             // The handcrafted loadout for that width, else the nearest handcrafted one (wider first); generated only
             // for an encounter with none at all.
@@ -361,10 +354,13 @@ namespace GridBattle
             return generated;
         }
 
+        /// <summary>Winning a fight on this row widens the grid.</summary>
+        private static bool GrowsAt(int act, int step) => Template(act, step).Grow;
+
         /// <summary>
         /// The run as it will be at a later step, for previewing fights there: act and step moved on, and the grid
-        /// widened by every growth on the way (the Act 1 elite and each boss but the last). The current step counts:
-        /// it hasn't been fought yet.
+        /// widened by every growth on the way (the gate of Dis and the abyss). The current step counts: it hasn't
+        /// been fought yet.
         /// </summary>
         public static RunState AsOf(RunState run, int act, int step)
         {
@@ -372,9 +368,8 @@ namespace GridBattle
             int from = (run.act - 1) * StepsPerAct + run.step, to = (act - 1) * StepsPerAct + step;
             for (int g = from; g < to && g < run.map.Count; g++)
             {
-                int a = g / StepsPerAct + 1;
-                bool grows = run.map[g].choices.Any(n => (n.type == NodeType.Elite && a == 1) || (n.type == NodeType.Boss && a < Acts));
-                if (grows && Board.CanGrow(at.board)) at.board = Board.Grow(at.board, false);
+                int a = g / StepsPerAct + 1, s = g % StepsPerAct;
+                if (GrowsAt(a, s) && Board.CanGrow(at.board)) at.board = Board.Grow(at.board, false);
             }
             at.act = act;
             at.step = step;
@@ -455,11 +450,10 @@ namespace GridBattle
                 return new FightResolution { Player = player, Enemy = enemy, Result = result, Run = next };
             }
 
-            next.loot = Loot.Roll(Seeds.Derive(run.seed, node.id, "loot"), run.act, def.Tier, def.Name,
-                enemy.Grid.items.Select(i => i.defId), pool);
+            next.loot = Loot.Roll(Seeds.Derive(run.seed, node.id, "loot"), run.act, CircleOf(run), def.Tier, def.Name,
+                enemy.Grid.items.Select(i => i.defId), pool, def.ExtraLoot);
             // Growth is automatic: a new column on the right and more Max HP.
-            bool grows = Board.CanGrow(run.board) &&
-                ((node.type == NodeType.Elite && run.act == 1) || (node.type == NodeType.Boss && run.act < Acts));
+            bool grows = Board.CanGrow(run.board) && (GrowsAt(run.act, run.step) || (node.type == NodeType.Boss && run.act < Acts));
             if (grows) ApplyGrowth(next);
             next.phase = RunPhase.Loot;
             AdvanceStep(next);
@@ -571,13 +565,13 @@ namespace GridBattle
 
         public static int HealServiceCost(RunState run) => HealServiceBase + HealServicePerAct * (run.act - 1);
 
-        /// <summary>A merchant's stock is fixed for the visit (no rerolls).</summary>
+        /// <summary>A merchant's stock is fixed for the visit (no rerolls): the circle's specials, then biased general stock.</summary>
         private static ShopState StockShop(RunState run, string nodeId, IEnumerable<ItemDef> pool, DefLookup getDef)
         {
             uint seed = Seeds.Derive(run.seed, nodeId, "shop", 0);
             int bump = ShopPricePerAct * (run.act - 1);
             var shop = new ShopState { nodeId = nodeId };
-            foreach (var id in Loot.RollGeneralItems(seed, run.act, pool, ShopItemCount))
+            foreach (var id in Loot.RollShopItems(seed, run.act, CircleOf(run), pool, ShopItemCount, Template(run).Bias))
                 shop.items.Add(new ShopItem { defId = id, price = getDef(id).Price + bump });
             return shop;
         }

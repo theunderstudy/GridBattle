@@ -71,7 +71,7 @@ namespace GridBattle
 
         public static bool IsOwned(MetaState meta, string itemId) => !string.IsNullOrEmpty(itemId) && MetaData.FreeItems.Contains(itemId);
 
-        /// <summary>Every owned item id: the Warrior's free items.</summary>
+        /// <summary>Every owned item id: the Pilgrim's free items.</summary>
         public static List<string> Owned(MetaState meta) => new List<string>(MetaData.FreeItems);
 
         public static int StartGridWidth(MetaState meta) => 3;
@@ -79,7 +79,7 @@ namespace GridBattle
 
         /// <summary>
         /// The starting grid (as Grid) and the backpack (as Bench). Each owned item appears once:
-        /// saved positions are kept when valid; anything missing goes in the first free backpack spot. An item that
+        /// saved positions are kept when valid (a grid with nothing valid left gets the default kit); anything missing goes in the first free backpack spot. An item that
         /// fits nowhere is left out until there's room.
         /// </summary>
         public static BoardState Layout(MetaState meta, DefLookup getDef = null)
@@ -102,6 +102,8 @@ namespace GridBattle
                 }
             }
             Keep(start, meta.startGrid);
+            // A saved grid made only of items that no longer exist (an older item set) falls back to the default kit.
+            if (start.items.Count == 0) Keep(start, MetaData.DefaultStartGrid);
             Keep(pack, meta.backpack);
             foreach (var id in owned)
             {
@@ -130,7 +132,7 @@ namespace GridBattle
         public static RunSetup RunSetup(MetaState meta, IEnumerable<ItemDef> all, string adventure = null) => new RunSetup
         {
             Kit = Kit(meta),
-            Adventure = adventure ?? Adventures.Forest,
+            Adventure = adventure ?? Adventures.Inferno,
             BaseMaxHp = Run.BaseMaxHp,
             StartGold = Run.StartGold,
             BenchWidth = Run.BenchWidth,

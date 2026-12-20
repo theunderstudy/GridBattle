@@ -1,0 +1,48 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 53e06cef765576e46bb11f58648aaa62, type: 3}
+  m_Name: malebranche
+  m_EditorClassIdentifier: GridBattle.Content::GridBattle.Content.EnemyAsset
+  id: malebranche
+  displayName: Malebranche
+  tier: 0
+  acts: 01000000
+  circle: 8
+  theme: Hooks & pitch
+  pool:
+  - {fileID: 11400000, guid: c88b9ec1189a32e46ba1da326355082b, type: 2}
+  - {fileID: 11400000, guid: 1629e8c7d4509f34982cc7f19d92c7ed, type: 2}
+  - {fileID: 11400000, guid: ad056695f92a3194ca82be19a60217c9, type: 2}
+  - {fileID: 11400000, guid: c972d9b680be694408e90ca766ffaed5, type: 2}
+  - {fileID: 11400000, guid: a9cdca7a6db1f0941add8d44bb8e5526, type: 2}
+  loadouts:
+  - width: 5
+    items:
+    - item: {fileID: 11400000, guid: c88b9ec1189a32e46ba1da326355082b, type: 2}
+      x: 0
+      y: 0
+    - item: {fileID: 11400000, guid: 1629e8c7d4509f34982cc7f19d92c7ed, type: 2}
+      x: 1
+      y: 0
+    - item: {fileID: 11400000, guid: ad056695f92a3194ca82be19a60217c9, type: 2}
+      x: 1
+      y: 2
+    - item: {fileID: 11400000, guid: c972d9b680be694408e90ca766ffaed5, type: 2}
+      x: 2
+      y: 0
+    - item: {fileID: 11400000, guid: a9cdca7a6db1f0941add8d44bb8e5526, type: 2}
+      x: 3
+      y: 0
+    - item: {fileID: 11400000, guid: c88b9ec1189a32e46ba1da326355082b, type: 2}
+      x: 4
+      y: 0
+  extraLoot: []

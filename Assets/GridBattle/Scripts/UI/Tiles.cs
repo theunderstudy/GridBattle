@@ -133,5 +133,32 @@ namespace GridBattle.UI
             }
             return c;
         }
+
+        /// <summary>
+        /// An enemy's grid for previews. A group encounter shows each member's own grid, labelled, side by side;
+        /// onTap gets the index into the combined grid either way.
+        /// </summary>
+        public static VisualElement EnemyMini(FighterInput enemy, DefLookup getDef, float cell, System.Action<int> onTap = null)
+        {
+            var members = enemy.Members;
+            if (members == null || members.Length <= 1) return Mini(enemy.Grid, getDef, cell, onTap);
+            var row = Ui.El("enemy-group");
+            foreach (var m in members)
+            {
+                var c = Ui.El("container mini");
+                Cells(c, m.Width, enemy.Grid.height, cell);
+                for (int i = 0; i < enemy.Grid.items.Count; i++)
+                {
+                    var p = enemy.Grid.items[i];
+                    if (!m.Owns(p)) continue;
+                    var t = new Tile(ItemLevels.ForItem(p, getDef), p.x - m.X0, p.y, cell, -1, p.Level);
+                    int index = i;
+                    if (onTap != null) t.Root.RegisterCallback<ClickEvent>(_ => onTap(index));
+                    c.Add(t.Root);
+                }
+                row.Add(Ui.El("enemy-group-member", Ui.Lbl(m.Name, "muted enemy-group-name"), c));
+            }
+            return row;
+        }
     }
 }

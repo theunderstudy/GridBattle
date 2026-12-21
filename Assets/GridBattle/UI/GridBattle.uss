@@ -117,17 +117,14 @@ Label {
     flex-direction: row;
     padding: 12px;
 }
-.portrait .board-screen { flex-direction: column; }
 
 .board-area {
     flex-direction: row;
     align-items: flex-start;
     flex-shrink: 0;
 }
-.portrait .board-area { flex-direction: column; align-items: center; }
 
 .zone { margin-right: 16px; margin-bottom: 8px; }
-.portrait .zone { margin-right: 0; }
 .zone-label {
     font-size: var(--font-caption);
     color: var(--muted);
@@ -141,7 +138,6 @@ Label {
     flex-shrink: 1;
     min-width: 280px;
 }
-.portrait .side { min-width: 0; }
 .side-content { padding-right: 4px; }
 .side-content > * { margin-bottom: 10px; }
 
@@ -513,7 +509,6 @@ Label {
 .modal-row > Button.last { margin-right: 0; }
 
 .loot-cards { flex-direction: row; }
-.portrait .loot-cards { flex-direction: column; }
 .loot-card {
     flex-grow: 1;
     flex-basis: 0;
@@ -525,26 +520,41 @@ Label {
     -unity-text-align: upper-center;
 }
 .loot-card.last { margin-right: 0; }
-.portrait .loot-card { flex-direction: row; flex-grow: 0; flex-shrink: 0; flex-basis: auto; margin-right: 0; margin-bottom: 8px; -unity-text-align: upper-left; }
 .loot-card.rarity-common { border-color: var(--common); }
 .loot-card.rarity-rare { border-color: var(--rare); }
 .loot-card.rarity-epic { border-color: var(--epic); }
 .loot-card.rarity-legendary { border-color: var(--legendary); }
 .loot-card .l-icon { width: 54px; height: 54px; font-size: 24px; margin: 0 0 8px 0; }
-.portrait .loot-card .l-icon { margin: 0 10px 0 0; }
 .l-body { align-items: center; flex-shrink: 1; }
-.portrait .l-body { align-items: flex-start; flex-grow: 1; }
 .l-name { -unity-font-style: bold; font-size: var(--font-label); }
 .l-desc { font-size: var(--font-small); white-space: normal; -unity-text-align: upper-center; }
-.portrait .l-desc { -unity-text-align: upper-left; }
 .l-drop { font-size: var(--font-caption); color: var(--accent); -unity-font-style: bold; letter-spacing: 1px; }
 .loot-msg { color: var(--bad); -unity-text-align: middle-center; min-height: 16px; }
 
 /* ---------- battle ---------- */
 
-.battle { flex-grow: 1; align-items: center; justify-content: center; padding: 12px; }
+/* The battle screen is see-through: the 3D stage (BattleStage) renders behind it. */
+.app.in-battle { background-color: rgba(0, 0, 0, 0); }
+.battle { flex-grow: 1; }
 .fighter { align-items: center; }
+/* Player: their grid, centred in the left ~40% of the screen, with HP under it. */
+.fighter.player {
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 42%;
+    justify-content: center;
+    flex-direction: column-reverse;
+}
+/* Enemy: only the shared HUD, placed above the enemy models each frame. */
+.fighter.enemy { position: absolute; width: 300px; translate: -50% -100%; }
+.fighter.enemy .hud { min-width: 0; }
 .hud { width: 100%; min-width: 260px; max-width: 520px; margin: 6px 0; }
+.stage-labels { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+.stage-label { position: absolute; translate: -50% -100%; align-items: center; }
+.stage-name { font-size: var(--font-small); -unity-font-style: bold; color: #e6e1d8; text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.9); }
+.stage-status { font-size: var(--font-small); -unity-font-style: bold; padding: 1px 6px; border-radius: 4px; margin-top: 2px; }
+.stage-status.freeze { color: #bfeaff; background-color: rgba(30, 80, 120, 0.85); }
+.stage-status.time { color: #e3d0ff; background-color: rgba(70, 40, 120, 0.85); }
 .hud-top { flex-direction: row; justify-content: space-between; align-items: center; margin-bottom: 4px; }
 .hud-name { font-size: var(--font-label); -unity-font-style: bold; }
 .hud-dots { flex-direction: row; }
@@ -572,7 +582,6 @@ Label {
 }
 .shield-bar { height: 5px; margin-top: 3px; background-color: rgba(0, 0, 0, 0); }
 .shield-fill { position: absolute; left: 0; top: 0; bottom: 0; background-color: var(--shield); border-radius: 3px; }
-.floaters { position: absolute; left: 0; right: 0; top: -6px; height: 0; overflow: visible; }
 .floater {
     position: absolute;
     font-size: var(--font-label);
@@ -588,7 +597,7 @@ Label {
 .floater.heal { color: var(--good); }
 .floater.apply { color: #e0c3ff; font-size: var(--font-small); }
 
-.battle-bar { flex-direction: row; align-items: center; justify-content: center; margin: 8px 0; }
+.battle-bar { position: absolute; top: 12px; left: 0; right: 0; flex-direction: row; align-items: center; justify-content: center; }
 .battle-bar > * { margin: 0 4px; }
 .clock { min-width: 56px; -unity-text-align: middle-center; -unity-font-style: bold; color: var(--muted); }
 .ctl { min-width: 52px; }
@@ -646,7 +655,6 @@ Label {
 .hub-title { font-size: var(--font-display); -unity-font-style: bold; }
 .hub-msg { color: var(--bad); min-height: 16px; }
 .hub-start { flex-direction: row; align-items: center; }
-.portrait .hub-start { flex-direction: column; align-items: stretch; }
 .hub-start > * { margin-right: 14px; }
 .hs-info { flex-grow: 1; flex-shrink: 1; }
 .hs-label { font-size: var(--font-caption); color: var(--muted); letter-spacing: 1px; -unity-font-style: bold; }
@@ -990,9 +998,8 @@ Label {
     position: absolute;
     right: 16px;
     bottom: 16px;
-    width: 380px;
+    width: 340px;
 }
-.portrait .battle-details { display: none; }
 
 /* ---------- PC bottom dock: character card | grid | item details ---------- */
 .board-screen.pc { flex-direction: column; }
@@ -1019,13 +1026,11 @@ Label {
 /* ---------- landing screen ---------- */
 .hub.landing { max-width: 1240px; }
 .landing-cols { flex-direction: row; align-items: flex-start; }
-.portrait .landing-cols { flex-direction: column; align-items: stretch; }
 .landing-col { flex-shrink: 1; }
 .gear-col { width: 360px; margin-right: 16px; }
 .adventure-col { flex-grow: 1; flex-basis: 0; margin-right: 16px; }
 .upgrade-col { width: 360px; }
 .upgrade-col > * { margin-bottom: 12px; }
-.portrait .gear-col, .portrait .adventure-col, .portrait .upgrade-col { width: auto; margin-right: 0; margin-bottom: 12px; }
 .gear-preview { align-items: center; margin: 10px 0 6px 0; }
 .gear-slot-label { margin-top: 8px; }
 .gear-options { flex-direction: column; }
@@ -1100,7 +1105,7 @@ Label {
 .gear-empty .gear-glyph { width: 62px; height: 40px; margin: 9px 0 0 0; font-size: 20px; }
 .item.small.gear-tile .stat-badge, .item.small.gear-tile .cd.inline { font-size: 9px; padding: 0 1px; min-width: 13px; }
 
-/* reward choice in place of the map (PC) or at the top of the side column (portrait) */
+/* reward choice in place of the map */
 .loot-inline { flex-grow: 1; }
 .loot-head { flex-direction: row; align-items: center; margin-bottom: 2px; }
 .loot-title { font-size: var(--font-heading); -unity-font-style: bold; color: var(--accent); }
@@ -1109,7 +1114,6 @@ Label {
 .loot-inline .loot-cards { flex-grow: 0; }
 .loot-inline .loot-card { background-color: var(--panel-2); }
 .loot-card .item.loot-tile { position: relative; left: auto; top: auto; flex-shrink: 0; margin: 0 0 8px 0; }
-.portrait .loot-card .item.loot-tile { margin: 0 10px 0 0; }
 .loot-panel { border-color: var(--accent); }
 
 /* rewards on one large grid */
@@ -1415,3 +1419,8 @@ Label {
 .char-skill-sq.synergy.inert { opacity: 0.5; }
 .synergy-icon { -unity-text-align: middle-center; color: #fff; font-size: 14px; }
 .tag-chip { color: #fff; }
+
+/* Group encounter previews: each enemy's own grid under its name. */
+.enemy-group { align-items: center; }
+.enemy-group-member { align-items: center; margin-bottom: 8px; }
+.enemy-group-name { font-size: var(--font-small); margin-bottom: 2px; }

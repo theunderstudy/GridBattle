@@ -280,7 +280,7 @@ namespace GridBattle.EditorTools
             _detail.Add(head);
 
             var fields = new VisualElement();
-            foreach (var p in new[] { "id", "displayName", "tier", "acts", "circle", "theme", "pool", "extraLoot" })
+            foreach (var p in new[] { "id", "displayName", "tier", "acts", "circle", "theme", "body", "members", "pool", "extraLoot" })
                 fields.Add(new PropertyField(so.FindProperty(p)));
             fields.Bind(so);
             fields.TrackSerializedObjectValue(so, _ => RefreshList());

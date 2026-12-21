@@ -52,12 +52,19 @@ namespace GridBattle.EditorTools
                 items[def.Id] = a;
             }
             var enemies = new List<EnemyAsset>();
+            var enemyById = new Dictionary<string, EnemyAsset>();
             foreach (var def in Enemies.Defaults)
             {
                 var a = LoadOrCreate<EnemyAsset>($"{EncounterFolder}/{def.Id}.asset");
-                a.CopyFrom(def, id => items[id]);
-                EditorUtility.SetDirty(a);
+                enemyById[def.Id] = a;
                 enemies.Add(a);
+            }
+            // Second pass, so groups can point at members defined after them.
+            foreach (var def in Enemies.Defaults)
+            {
+                var a = enemyById[def.Id];
+                a.CopyFrom(def, id => items[id], id => enemyById[id]);
+                EditorUtility.SetDirty(a);
             }
 
             var table = LoadOrCreate<DropTableAsset>(DropTablePath);

@@ -47,6 +47,8 @@ Only one hero for now: **the Pilgrim** (Dante). Starts with a Pilgrim's Staff, a
 - **Charge:** an item takes at most one charge every 0.2 s; extra charges queue. Charge beyond what's needed to fire is lost, but charges still in the queue count towards the next activation.
 - **Sudden death** from 30 s, so fights always end. Its damage hits shield first, then HP (since 2026-12-19).
 - Replay controls: pause and 1×/2× speed. When the fight ends, Continue leaves the replay.
+- **Battle scene (note 24):** fights play on a 3D stage of primitive models, the player on the left beside their grid (UI), enemies on the right. Enemy grids are hidden during the fight but work as usual: their hits, Block and heals show on the models, and the player's Freeze/Slow on a hidden enemy item tints that enemy and tags it "Frozen"/"Slowed".
+- **Group encounters:** some fights have several enemies (Wolf Pack, Harpy Flock). Each has its own grid; they share one HP pool, the sum of theirs. Map and defeated previews show each enemy's gear separately.
 
 > **⚠ NEEDS WORK:** combat readability. Floating numbers overlap, and there is no clear cue for *why* something happened (which neighbour buffed what). Needs hit effects, sound, and trigger highlights.
 
@@ -150,14 +152,12 @@ Replaced the run skill tree and XP on 2026-12-21. Bonuses switch on while your g
 ## 9. UI and platform
 
 - Screens: landing screen (backpack, adventure and starting grid, synergy chart, item details, reset progress with a confirm step), board (map, shop, item details), loot popup, battle replay with end-of-fight recap, run summary.
-- Layout switches between landscape (side panel) and portrait (stacked); respects phone safe areas (notches).
+- PC only (landscape, mouse). The portrait/phone layout was removed with note 24.
 - Saves automatically (PlayerPrefs); quitting mid-fight keeps the result.
 
 > **⚠ NEEDS WORK:**
 > - **No tutorial or onboarding.** New players get one hint line.
-> - **Touch:** stat badges rely on hover or selection; drag-and-drop not yet tested on a real device.
 > - **No settings screen** (sound, speed default, reset progress).
-> - **No builds made yet** for iOS or Android.
 
 ## 10. Art and audio
 

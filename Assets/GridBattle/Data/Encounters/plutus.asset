@@ -37,3 +37,5 @@ MonoBehaviour:
       x: 0
       y: 2
   extraLoot: []
+  body: 2
+  members: []

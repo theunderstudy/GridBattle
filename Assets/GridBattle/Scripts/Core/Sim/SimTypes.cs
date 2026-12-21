@@ -261,6 +261,25 @@ namespace GridBattle
         public FighterBuffs Buffs;
         /// <summary>Tag synergies from this grid apply (the player; enemies get none for now).</summary>
         public bool Synergies;
+        /// <summary>
+        /// The enemies that make up this fighter (one for a single enemy). Their grids sit side by side in Grid with an
+        /// empty column between them, so nothing is adjacent across enemies; they share one HP pool. The engine
+        /// ignores this; the battle scene uses it to put each item on its enemy's model. Null for the player.
+        /// </summary>
+        public EnemyMember[] Members;
+    }
+
+    /// <summary>Simple primitive model rigs for battle-scene fighters.</summary>
+    public enum BodyType { Humanoid, Beast, Brute, Flyer }
+
+    /// <summary>One enemy within a fighter: its name, model and which grid columns are its own.</summary>
+    public sealed class EnemyMember
+    {
+        public string Name;
+        public BodyType Body;
+        /// <summary>First column of this enemy's grid within the combined grid, and its width.</summary>
+        public int X0, Width;
+        public bool Owns(PlacedItem p) => p.x >= X0 && p.x < X0 + Width;
     }
 
     // ---------------- results / events ----------------

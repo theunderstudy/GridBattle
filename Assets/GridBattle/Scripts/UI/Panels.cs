@@ -21,76 +21,6 @@ namespace GridBattle.UI
             public Action<FighterInput, int> InspectEnemyItem;
         }
 
-        public static void Path(VisualElement root, RunState run, int selectedIndex, DefLookup getDef, float miniCell, PathHandlers h)
-        {
-            root.Clear();
-            var step = Run.CurrentStep(run);
-            if (step == null) return;
-
-            var dots = El("path-dots");
-            for (int i = 0; i < Run.StepsPerAct; i++)
-            {
-                var d = El("pdot" + (i < run.step ? " done" : i == run.step ? " now" : ""));
-                if (i == Run.StepsPerAct - 1) d.AddToClassList("boss");
-                dots.Add(d);
-            }
-            root.Add(El("row-between", Lbl(Run.StepLabel(run), "title"), dots));
-
-            bool locked = run.phase != RunPhase.Map;
-            int sel = Math.Min(selectedIndex, step.choices.Count - 1);
-            var enemies = step.choices.Select(n => n.HasEnemy ? Run.EnemyFor(run, n, getDef) : null).ToList();
-            var choices = El("choices");
-            for (int i = 0; i < step.choices.Count; i++)
-            {
-                var node = step.choices[i];
-                int index = i;
-                var card = Btn("", "choice type-" + node.type.ToString().ToLowerInvariant(), () => h.Select(index));
-                if (i == sel) card.AddToClassList("selected");
-                if (i < step.choices.Count - 1) card.AddToClassList("gap");
-                card.SetEnabled(!locked);
-                card.Add(Lbl(Visuals.NodeGlyph(node.type), "c-icon"));
-                var body = El("c-body");
-                if (node.type == NodeType.Rest)
-                {
-                    int max = Run.MaxHp(run, getDef);
-                    int heal = Math.Min(JsMath.Round(max * Run.RestHeal), max - run.hp);
-                    body.Add(Lbl("Rest", "c-name"));
-                    body.Add(Lbl($"Heal 30% (+{heal} HP)", "c-sub"));
-                }
-                else if (node.type == NodeType.Shop)
-                {
-                    body.Add(Lbl("Merchant", "c-name"));
-                    body.Add(Lbl("Buy items, heal", "c-sub"));
-                }
-                else
-                {
-                    var def = Enemies.Get(node.enemyId);
-                    string tier = def.Tier == EnemyTier.Normal ? "" : def.Tier == EnemyTier.Elite ? "Elite · " : "Boss · ";
-                    body.Add(Lbl(def.Name, "c-name"));
-                    body.Add(Lbl($"{tier}Drops: {def.Theme}", "c-sub"));
-                    body.Add(Lbl($"HP {enemies[i].Hp}", "c-hp"));
-                }
-                card.Add(body);
-                choices.Add(card);
-            }
-            root.Add(choices);
-
-            var chosen = step.choices[sel];
-            var enemy = enemies[sel];
-            if (enemy != null)
-            {
-                var prev = El("enemy-preview");
-                prev.Add(Lbl($"{enemy.Name.ToUpperInvariant()}'S GEAR · TAP TO INSPECT", "zone-label"));
-                prev.Add(GridDraw.Mini(enemy.Grid, getDef, miniCell, idx => h.InspectEnemyItem(enemy, idx)));
-                root.Add(prev);
-            }
-            string label = chosen.type == NodeType.Rest ? "Rest" : chosen.type == NodeType.Shop ? "Visit merchant" : $"Fight {enemy?.Name}";
-            var go = Btn(label, "primary go-btn", () => h.Go(chosen));
-            go.SetEnabled(!locked);
-            root.Add(go);
-            if (locked) root.Add(Lbl("Choose your loot first.", "notice"));
-        }
-
         /// <summary>
         /// PC encounter details for one map node (current row or a later one): who or what it is, HP, drops,
         /// the enemy's gear, and the travel button when it's on the current row.
@@ -138,7 +68,7 @@ namespace GridBattle.UI
                 stats.Add(Lbl($"+{Run.GoldForWin(def.Tier, act) + (run.mods?.goldPerWinBonus ?? 0)} gold", "chip enc-gold"));
                 root.Add(stats);
                 var prev = El("enemy-preview");
-                prev.Add(GridDraw.Mini(enemy.Grid, getDef, miniCell, idx => h.InspectEnemyItem(enemy, idx)));
+                prev.Add(GridDraw.EnemyMini(enemy, getDef, miniCell, idx => h.InspectEnemyItem(enemy, idx)));
                 root.Add(prev);
             }
 
@@ -184,7 +114,7 @@ namespace GridBattle.UI
             stats.Add(Lbl($"+{Run.GoldForWin(def.Tier, act) + (run.mods?.goldPerWinBonus ?? 0)} gold", "chip enc-gold"));
             root.Add(stats);
             var grid = El("enemy-preview defeated");
-            grid.Add(GridDraw.Mini(enemy.Grid, getDef, miniCell, idx => h.InspectEnemyItem(enemy, idx)));
+            grid.Add(GridDraw.EnemyMini(enemy, getDef, miniCell, idx => h.InspectEnemyItem(enemy, idx)));
             root.Add(grid);
             root.Add(Lbl("Choose your reward, then pick your next path.", "muted wrap enc-next"));
             return true;
@@ -352,44 +282,6 @@ namespace GridBattle.UI
                 case ShopFailure.Sold: return "Already bought.";
                 default: return "";
             }
-        }
-
-        public static void Shop(VisualElement root, RunState run, int? inspected, string message, DefLookup getDef, ShopHandlers h)
-        {
-            root.Clear();
-            if (!run.HasShop) return;
-            var shop = run.shop;
-            root.Add(El("row-between", Lbl("Merchant", "title"), Lbl($"{run.gold} gold", "stat gold")));
-
-            var items = El();
-            for (int i = 0; i < shop.items.Count; i++)
-            {
-                var o = shop.items[i];
-                var def = getDef(o.defId);
-                int index = i;
-                var card = El("shop-item " + Visuals.RarityClass(def.Rarity) + (o.sold ? " sold" : "") + (inspected == i ? " inspected" : ""));
-                var info = Btn("", "si-info", () => h.Inspect(index));
-                info.Add(Lbl(Visuals.Glyph(def), "l-icon " + Visuals.CatClass(def)));
-                var meta = $"{def.Rarity} · {def.W}×{def.H}" + (Visuals.WouldMerge(run.board, o.defId) ? " · merges" : "");
-                info.Add(El("sc-text", Lbl(def.Name, "si-name"), Lbl(meta, "si-meta rarity-label " + Visuals.RarityClass(def.Rarity))));
-                var buy = Btn(o.sold ? "Sold" : $"{o.price} g", "si-buy", () => h.BuyItem(index));
-                buy.SetEnabled(!o.sold && run.gold >= o.price);
-                card.Add(info);
-                card.Add(buy);
-                items.Add(card);
-            }
-            root.Add(items);
-
-            int max = Run.MaxHp(run, getDef);
-            int healAmt = Math.Min(JsMath.Round(max * Run.HealServicePct), max - run.hp);
-            int healCost = Run.HealServiceCost(run);
-            var heal = Btn(shop.healUsed ? "Healed" : $"Heal +{healAmt} HP · {healCost} g", "svc", () => h.Heal());
-            heal.SetEnabled(!shop.healUsed && run.gold >= healCost && healAmt > 0);
-            heal.AddToClassList("last");
-            root.Add(El("services", heal));
-
-            root.Add(Lbl(message, "shop-msg"));
-            root.Add(Btn("Leave shop ▶", "primary go-btn", () => h.Leave()));
         }
 
         /// <summary>
@@ -688,7 +580,6 @@ namespace GridBattle.UI
         /// Landing screen. Left: the backpack of owned items. Centre: adventures, then the Pilgrim's starting grid;
         /// the synergy chart opens in the overlay. Right: the Synergies button, then details of the selected
         /// item or synergy. Drag items between the backpack and starting grid.
-        /// Stacks into one column in portrait.
         /// </summary>
         public static void Hub(VisualElement root, MetaState meta, string message, DefLookup getDef, HubSelection sel,
             bool synergiesOpen, HubHandlers h)

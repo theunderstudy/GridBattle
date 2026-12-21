@@ -35,6 +35,12 @@ namespace GridBattle.Tests
             {
                 foreach (var id in e.Pool) Assert.IsTrue(Items.Exists(id), $"{e.Id} pool: {id}");
                 foreach (var id in e.ExtraLoot) Assert.IsTrue(Items.Exists(id), $"{e.Id} extra loot: {id}");
+                if (e.IsGroup)
+                {
+                    // A group is made of single enemies; their own loadouts are checked on their own.
+                    foreach (var m in e.Members) Assert.IsFalse(Enemies.Get(m).IsGroup, $"{e.Id}: member {m} is itself a group");
+                    continue;
+                }
                 Assert.IsNotEmpty(e.Loadouts, $"{e.Id} is not handcrafted");
                 foreach (var kv in e.Loadouts)
                 {
@@ -48,8 +54,8 @@ namespace GridBattle.Tests
         [Test]
         public void TheInfernoIsHandcraftedAtTheWidthEachCircleIsFoughtAt()
         {
-            Assert.AreEqual(21, Enemies.All.Length);
-            foreach (var e in Enemies.All)
+            Assert.AreEqual(21, Enemies.All.Count(e => !e.IsGroup));
+            foreach (var e in Enemies.All.Where(e => !e.IsGroup))
                 Assert.IsTrue(e.Loadouts.ContainsKey(Run.EnemyWidth(1, e.Circle)), $"{e.Id} has no {Run.EnemyWidth(1, e.Circle)}-wide loadout");
         }
 

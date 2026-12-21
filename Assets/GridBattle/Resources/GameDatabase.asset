@@ -93,4 +93,6 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 5b7445ff8c51ca144ab89c954df9ce7d, type: 2}
   - {fileID: 11400000, guid: fb348aaaab0d4624cb50c6489cfc4a75, type: 2}
   - {fileID: 11400000, guid: 8c2ea8e14e13ca3469676e5d146867a4, type: 2}
+  - {fileID: 11400000, guid: cea4f06b0dbfcff47b401a80b37c5246, type: 2}
+  - {fileID: 11400000, guid: f77ac2f49263c1442b3521c79540b67f, type: 2}
   dropTable: {fileID: 11400000, guid: fe328b5147355bf409e1c56bd26fd5cd, type: 2}

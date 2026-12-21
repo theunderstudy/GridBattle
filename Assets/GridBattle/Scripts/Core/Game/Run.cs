@@ -295,24 +295,47 @@ namespace GridBattle
             act > 1 ? Board.MaxGridWidth : circle <= 6 ? 3 : circle == 7 ? 4 : 5;
         public static int EnemyWidth(RunState run) => EnemyWidth(run.act, CircleOf(run));
 
-        /// <summary>The enemy a node will field. Deterministic: previews always match the real fight.</summary>
+        /// <summary>
+        /// The enemy a node will field. Deterministic: previews always match the real fight. A group encounter is one
+        /// fighter: its members' grids side by side with an empty column between (so nothing is adjacent across
+        /// enemies), and the sum of their HP as one shared pool.
+        /// </summary>
         public static FighterInput EnemyFor(RunState run, MapNode node, DefLookup getDef)
         {
             var def = Enemies.Get(node.enemyId);
+            var members = def.IsGroup ? def.Members.Select(Enemies.Get).ToArray() : new[] { def };
+            var items = new List<PlacedItem>();
+            var info = new List<EnemyMember>();
+            int x0 = 0, hp = 0;
+            for (int m = 0; m < members.Length; m++)
+            {
+                var grid = MemberGrid(run, node, members[m], m, getDef);
+                foreach (var p in grid.items) items.Add(p.At(p.x + x0, p.y));
+                info.Add(new EnemyMember { Name = members[m].Name, Body = members[m].Body, X0 = x0, Width = grid.width });
+                hp += EnemyHp(run, members[m].Tier);
+                x0 += grid.width + 1;
+            }
+            int width = Math.Max(1, x0 - 1);
+            return new FighterInput
+            {
+                Name = def.Name, Hp = hp, BaseMaxHp = hp, StartFull = true,
+                Grid = new ItemGrid(width, Board.GridHeight, items), Members = info.ToArray(),
+            };
+        }
+
+        /// <summary>One enemy's own grid: its handcrafted loadout for the encounter width (else the nearest, wider
+        /// first), or generated from its pool when it has none.</summary>
+        private static ItemGrid MemberGrid(RunState run, MapNode node, EnemyDef def, int member, DefLookup getDef)
+        {
             int width = EnemyWidth(run);
-            int hp = EnemyHp(run, def.Tier);
-            // The handcrafted loadout for that width, else the nearest handcrafted one (wider first); generated only
-            // for an encounter with none at all.
             if (def.Loadouts.Count > 0)
             {
                 int w = def.Loadouts.ContainsKey(width) ? width
                     : def.Loadouts.Keys.OrderBy(k => Math.Abs(k - width)).ThenByDescending(k => k).First();
-                return new FighterInput { Name = def.Name, Hp = hp, BaseMaxHp = hp, StartFull = true, Grid = new ItemGrid(w, Board.GridHeight, def.Loadouts[w]) };
+                return new ItemGrid(w, Board.GridHeight, def.Loadouts[w]);
             }
-            var generated = EnemyGen.Generate(width, Seeds.Derive(run.seed, node.id, "enemy", width),
-                def.Pool.Select(id => getDef(id)).ToList(), getDef, def.Name, hp, EnemyFill(run, def.Tier));
-            generated.StartFull = true;
-            return generated;
+            uint seed = member == 0 ? Seeds.Derive(run.seed, node.id, "enemy", width) : Seeds.Derive(run.seed, node.id, "enemy" + member, width);
+            return EnemyGen.Generate(width, seed, def.Pool.Select(id => getDef(id)).ToList(), getDef, def.Name, 1, EnemyFill(run, def.Tier)).Grid;
         }
 
         /// <summary>Winning a fight on this row widens the grid.</summary>

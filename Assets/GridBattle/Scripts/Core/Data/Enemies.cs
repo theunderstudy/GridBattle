@@ -23,6 +23,14 @@ namespace GridBattle
         public Dictionary<int, PlacedItem[]> Loadouts = new Dictionary<int, PlacedItem[]>();
         /// <summary>Item ids always offered in the loot after beating this enemy (event rewards).</summary>
         public string[] ExtraLoot = Array.Empty<string>();
+        /// <summary>Primitive model used in the battle scene.</summary>
+        public BodyType Body;
+        /// <summary>
+        /// A group encounter: the enemy ids fought together (repeats allowed, e.g. two she-wolves). Each keeps its own
+        /// grid and they share one HP pool (the sum of theirs). Empty for a single enemy.
+        /// </summary>
+        public string[] Members = Array.Empty<string>();
+        public bool IsGroup => Members != null && Members.Length > 0;
     }
 
     // Act 1: the Inferno. The dark wood through circle 6 are fought at 3 wide, circle 7 at 4 (the grid grows after
@@ -39,7 +47,23 @@ namespace GridBattle
         {
             var e = new EnemyDef { Id = id, Name = name, Tier = tier, Acts = new[] { 1 }, Circle = circle, Theme = theme, Pool = pool };
             foreach (var (w, items) in loadouts) e.Loadouts[w] = items;
+            e.Body = BodyOf(id);
             return e;
+        }
+
+        /// <summary>A group encounter of other enemies (see <see cref="EnemyDef.Members"/>).</summary>
+        private static EnemyDef Group(string id, string name, EnemyTier tier, int circle, string theme, params string[] members) =>
+            new EnemyDef { Id = id, Name = name, Tier = tier, Acts = new[] { 1 }, Circle = circle, Theme = theme, Pool = Array.Empty<string>(), Members = members };
+
+        private static BodyType BodyOf(string id)
+        {
+            switch (id)
+            {
+                case "leopard": case "lion": case "she_wolf": case "cerberus": case "centaur": return BodyType.Beast;
+                case "minos": case "plutus": case "minotaur": case "giant": case "lucifer": return BodyType.Brute;
+                case "furies": case "harpy": case "geryon": return BodyType.Flyer;
+                default: return BodyType.Humanoid;
+            }
         }
 
         /// <summary>Items always offered after beating this enemy.</summary>
@@ -150,6 +174,10 @@ namespace GridBattle
                 S("breath_of_lucifer", "crown_of_three_faces", "frozen_tears_of_ptolomea", "shard_of_cocytus", "frost_of_antenora", "centurion_helm"),
                 (5, L(P("breath_of_lucifer", 0), P("crown_of_three_faces", 1, 0), P("frozen_tears_of_ptolomea", 1, 1), P("frost_of_antenora", 1, 2),
                     P("breath_of_lucifer", 2), P("shard_of_cocytus", 3, 0), P("centurion_helm", 3, 2), P("breath_of_lucifer", 4)))),
+
+            // ---------------- group encounters (several enemies, one shared HP pool) ----------------
+            Group("wolf_pack", "Wolf Pack", EnemyTier.Normal, 2, "Thorns & hide", "she_wolf", "she_wolf"),
+            Group("harpy_flock", "Harpy Flock", EnemyTier.Normal, 7, "Talons & boughs", "harpy", "harpy"),
         };
 
         public static EnemyDef Get(string id) =>

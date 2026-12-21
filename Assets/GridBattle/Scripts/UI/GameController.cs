@@ -45,13 +45,11 @@ namespace GridBattle.UI
 
         // layout
         private float _cell = 64, _miniCell = 54, _battleCell = 56;
-        private bool _portrait;
 
         // elements
         private VisualElement _app, _overlay, _dragLayer;
         private VisualElement _boardScreen, _summaryScreen, _hubScreen;
-        private Label _statHp, _statGold, _statAct, _statSize, _devMsg;
-        private Button _statSyn;
+        private Label _devMsg;
         private VisualElement _path, _details;
         /// <summary>The synergy chart overlay is open (during a run), and which synergy is selected in it.</summary>
         private bool _synOpen;
@@ -60,11 +58,9 @@ namespace GridBattle.UI
         private VisualElement _hoverTarget;
         private Tile _hoverTile;
         private Button _growLeft, _growRight;
-        private VisualElement _loot;
-        private VisualElement _topbar;
         private VisualElement _gridZone, _benchZone, _devTools;
-        private VisualElement _mobileArea, _mobileSideContent, _pcLeftContent, _pcCenter, _pcRightContent;
-        private ScrollView _mobileSide, _pcLeftScroll, _pcRightScroll;
+        private VisualElement _pcLeftContent, _pcCenter, _pcRightContent;
+        private ScrollView _pcLeftScroll, _pcRightScroll;
         private VisualElement _pcRight, _pcRightFoot, _shopArea;
         private VisualElement _pcLeft, _pcLeftHead, _pcLeftFoot, _benchGold;
         private Label _goldAmount;
@@ -73,12 +69,8 @@ namespace GridBattle.UI
         /// <summary>Grid width before an automatic growth, until the new column has been animated in.</summary>
         private int? _growFrom;
         private const float GrowAnimSeconds = 1.3f;
-        private bool? _arrangedPortrait;
         /// <summary>PC map: a later node clicked for its details (map index, choice); null shows the current pick.</summary>
         private (int step, int index)? _mapPeek;
-        private Rect _lastSafeArea;
-        private Vector2Int _lastScreen;
-        private const float TopbarPadding = 8; // matches .topbar padding in GridBattle.uss
         private BoardView _board;
         private BattleView _battle;
 
@@ -109,7 +101,6 @@ namespace GridBattle.UI
 
         private void Update()
         {
-            ApplySafeArea();
             if (!_inBattle) return;
             _battle.Tick(Time.unscaledDeltaTime);
 #if ENABLE_INPUT_SYSTEM
@@ -118,8 +109,7 @@ namespace GridBattle.UI
 #endif
         }
 
-        // The game keeps running when it loses focus (Run In Background is on). Only a real suspend (a phone sending
-        // the app to the background) pauses the fight, instead of fast-forwarding through it on return.
+        // The game keeps running when it loses focus (Run In Background is on); a real suspend pauses the fight.
         private void OnApplicationPause(bool paused)
         {
             if (paused && _inBattle) _battle.PauseIfPlaying();
@@ -209,16 +199,6 @@ namespace GridBattle.UI
             _app.style.flexGrow = 1;
             Root.Add(_app);
 
-            // top bar
-            _statHp = Lbl("", "stat hp");
-            _statGold = Lbl("", "stat gold");
-            _statAct = Lbl("", "stat");
-            _statSize = Lbl("", "stat");
-            // Synergies button: the way into the chart on phones, where the character panel is hidden.
-            _statSyn = Btn("", "stat stat-xp", OpenSynergies);
-            _topbar = El("topbar", Lbl("Grid Battle", "brand"), El("stats", _statSyn, _statHp, _statGold, _statAct, _statSize));
-            _app.Add(_topbar);
-
             var screens = El("screens");
             _app.Add(screens);
 
@@ -226,7 +206,7 @@ namespace GridBattle.UI
             _boardScreen = El("screen board-screen");
             var gridEl = El("container grid");
             var benchEl = El("container bench");
-            // PC shows gold in the bench header (there's no top bar there).
+            // Gold sits in the bench header.
             _goldAmount = Lbl("0", "gold-amount");
             _benchGold = El("gold-box", El("gold-coin"), _goldAmount, Lbl("GOLD", "gold-label"));
             var benchLabel = El("row bench-head", Lbl("BENCH", "zone-label"), Lbl("  · INACTIVE", "zone-label"), El("spacer"), _benchGold);
@@ -244,7 +224,6 @@ namespace GridBattle.UI
             _benchSell = new Button(SellSelected);
             _benchSell.AddToClassList("bench-sell");
             _benchZone = El("zone bench-zone", benchLabel, benchEl, _benchSell);
-            _loot = El("panel loot-panel");
             _path = El("panel");
             _details = El("panel details");
             _details.userData = (Action)RenderDetails;
@@ -254,13 +233,6 @@ namespace GridBattle.UI
             Panels.SynergyUnhovered = EndSynergyHover;
             _devTools = BuildDevTools();
             _mapView = new MapView();
-
-            // Mobile: board on top, one scrolling column of panels below.
-            _mobileArea = El("board-area");
-            _mobileSide = new ScrollView(ScrollViewMode.Vertical);
-            _mobileSide.AddToClassList("side");
-            _mobileSideContent = El("side-content");
-            _mobileSide.Add(_mobileSideContent);
 
             // PC: bench and tools left, map over the character in the centre, details right.
             // Left column: tools scroll at the top; gold and the bench sit at the bottom.
@@ -288,7 +260,7 @@ namespace GridBattle.UI
             // The merchant takes over the map area on PC.
             _shopArea = El("shop-area");
             screens.Add(_boardScreen);
-            Arrange(_portrait);
+            ArrangePc();
 
             _battle = new BattleView(GetDef);
             screens.Add(_battle.Root);
@@ -351,82 +323,30 @@ namespace GridBattle.UI
             return n;
         }
 
-        /// <summary>Cell sizes follow the screen: portrait phones stack everything, landscape puts the side panel right.</summary>
-        /// <summary>
-        /// Keeps the UI clear of notches, rounded corners and the home indicator. The top inset goes into the
-        /// top bar's padding so its background still fills the area behind the notch.
-        /// </summary>
-        private void ApplySafeArea()
-        {
-            var panel = Root?.panel;
-            if (panel == null) return;
-            var safe = Screen.safeArea;
-            var screen = new Vector2Int(Screen.width, Screen.height);
-            if (safe == _lastSafeArea && screen == _lastScreen) return;
-            _lastSafeArea = safe;
-            _lastScreen = screen;
-
-            // Screen space has its origin bottom-left; panel space top-left.
-            var topLeft = RuntimePanelUtils.ScreenToPanel(panel, new Vector2(safe.xMin, Screen.height - safe.yMax));
-            var bottomRight = RuntimePanelUtils.ScreenToPanel(panel, new Vector2(Screen.width - safe.xMax, safe.yMin));
-            _app.style.paddingLeft = Mathf.Max(0, topLeft.x);
-            _app.style.paddingRight = Mathf.Max(0, bottomRight.x);
-            _app.style.paddingBottom = Mathf.Max(0, bottomRight.y);
-            _topbar.style.paddingTop = TopbarPadding + Mathf.Max(0, topLeft.y);
-            _app.schedule.Execute(UpdateLayout);
-        }
-
         private const float PcRightWidth = 380;
 
-        /// <summary>Put the shared pieces into the mobile or the PC layout. Only moves elements when the mode changes.</summary>
-        private void Arrange(bool portrait)
+        /// <summary>Put the shared pieces into the layout: map in the centre, bench left, details right, and the
+        /// character grid in the bottom dock.</summary>
+        private void ArrangePc()
         {
-            if (_arrangedPortrait == portrait) return;
-            _arrangedPortrait = portrait;
             _boardScreen.Clear();
-            _mobileArea.Clear();
-            _mobileSideContent.Clear();
-            _pcLeftContent.Clear();
-            _benchZone.RemoveFromHierarchy();
-            _charInfo.RemoveFromHierarchy();
-            _pcCenter.Clear();
-            _pcRightContent.Clear();
-            _pcRightFoot.Clear();
-            _boardScreen.EnableInClassList("pc", !portrait);
-            // PC has no top bar: HP and gold live in the left column.
-            Show(_topbar, portrait);
-            Show(_benchGold, !portrait);
-            if (portrait)
-            {
-                _mobileArea.Add(_gridZone);
-                _mobileArea.Add(_benchZone);
-                _boardScreen.Add(_mobileArea);
-                foreach (var e in new[] { _loot, _path, _details, _devTools }) _mobileSideContent.Add(e);
-                _boardScreen.Add(_mobileSide);
-            }
-            else
-            {
-                _pcLeftHead.Add(_benchZone);
-                _pcCenter.Add(_mapView.Root);
-                _pcCenter.Add(_shopArea);
-                foreach (var e in new[] { _path, _devTools }) _pcRightContent.Add(e);
-                _pcTop.Clear();
-                _pcTop.Add(_pcLeft);
-                _pcTop.Add(_pcCenter);
-                _pcTop.Add(_pcRight);
-                _dockLeft.Clear();
-                _dockRight.Clear();
-                _dockLeft.Add(_charInfo);
-                _dockRight.Add(_details);
-                _pcDock.Clear();
-                _pcDock.Add(_dockLeft);
-                _pcDock.Add(_gridZone);
-                _pcDock.Add(_dockRight);
-                _boardScreen.Add(_pcTop);
-                _boardScreen.Add(_pcDock);
-                _pcRight.style.width = PcRightWidth;
-                _dockRight.style.width = PcRightWidth;
-            }
+            _boardScreen.AddToClassList("pc");
+            _pcLeftHead.Add(_benchZone);
+            _pcCenter.Add(_mapView.Root);
+            _pcCenter.Add(_shopArea);
+            foreach (var e in new[] { _path, _devTools }) _pcRightContent.Add(e);
+            _pcTop.Add(_pcLeft);
+            _pcTop.Add(_pcCenter);
+            _pcTop.Add(_pcRight);
+            _dockLeft.Add(_charInfo);
+            _dockRight.Add(_details);
+            _pcDock.Add(_dockLeft);
+            _pcDock.Add(_gridZone);
+            _pcDock.Add(_dockRight);
+            _boardScreen.Add(_pcTop);
+            _boardScreen.Add(_pcDock);
+            _pcRight.style.width = PcRightWidth;
+            _dockRight.style.width = PcRightWidth;
         }
 
         private void UpdateLayout()
@@ -434,29 +354,21 @@ namespace GridBattle.UI
             var content = _app.contentRect;
             float w = content.width, h = content.height;
             if (float.IsNaN(w) || w <= 0 || h <= 0) return;
-            bool portrait = w < 700 || h > w * 1.05f;
             int benchW = Math.Max(_run?.board.bench.width ?? Run.BenchWidth, Run.BenchWidth);
-            // PC: the right column is fixed; the left one is as wide as the bench. The bottom dock (character grid)
+            // The right column is fixed; the left one is as wide as the bench. The bottom dock (character grid)
             // takes at most ~36% of the height, so the map and encounter above keep most of the screen.
-            float cell = portrait
-                ? Mathf.Min(64, (w - 40) / Math.Max(Board.MaxGridWidth, benchW))
-                : Mathf.Min(76, (h * 0.36f - 52) / Board.GridHeight, (w - PcRightWidth - 96) / (Board.MaxGridWidth + benchW));
+            float cell = Mathf.Min(76, (h * 0.36f - 52) / Board.GridHeight, (w - PcRightWidth - 96) / (Board.MaxGridWidth + benchW));
             cell = Mathf.Max(30, Mathf.Floor(cell));
-            float battleCell = Mathf.Max(28, Mathf.Floor(Mathf.Min(64, (h - 250) / 6f, (w - 40) / Board.MaxGridWidth)));
+            // Battle: the player's grid fills the left ~40% of the screen, beside the 3D stage.
+            float battleCell = Mathf.Max(36, Mathf.Floor(Mathf.Min(96, (w * 0.4f - 64) / Board.MaxGridWidth, h * 0.5f / Board.GridHeight)));
             // Previews use the same tile treatment as the board, so they need a similar cell size.
             float mini = Mathf.Max(48, Mathf.Floor(Mathf.Min(56, cell * 0.85f)));
-            bool changed = portrait != _portrait || Math.Abs(cell - _cell) > 0.5f || Math.Abs(battleCell - _battleCell) > 0.5f;
-            _portrait = portrait;
-            _app.EnableInClassList("portrait", portrait);
-            Arrange(portrait);
-            if (!portrait)
-            {
-                _pcLeft.style.width = benchW * cell + 40;
-                _dockLeft.style.width = benchW * cell + 40;
-                // The dock is exactly as tall as the character grid (plus its label): item details and the
-                // character card scroll or clip inside it instead of pushing the map up.
-                _pcDock.style.height = Board.GridHeight * cell + 52;
-            }
+            bool changed = Math.Abs(cell - _cell) > 0.5f || Math.Abs(battleCell - _battleCell) > 0.5f;
+            _pcLeft.style.width = benchW * cell + 40;
+            _dockLeft.style.width = benchW * cell + 40;
+            // The dock is exactly as tall as the character grid (plus its label): item details and the
+            // character card scroll or clip inside it instead of pushing the map up.
+            _pcDock.style.height = Board.GridHeight * cell + 52;
             _cell = cell;
             _battleCell = battleCell;
             _miniCell = mini;
@@ -473,30 +385,23 @@ namespace GridBattle.UI
         {
             Show(_boardScreen, s == ScreenId.Board);
             Show(_battle.Root, s == ScreenId.Battle);
+            // The battle's 3D stage shows through the UI.
+            _app.EnableInClassList("in-battle", s == ScreenId.Battle);
             Show(_summaryScreen, s == ScreenId.Summary);
             Show(_hubScreen, s == ScreenId.Hub);
         }
 
-        private void RenderTopbar()
+        private void RenderGold()
         {
-            foreach (var l in new[] { _statHp, _statGold, _statAct, _statSize }) Show(l, !_inHub);
-            _statHp.text = $"HP {Math.Max(0, _run.hp)}/{Run.MaxHp(_run, GetDef)}";
-            _statGold.text = $"{_run.gold} gold";
             _goldAmount.text = _run.gold.ToString();
             UpdateBenchSell();
-            _statAct.text = Run.IsOver(_run) ? "Run over" : $"{Run.StepLabel(_run)} · {_run.step + 1}/{Run.StepsPerAct}";
-            _statSize.text = $"{_run.board.grid.width}×{_run.board.grid.height}";
-            Show(_statSyn, !_inHub && !Run.IsOver(_run));
-            int active = Synergies.Active(_run.board.grid, GetDef).Count;
-            _statSyn.text = $"★ {active} synergies";
-            _statSyn.tooltip = "Synergies";
         }
 
         /// <summary>Rebuild the UI from the current state.</summary>
         public void Render()
         {
             if (_run == null) return;
-            RenderTopbar();
+            RenderGold();
             if (_inHub)
             {
                 Panels.HideOverlay(_overlay);
@@ -540,7 +445,7 @@ namespace GridBattle.UI
                 AnimateGrowth(_growFrom.Value);
                 _growFrom = null;
             }
-            if (!_portrait) Panels.CharacterInfo(_charInfo, _run, GetDef, OpenSynergies);
+            Panels.CharacterInfo(_charInfo, _run, GetDef, OpenSynergies);
             RenderDetails();
 
 
@@ -553,8 +458,7 @@ namespace GridBattle.UI
             int currentStep = (_run.act - 1) * Run.StepsPerAct + _run.step;
             if (_pathSel < 0 || !Run.CanReach(_run, _pathSel)) _pathSel = Run.FirstReachable(_run);
             var mapSel = _mapPeek ?? (currentStep, _pathSel);
-            if (!_portrait)
-                _mapView.Render(_run, mapSel.step, mapSel.index, (s, i) =>
+            _mapView.Render(_run, mapSel.step, mapSel.index, (s, i) =>
                 {
                     if (s == currentStep) { _pathSel = i; _mapPeek = null; }
                     else _mapPeek = (s, i);
@@ -564,7 +468,7 @@ namespace GridBattle.UI
 
             bool looting = _run.phase == RunPhase.Loot && _run.loot.Count > 0;
             // PC: the shop and the reward choice take the map's place (where the enemy grid was in the fight).
-            bool pcCenter = !_portrait && (_run.phase == RunPhase.Shop || looting);
+            bool pcCenter = _run.phase == RunPhase.Shop || looting;
             Show(_mapView.Root, !pcCenter);
             Show(_shopArea, pcCenter);
             if (_run.phase == RunPhase.Shop) RenderShop();
@@ -572,13 +476,11 @@ namespace GridBattle.UI
             {
                 if (!looting) { _lootInspect = null; _lootMsg = ""; }
                 else if (_lootInspect >= _run.loot.Count) _lootInspect = null;
-                if (looting) Panels.LootInline(_portrait ? _loot : _shopArea, _run, GetDef, _portrait ? _miniCell : _cell, _lootInspect, _lootMsg, LootHandlers());
-                if (_portrait) Panels.Path(_path, _run, _pathSel, GetDef, _miniCell, pathHandlers);
+                if (looting) Panels.LootInline(_shopArea, _run, GetDef, _cell, _lootInspect, _lootMsg, LootHandlers());
                 // While choosing the reward, show the fight just won; otherwise the selected map node.
-                else if (!(looting && Panels.Defeated(_path, _run, GetDef, _miniCell, pathHandlers)))
+                if (!(looting && Panels.Defeated(_path, _run, GetDef, _miniCell, pathHandlers)))
                     Panels.Encounter(_path, _run, mapSel.step, mapSel.index, GetDef, _miniCell, pathHandlers);
             }
-            if (_portrait) Show(_loot, looting);
 
             Panels.HideOverlay(_overlay);
             if (_synOpen && !Run.IsOver(_run))
@@ -706,8 +608,7 @@ namespace GridBattle.UI
                 Heal = () => Attempt(Run.BuyHeal(_run, GetDef), ok => Commit(ok.Run)),
                 Leave = () => { Commit(Run.LeaveShop(_run)); _shopInspect = null; _shopMsg = ""; Render(); },
             };
-            if (_portrait) Panels.Shop(_path, _run, _shopInspect, _shopMsg, GetDef, handlers);
-            else Panels.ShopPc(_shopArea, _path, _run, _shopInspect, _shopMsg, GetDef, _miniCell, handlers);
+            Panels.ShopPc(_shopArea, _path, _run, _shopInspect, _shopMsg, GetDef, _miniCell, handlers);
         }
 
         private void TakeLoot(int i) => FinishTakeLoot(i, Run.TakeLoot(_run, i, GetDef));

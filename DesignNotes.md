@@ -31,6 +31,7 @@ Notes 1–12 were approved and built on 2026-12-15 (note 5 with curve A, note 7 
 | 18 | **Bonus Shield Gain and Shield Wall work on Shield and Armor items** (Battle Standard included). Text uses the keywords Shield and Armor. **Iron Band works on all adjacent Melee weapons**, Blades included. | Built | — |
 | 20 | **Loadout talents replace the camp upgrade trees.** A Camp Level (1–3) from lifetime XP unlocks passive talents that are on or off depending on what's in your grid; swapping weapons changes which ones you have. 12 talents in 4 lines (Shield, Sword, Sword & Board, Weapon variety). Sword and Buckler trees, materials, crafting and weapon levels removed. Pre-change commit tagged `gear-trees`. | Built | Balance pass not done |
 | 23 | **Tag synergies replace all progression.** Your grid unlocks bonuses by how many items list a tag (only printed tags count), 30 bonuses across 16 tags. Removed Camp Level, loadout talents, the run skill tree, XP, the Divine and Pure tags and the default heal-reduces-Bleed. Shield points renamed Block. Synergies chart in camp and in runs. | Built | 2026-12-21 |
+| 24 | **3D battle scene, hidden enemy grids, group encounters; PC only.** Fights play on a 3D stage of primitive models (player left beside their grid, enemies right). Enemy grids are hidden but fight as before; what they do shows on the models, and Freeze/Slow on them tints the model. Group encounters (Wolf Pack, Harpy Flock) give each enemy its own grid and one shared HP pool. Portrait/phone layout, safe areas and phone-only buttons removed. | Built | Balance of groups not tuned |
 
 **Bot runs before and after (8 seeds; the bot never shops, so this is rough):** fights won 28 → 29, gold left at death 155 → 135. Run strength looks similar for a bot that doesn't buy; the bigger effect will be on players who shop, merge and reroll. Needs a real playtest.
 
@@ -1247,4 +1248,25 @@ From the user's three chart screenshots. **No meta progression for now.**
 - Physical / Elemental "hits" and "weapons" use the damage families (Physical, Ranged, Blunt, Slashing, Piercing; Elemental, Fire, Ice, Lightning, Nature, Sulphur); this decides damage types, not tag counts.
 - Elemental 6 doubles your Burn and Poison amounts and your Slow and Freeze lengths on enemy items.
 - Profile version 5: v2–v4 saves keep layout and stats; lifetime XP is dropped.
+
+---
+
+## 24. 3D battle scene, hidden enemy grids and group encounters; PC only — Built (2026-12-21)
+
+**Request:** we no longer target mobile. Move the battle into a 3D scene with the player on the left and their grid centred on the left; build the player and enemies from simple primitives. Try hiding the enemy grids while they still work the same. Damage shows on the model, while effects like Slow still target the player's items. Some fights have several enemies (e.g. two wolves), each with its own hidden grid but one shared HP pool. (Sketch: grid box on the left, stick-figure player beside it, a four-legged enemy on the right.)
+
+**Answers:**
+- Player grid: the existing UI (tiles, charge bars, popups), drawn over the 3D scene on the left.
+- Enemy grids: hidden in battle only. The map encounter preview and the defeated view still show enemy items (each enemy of a group separately, under its name).
+- The player's Slow/Freeze still lands on a random hidden enemy item; it shows on that enemy's model as a tint and a "Frozen"/"Slowed" tag. Enemy effects keep hitting the player's visible items.
+- Groups: the HP pool is the sum of the enemies' HP. One or two example encounters added; more are designed in the editor.
+- Mobile: portrait layout, safe-area handling and phone-only UI (the top bar and its Synergies chip) removed; the player settings no longer allow portrait. Default window 1600×900.
+- Models: shared primitive body types (Humanoid, Beast, Brute, Flyer), picked per enemy and tinted by name, with the name above each enemy in a group and one shared HP bar above the group.
+
+**What was built:**
+- `BattleStage` builds the stage at runtime (floor, two lights, models from Unity primitives; no assets). Models bob, lunge when their item deals a hit, shake and flash on hits (white, gold on crits; orange/green/red for Burn, Poison, Bleed ticks; blue for Block; green for heals), and tip over when beaten. The UI panel no longer clears the screen so the camera shows through during fights.
+- `BattleView`: player grid and HP in the left 42%; enemy HUD (name, HP, Block, DoTs) follows the group; damage numbers rise from the models; popups for hidden enemy items appear over their enemy's head. A hit on a group lands on a random member (the pool is shared). Recap and inspector cover the player's items.
+- Data: `EnemyDef.Body` and `EnemyDef.Members` (enemy ids, repeats allowed); the Encounter asset has `body` and `members` fields, shown in the Encounter Editor. A group is one fighter in the sim: members' grids side by side with an empty column between (so nothing is adjacent across enemies), `FighterInput.Members` records each one's columns. Loot after a group comes from all members' items.
+- New encounters: **Wolf Pack** (two She-Wolves, circle 2, with Minos) and **Harpy Flock** (two Harpies, circle 7). Body types set on all existing encounters (targeted asset edits; no full export).
+- Tests: GroupEncounterTests (shared HP, own grids with a gap, both members fight, singles are one member); content tests skip loadout checks for groups; map and bot snapshots updated for the new picks.
 

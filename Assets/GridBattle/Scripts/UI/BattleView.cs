@@ -6,7 +6,8 @@ using UnityEngine.UIElements;
 namespace GridBattle.UI
 {
     /// <summary>Replays a precomputed BattleResult: the sim already decided everything, this only animates it.
-    /// Call Tick from Update.</summary>
+    /// The player's grid is UI on the left; the fighters are 3D models on a <see cref="BattleStage"/> behind it. Enemy
+    /// grids are hidden (they still fight as usual): what their items do shows on the enemy models. Call Tick from Update.</summary>
     public sealed class BattleView
     {
         private static readonly int[] Speeds = { 1, 2 };
@@ -18,7 +19,7 @@ namespace GridBattle.UI
 
         private sealed class Hud
         {
-            public VisualElement Root, HpFill, HpLag, ShieldFill, Floaters;
+            public VisualElement Root, HpFill, HpLag, ShieldFill;
             public Label Name, HpText, Shield, Burn, Poison, Bleed;
             public float LagFrac = 1;
         }
@@ -53,7 +54,7 @@ namespace GridBattle.UI
         private readonly VisualElement _banner;
         private readonly Button _pauseBtn, _speedBtn, _exitBtn;
         private readonly Label _resultLbl;
-        /// <summary>Item inspector (PC only; hidden in portrait by USS).</summary>
+        /// <summary>Item inspector (the player's items; enemy grids are hidden in battle).</summary>
         private readonly VisualElement _details;
         private FighterInput[] _fighters;
         private LoadoutPreview[] _previews;
@@ -75,6 +76,13 @@ namespace GridBattle.UI
         private float _endTimer = -1;
         private Action _onExit;
         private float _cell = 56;
+        private readonly BattleStage _stage;
+        /// <summary>Enemy item uid → which enemy of the group it belongs to.</summary>
+        private readonly Dictionary<int, int> _memberOf = new Dictionary<int, int>();
+        private EnemyMember[] _members;
+        /// <summary>Name and status labels above each enemy model.</summary>
+        private readonly VisualElement _stageLabels;
+        private readonly List<(Label name, Label status)> _memberLabels = new List<(Label, Label)>();
 
         public BattleView(DefLookup getDef)
         {
@@ -102,10 +110,15 @@ namespace GridBattle.UI
             _popLayer = Ui.El("pop-layer");
             _popLayer.pickingMode = PickingMode.Ignore;
 
-            // Enemy on top, player at the bottom (thumb reach on phones).
+            _stage = new BattleStage();
+            _stageLabels = Ui.El("stage-labels");
+            _stageLabels.pickingMode = PickingMode.Ignore;
+            enemy.Panel.pickingMode = PickingMode.Ignore;
+            // The enemy panel is just its HUD, moved each frame to float above the enemy models.
+            Root.Add(_stageLabels);
             Root.Add(enemy.Panel);
-            Root.Add(bar);
             Root.Add(player.Panel);
+            Root.Add(bar);
             Root.Add(_banner);
             Root.Add(_popLayer);
             _details = Ui.El("panel details battle-details");
@@ -128,19 +141,17 @@ namespace GridBattle.UI
                 HpFill = Ui.El("hp-fill"),
                 HpText = Ui.Lbl("", "hp-text"),
                 ShieldFill = Ui.El("shield-fill"),
-                Floaters = Ui.El("floaters"),
             };
-            hud.Floaters.pickingMode = PickingMode.Ignore;
             var dots = Ui.El("hud-dots", hud.Shield, hud.Burn, hud.Poison, hud.Bleed);
             hud.Root.Add(Ui.El("hud-top", hud.Name, dots));
             hud.Root.Add(Ui.El("hp-bar", hud.HpLag, hud.HpFill, hud.HpText));
             hud.Root.Add(Ui.El("shield-bar", hud.ShieldFill));
-            hud.Root.Add(hud.Floaters);
 
             var grid = Ui.El("container battle-grid");
             var panel = Ui.El("fighter " + (player ? "player" : "enemy"));
-            if (player) { panel.Add(grid); panel.Add(hud.Root); }
-            else { panel.Add(hud.Root); panel.Add(grid); }
+            panel.Add(hud.Root);
+            // Enemy grids are hidden in battle; the element stays (unparented) so the code paths match.
+            if (player) panel.Add(grid);
             return new FighterView { Panel = panel, Grid = grid, Hud = hud };
         }
 
@@ -168,6 +179,31 @@ namespace GridBattle.UI
             foreach (var f in _floaters) f.El.RemoveFromHierarchy();
             _floaters.Clear();
             ClearPopups();
+            _views[1].Grid.Clear();
+
+            // The stage: one model per enemy, and which enemy each enemy item belongs to.
+            _members = BattleStage.Members(fighters[1]);
+            _stage.Setup(fighters[1], _getDef);
+            _stage.Show(true);
+            _memberOf.Clear();
+            foreach (var kv in result.ItemIndex)
+            {
+                if (kv.Value.Side != Sides.Enemy) continue;
+                int m = 0;
+                for (int i = 0; i < _members.Length; i++) if (kv.Value.X >= _members[i].X0 && kv.Value.X < _members[i].X0 + _members[i].Width) m = i;
+                _memberOf[kv.Key] = m;
+            }
+            _stageLabels.Clear();
+            _memberLabels.Clear();
+            foreach (var m in _members)
+            {
+                var name = Ui.Lbl(_members.Length > 1 ? m.Name : "", "stage-name");
+                var status = Ui.Lbl("", "stage-status");
+                var box = Ui.El("stage-label", name, status);
+                box.pickingMode = PickingMode.Ignore;
+                _stageLabels.Add(box);
+                _memberLabels.Add((name, status));
+            }
 
             for (int side = 0; side < 2; side++)
             {
@@ -188,6 +224,7 @@ namespace GridBattle.UI
                 int cd = 0;
                 foreach (var s in first.Fighters[info.Side].Items) if (s.Uid == kv.Key) cd = s.Cooldown;
                 var level = fighters[info.Side].Grid.items[info.Index].Level;
+                if (info.Side != Sides.Player) continue; // hidden: shown through the enemy models
                 var tile = new Tile(info.Def ?? _getDef(info.DefId), info.X, info.Y, cell, cd, level, previews[info.Side].Items[info.Index]);
                 _views[info.Side].Grid.Add(tile.Root);
                 _tiles[kv.Key] = tile;
@@ -266,6 +303,8 @@ namespace GridBattle.UI
             }
             UpdateFloaters(dtSeconds);
             if (!_paused) UpdatePopups(dtSeconds * Mathf.Sqrt(Speeds[_speedIdx]));
+            _stage.Tick(_paused ? 0 : dtSeconds * Mathf.Sqrt(Speeds[_speedIdx]));
+            PlaceStageUi();
             foreach (var v in _views)
             {
                 // The lag chunk eases down to the real HP, so hits read as a bite out of the bar.
@@ -310,6 +349,7 @@ namespace GridBattle.UI
             SetDot(hud.Poison, shown.Poison, "Poison");
             SetDot(hud.Bleed, shown.Bleed, "Bleed");
 
+            if (side == Sides.Enemy) ShowEnemyStatus(alpha >= 1 ? fb : fa);
             for (int i = 0; i < fa.Items.Length; i++)
             {
                 var ia = fa.Items[i];
@@ -328,6 +368,61 @@ namespace GridBattle.UI
                 tile.Root.EnableInClassList("spent", s.UsesLeft == 0);
             }
         }
+
+        /// <summary>Enemy items are hidden: show Freeze and Slow on them as a tint and a label on that enemy's model.</summary>
+        private void ShowEnemyStatus(FighterSnapshot f)
+        {
+            int n = _members.Length;
+            var frozen = new bool[n];
+            var slowed = new bool[n];
+            foreach (var it in f.Items)
+            {
+                if (!_memberOf.TryGetValue(it.Uid, out int m)) continue;
+                if (it.FreezeMs > 0) frozen[m] = true;
+                else if (it.SlowMs > 0 && it.HasteMs <= 0) slowed[m] = true;
+            }
+            for (int m = 0; m < n; m++)
+            {
+                _stage.SetStatus(m, frozen[m] ? new Color(0.55f, 0.85f, 1f, 1f) : slowed[m] ? new Color(0.75f, 0.55f, 1f, 0.8f) : Color.clear);
+                if (m >= _memberLabels.Count) continue;
+                var status = _memberLabels[m].status;
+                status.text = frozen[m] ? "Frozen" : slowed[m] ? "Slowed" : "";
+                status.EnableInClassList("freeze", frozen[m]);
+                status.EnableInClassList("time", slowed[m]);
+                Ui.Show(status, frozen[m] || slowed[m]);
+            }
+        }
+
+        /// <summary>Keep the enemy HUD and the per-enemy labels over their models.</summary>
+        private void PlaceStageUi()
+        {
+            var panel = Root.panel;
+            if (panel == null) return;
+            var hud = _views[1].Panel;
+            var top = _stage.GroupTop(panel);
+            if (!float.IsNaN(top.x))
+            {
+                var local = Root.WorldToLocal(top);
+                hud.style.left = local.x;
+                // The HUD hangs up from this point: keep it below the control bar for tall enemies.
+                hud.style.top = Mathf.Max(local.y, 128f);
+            }
+            for (int m = 0; m < _memberLabels.Count && m < _stageLabels.childCount; m++)
+            {
+                var p = _stage.PanelPoint(panel, Sides.Enemy, m, 1.08f);
+                if (float.IsNaN(p.x)) continue;
+                var local = _stageLabels.WorldToLocal(p);
+                var box = _stageLabels[m];
+                box.style.left = local.x;
+                box.style.top = local.y;
+            }
+        }
+
+        /// <summary>Which enemy a hit on the enemy side lands on: the group shares one HP pool, so any of them.</summary>
+        private int AnyMember() => _members == null || _members.Length <= 1 ? 0 : UnityEngine.Random.Range(0, _members.Length);
+
+        /// <summary>The model behind an item: its enemy for enemy items, the player for theirs.</summary>
+        private int MemberOf(int uid) => _memberOf.TryGetValue(uid, out int m) ? m : 0;
 
         private static void SetDot(Label l, int value, string name)
         {
@@ -352,16 +447,23 @@ namespace GridBattle.UI
                     break;
                 case SimEventType.Damage:
                 {
+                    int target = e.Side == Sides.Enemy ? AnyMember() : 0;
                     string cls = e.Kind == DamageKind.Hit ? (e.Crit ? "crit" : "hit")
                         : e.Kind == DamageKind.Burn ? "burn" : e.Kind == DamageKind.Poison ? "poison"
                         : e.Kind == DamageKind.Bleed ? "bleed" : e.Kind == DamageKind.Thorns ? "hit" : "suddenDeath";
                     string label = e.Kind == DamageKind.Burn ? $"Burn -{e.Amount}" : e.Kind == DamageKind.Poison ? $"Poison -{e.Amount}"
                         : e.Kind == DamageKind.Bleed ? $"Bleed -{e.Amount}" : e.Kind == DamageKind.Thorns ? $"Thorns -{e.Amount}"
                         : e.Crit ? $"-{e.Amount}!" : $"-{e.Amount}";
-                    Float(e.Side, label, cls);
+                    Float(e.Side, label, cls, target);
+                    if (e.Kind == DamageKind.Hit || e.Kind == DamageKind.Thorns)
+                    {
+                        _stage.Hit(e.Side, target, e.Crit);
+                        if (e.SourceUid > 0) _stage.Lunge(1 - e.Side, MemberOf(e.SourceUid));
+                    }
+                    else _stage.Flash(e.Side, target, e.Kind == DamageKind.Burn ? new Color(1f, 0.5f, 0.15f) : e.Kind == DamageKind.Poison ? new Color(0.5f, 1f, 0.3f)
+                        : e.Kind == DamageKind.Bleed ? new Color(0.9f, 0.1f, 0.15f) : Color.red, 0.6f);
                     if (e.Kind == DamageKind.Hit)
                     {
-                        Shake(e.Side, e.Crit);
                         // The item that struck shows what it dealt (before shields soaked any of it).
                         int dealt = e.Amount + e.Blocked;
                         PopOn(e.SourceUid, e.Crit ? $"{dealt}!" : dealt.ToString(), e.Crit ? "dmg crit" : "dmg");
@@ -369,21 +471,24 @@ namespace GridBattle.UI
                     break;
                 }
                 case SimEventType.Shield:
-                    Float(e.Side, $"+{e.Amount} Block", "shieldf");
+                    Float(e.Side, $"+{e.Amount} Block", "shieldf", MemberOf(e.SourceUid));
+                    _stage.Flash(e.Side, MemberOf(e.SourceUid), new Color(0.45f, 0.7f, 1f), 0.5f);
                     PopOn(e.SourceUid, $"+{e.Amount}", "shield");
                     break;
                 case SimEventType.Shatter:
                     if (e.Amount > 0)
                     {
-                        Float(e.Side, $"-{e.Amount} Block", "hit");
-                        Shake(e.Side, false);
+                        int target = e.Side == Sides.Enemy ? AnyMember() : 0;
+                        Float(e.Side, $"-{e.Amount} Block", "hit", target);
+                        _stage.Hit(e.Side, target, false);
                         PopOn(e.SourceUid, $"Shatter {e.Amount}", "dmg");
                     }
                     break;
                 case SimEventType.Heal:
                     if (e.Amount > 0)
                     {
-                        Float(e.Side, $"+{e.Amount}", "heal");
+                        Float(e.Side, $"+{e.Amount}", "heal", MemberOf(e.SourceUid));
+                        _stage.Flash(e.Side, MemberOf(e.SourceUid), new Color(0.4f, 1f, 0.5f), 0.5f);
                         PopOn(e.SourceUid, $"+{e.Amount}", "heal");
                     }
                     break;
@@ -400,6 +505,9 @@ namespace GridBattle.UI
                 case SimEventType.ItemStatus:
                 {
                     PulseTile(e.Uid, e.Status == ItemStatus.Freeze ? "hit-freeze" : e.Status == ItemStatus.Slow ? "hit-slow" : "hit-haste", 300);
+                    // A hidden enemy item: the flash goes on its enemy's model.
+                    if (e.Side == Sides.Enemy)
+                        _stage.Flash(Sides.Enemy, MemberOf(e.Uid), e.Status == ItemStatus.Freeze ? new Color(0.6f, 0.9f, 1f) : e.Status == ItemStatus.Slow ? new Color(0.7f, 0.5f, 1f) : new Color(1f, 0.9f, 0.4f), 0.9f);
                     // Shown on the item it lands on: that's the one whose timer changes.
                     string what = e.Status == ItemStatus.Freeze ? "Frozen" : e.Status == ItemStatus.Slow ? "Slowed" : "Haste";
                     PopOn(e.Uid, $"{what} {Ui.Seconds(e.Ms)}", e.Status == ItemStatus.Freeze ? "freeze" : e.Status == ItemStatus.Slow ? "time" : "haste");
@@ -410,7 +518,7 @@ namespace GridBattle.UI
                     PopOn(e.Uid, $"+{Ui.Seconds(e.Ms)}", "haste");
                     break;
                 case SimEventType.Cleanse:
-                    Float(e.Side, "Cleansed", "heal");
+                    Float(e.Side, "Cleansed", "heal", MemberOf(e.SourceUid));
                     PopOn(e.SourceUid, "Cleanse", "heal");
                     break;
                 case SimEventType.SuddenDeath: _banner.AddToClassList("show"); break;
@@ -422,33 +530,24 @@ namespace GridBattle.UI
             if (_tiles.TryGetValue(uid, out var t)) Ui.Pulse(t.Root, cls, hold);
         }
 
-        private void Shake(int side, bool big)
+        /// <summary>A number or word rising from a fighter's model (for the enemy side, one enemy of the group).</summary>
+        private void Float(int side, string text, string cls, int member = -1)
         {
-            var g = _views[side].Grid;
-            float a = big ? 7 : 3;
-            float[] offsets = { a, -a, a * 0.5f, -a * 0.5f, 0 };
-            for (int i = 0; i < offsets.Length; i++)
-            {
-                float o = offsets[i];
-                g.schedule.Execute(() => g.style.translate = new Translate(o, 0)).ExecuteLater(i * 35);
-            }
-        }
-
-        private void Float(int side, string text, string cls)
-        {
-            var box = _views[side].Hud.Floaters;
+            if (side == Sides.Enemy && member < 0) member = AnyMember();
+            var at = _stage.PanelPoint(Root.panel, side, Math.Max(0, member), 0.8f);
+            if (float.IsNaN(at.x)) return;
+            var local = _popLayer.WorldToLocal(at);
             var l = Ui.Lbl(text, "floater " + cls);
             l.pickingMode = PickingMode.Ignore;
-            float width = box.layout.width > 0 ? box.layout.width : 300;
-            l.style.left = width * UnityEngine.Random.Range(0.2f, 0.7f);
-            box.Add(l);
+            l.style.left = local.x + UnityEngine.Random.Range(-40f, 40f);
+            l.style.top = local.y + UnityEngine.Random.Range(-14f, 14f);
+            _popLayer.Add(l);
             _floaters.Add(new Floater { El = l });
             // Keep the tree small when fast playback produces lots of numbers.
-            while (box.childCount > 12)
+            if (_floaters.Count > 16)
             {
-                var old = box[0];
-                _floaters.RemoveAll(f => f.El == old);
-                old.RemoveFromHierarchy();
+                _floaters[0].El.RemoveFromHierarchy();
+                _floaters.RemoveAt(0);
             }
         }
 
@@ -458,19 +557,36 @@ namespace GridBattle.UI
         /// </summary>
         private void PopOn(int uid, string text, string cls)
         {
-            if (uid <= 0 || !_tiles.TryGetValue(uid, out var tile)) return;
-            var tb = tile.Root.worldBound;
-            if (float.IsNaN(tb.width) || tb.width <= 0) return;
-            var top = _popLayer.WorldToLocal(new Vector2(tb.center.x, tb.yMin));
+            if (uid <= 0) return;
+            Vector2 top;
+            float lift;
+            int key = uid;
+            if (_memberOf.TryGetValue(uid, out int member))
+            {
+                // Hidden enemy item: pop over its enemy's head, stacking per enemy.
+                var p = _stage.PanelPoint(Root.panel, Sides.Enemy, member, 1.0f);
+                if (float.IsNaN(p.x)) return;
+                top = _popLayer.WorldToLocal(p);
+                lift = 0;
+                key = -1 - member;
+            }
+            else
+            {
+                if (!_tiles.TryGetValue(uid, out var tile)) return;
+                var tb = tile.Root.worldBound;
+                if (float.IsNaN(tb.width) || tb.width <= 0) return;
+                top = _popLayer.WorldToLocal(new Vector2(tb.center.x, tb.yMin));
+                lift = Mathf.Min(tb.height * 0.35f, 26f);
+            }
 
             int n = 0;
-            if (_popStack.TryGetValue(uid, out var last) && _t - last.t < 120) n = last.n + 1;
-            _popStack[uid] = (_t, n);
+            if (_popStack.TryGetValue(key, out var last) && _t - last.t < 120) n = last.n + 1;
+            _popStack[key] = (_t, n);
 
             var l = Ui.Lbl(text, "pop " + cls);
             l.pickingMode = PickingMode.Ignore;
             l.style.left = top.x;
-            l.style.top = top.y + Mathf.Min(tb.height * 0.35f, 26f) - n * 22f;
+            l.style.top = top.y + lift - n * 22f;
             l.style.translate = new Translate(Length.Percent(-50), Length.Percent(-50));
             l.style.scale = new Scale(new Vector2(0.5f, 0.5f));
             _popLayer.Add(l);
@@ -525,7 +641,7 @@ namespace GridBattle.UI
                     _floaters.RemoveAt(i);
                     continue;
                 }
-                f.El.style.translate = new Translate(0, -30 * k);
+                f.El.style.translate = new Translate(Length.Percent(-50), -40 * k);
                 f.El.style.opacity = 1 - k * k;
             }
         }
@@ -640,6 +756,7 @@ namespace GridBattle.UI
             _resultLbl.EnableInClassList("lose", cls == "lose");
             ShowControls(false);
             ClearPopups();
+            if (r.Winner != Sides.Draw) _stage.SetDefeated(1 - r.Winner, true);
             ShowRecap();
             _exitBtn.Focus();
         }
@@ -649,6 +766,7 @@ namespace GridBattle.UI
             if (_exited || _result == null) return;
             _exited = true;
             Ui.Show(_overlay, false);
+            _stage.Show(false);
             _onExit?.Invoke();
         }
 

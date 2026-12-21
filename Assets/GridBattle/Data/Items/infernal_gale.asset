@@ -26,12 +26,12 @@ MonoBehaviour:
   shopCircle: -1
   usesPerBattle: 0
   consumable: 0
-  description: Haste adjacent items for 2s.
+  description: Haste adjacent items for 0.5s.
   effects:
   - trigger: 0
     action: 5
     amount: 0
-    ms: 2000
+    ms: 500
     pct: 0
     target: 4
     filterByTag: 0

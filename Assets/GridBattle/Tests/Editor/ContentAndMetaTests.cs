@@ -6,7 +6,7 @@ namespace GridBattle.Tests
 {
     public class ContentTests
     {
-        private static readonly string[] Kit = { "pilgrims_staff", "pilgrims_buckler", "virgils_laurel" };
+        private static readonly string[] Kit = { "pilgrims_staff", "pilgrims_buckler", "rags" };
 
         [Test]
         public void OnlyThePilgrimsKitIsOwned()
@@ -21,9 +21,9 @@ namespace GridBattle.Tests
         public void ItemDefinitionsAreValid() => CollectionAssert.IsEmpty(GridMath.ValidateItemDefs(Items.All));
 
         [Test]
-        public void ThereAreFiftyEightInfernoItemsWithUniqueIds()
+        public void ThereAreFiftyNineInfernoItemsWithUniqueIds()
         {
-            Assert.AreEqual(58, Items.All.Length);
+            Assert.AreEqual(59, Items.All.Length);
             CollectionAssert.AllItemsAreUnique(Items.All.Select(i => i.Id));
             Assert.AreEqual(0, Items.All.Count(d => d.Consumable), "no consumables in the Inferno set yet");
         }
@@ -106,7 +106,7 @@ namespace GridBattle.Tests
         {
             var wood = Loot.EligibleGeneral(Items.All, 1, 0).Select(d => d.Id).ToList();
             CollectionAssert.AreEquivalent(new[] { "pilgrims_staff", "thorn_of_the_dark_wood", "hunters_bow", "hunters_quiver", "pilgrims_buckler", "virgils_laurel",
-                "legion_gladius", "roman_scutum", "centurion_helm", "whetstone", "sparking_dagger", "infernal_gale" }, wood);
+                "legion_gladius", "roman_scutum", "centurion_helm", "whetstone", "sparking_dagger", "infernal_gale", "rags" }, wood);
             CollectionAssert.AreEqual(wood, Loot.EligibleGeneral(Items.All, 1, 2).Select(d => d.Id).ToList(), "the dark wood, Limbo and Lust share a band");
             CollectionAssert.DoesNotContain(wood, "light_of_the_noble_castle");
             CollectionAssert.DoesNotContain(wood, "leopard_claw", "the beasts' parts drop from the beasts");
@@ -261,7 +261,7 @@ namespace GridBattle.Tests
 
     public class MetaTests
     {
-        private static readonly string[] Kit = { "pilgrims_staff", "pilgrims_buckler", "virgils_laurel" };
+        private static readonly string[] Kit = { "pilgrims_staff", "pilgrims_buckler", "rags" };
 
         [Test]
         public void EveryRunStartsFromTheSameBaseStats()
@@ -291,7 +291,7 @@ namespace GridBattle.Tests
             int staff = layout.grid.items.FindIndex(p => p.defId == "pilgrims_staff");
             var moved = Board.TryMove(layout, new ItemRef(ContainerId.Grid, staff), ContainerId.Bench, 5, 0, Items.Lookup);
             var m1 = Meta.SetLayout(m, moved.State);
-            CollectionAssert.AreEquivalent(new[] { "pilgrims_buckler", "virgils_laurel" }, Meta.Kit(m1).Select(p => p.defId), "backpack items don't start runs");
+            CollectionAssert.AreEquivalent(new[] { "pilgrims_buckler", "rags" }, Meta.Kit(m1).Select(p => p.defId), "backpack items don't start runs");
             Assert.IsTrue(Meta.Layout(m1).bench.items.Any(p => p.defId == "pilgrims_staff"));
 
             // A broken save (duplicates, unowned items, overlaps) is cleaned up: each owned item once.
@@ -340,7 +340,7 @@ namespace GridBattle.Tests
             var layout = Meta.Layout(m);
             CollectionAssert.AreEquivalent(Kit, layout.grid.items.Select(p => p.defId), "the Pilgrim's kit is on the grid, not in the backpack");
             Assert.IsEmpty(layout.bench.items);
-            Assert.AreEqual(3, Meta.Kit(m).Length);
+            Assert.AreEqual(Kit.Length, Meta.Kit(m).Length);
         }
 
         [Test]

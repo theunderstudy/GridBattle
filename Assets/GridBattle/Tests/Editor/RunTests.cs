@@ -105,10 +105,12 @@ namespace GridBattle.Tests
             var run = Run.New(3);
             int At(int step, EnemyTier t) { run.act = 1; run.step = step; return Run.EnemyHp(run, t); }
             Assert.AreEqual(30, At(0, EnemyTier.Normal));
-            Assert.AreEqual(35, At(1, EnemyTier.Normal));
-            Assert.AreEqual(85, At(7, EnemyTier.Elite), "the Furies: (30 + 35) × 1.3");
-            Assert.AreEqual(14, Run.StepsPerAct);
-            Assert.AreEqual(143, At(Run.StepsPerAct - 1, EnemyTier.Boss), "Lucifer: (30 + 65) × 1.5, rounded");
+            Assert.AreEqual(35, At(1, EnemyTier.Normal), "+5 per row early");
+            Assert.AreEqual(55, At(5, EnemyTier.Normal), "Lust: 30 + 25");
+            Assert.AreEqual(75, At(7, EnemyTier.Normal), "Greed: 30 + 30 + 15");
+            Assert.AreEqual(137, At(9, EnemyTier.Elite), "the Furies at Heresy: (30 + 30 + 45) × 1.3, rounded");
+            Assert.AreEqual(16, Run.StepsPerAct);
+            Assert.AreEqual(293, At(Run.StepsPerAct - 1, EnemyTier.Boss), "Lucifer: (30 + 30 + 135) × 1.5, rounded");
         }
 
         [Test]
@@ -239,10 +241,10 @@ namespace GridBattle.Tests
             var run = Run.New(1);
             run.hp = 50;
             run.step = StepOf(NodeType.Rest);
-            Assert.AreEqual(50 + 32, Run.Rest(run, Items.Lookup).hp, "30% of 105 Max HP (the laurel adds 5), rounded");
+            Assert.AreEqual(50 + 30, Run.Rest(run, Items.Lookup).hp, "30% of 100 Max HP");
             Assert.AreEqual(run.step + 1, Run.Rest(run, Items.Lookup).step);
             run.hp = Run.BaseMaxHp - 5;
-            Assert.AreEqual(Run.BaseMaxHp + 5, Run.Rest(run, Items.Lookup).hp);
+            Assert.AreEqual(Run.BaseMaxHp, Run.Rest(run, Items.Lookup).hp, "capped at Max HP");
         }
 
         [Test]

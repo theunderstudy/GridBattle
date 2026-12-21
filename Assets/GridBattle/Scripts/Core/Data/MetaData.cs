@@ -17,16 +17,16 @@ namespace GridBattle
         {
             Id = "pilgrim",
             Name = "Pilgrim",
-            Description = "A Pilgrim's Staff and Buckler, with Virgil's Laurel to lean on. Steady and forgiving.",
-            Items = new[] { new PlacedItem("pilgrims_staff", 0, 0), new PlacedItem("pilgrims_buckler", 1, 0), new PlacedItem("virgils_laurel", 1, 2) },
+            Description = "A Pilgrim's Staff and Buckler, and Rags to bind wounds. Steady and forgiving.",
+            Items = new[] { new PlacedItem("pilgrims_staff", 0, 0), new PlacedItem("pilgrims_buckler", 1, 0), new PlacedItem("rags", 1, 2) },
         };
 
         /// <summary>Owned from the start.</summary>
-        public static readonly string[] FreeItems = { "pilgrims_staff", "pilgrims_buckler", "virgils_laurel" };
+        public static readonly string[] FreeItems = { "pilgrims_staff", "pilgrims_buckler", "rags" };
 
         /// <summary>A new profile's starting grid: the Pilgrim's kit.</summary>
         public static readonly PlacedItem[] DefaultStartGrid =
-            { new PlacedItem("pilgrims_staff", 0, 0), new PlacedItem("pilgrims_buckler", 1, 0), new PlacedItem("virgils_laurel", 1, 2) };
+            { new PlacedItem("pilgrims_staff", 0, 0), new PlacedItem("pilgrims_buckler", 1, 0), new PlacedItem("rags", 1, 2) };
 
         /// <summary>The landing-screen backpack: owned items not in the starting grid.</summary>
         public const int BackpackWidth = 6, BackpackHeight = 6;

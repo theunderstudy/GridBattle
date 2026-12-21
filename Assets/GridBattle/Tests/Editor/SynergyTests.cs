@@ -129,5 +129,15 @@ namespace GridBattle.Tests
             int hitter = r.ItemIndex.First(kv => kv.Value.Side == 0 && kv.Value.DefId == "hitter").Key;
             Assert.AreEqual(2, r.Events.Count(e => e.Type == SimEventType.Fire && e.Uid == hitter && e.T == 1000));
         }
+
+        [Test]
+        public void Physical4AddsAnotherTenPercentCrit()
+        {
+            var id = Items.All.First(d => d.Tags.Contains(Tag.Physical)).Id;
+            ItemGrid Grid(int n) => new ItemGrid(9, 3, Enumerable.Range(0, n).Select(x => new PlacedItem(id, x * 2, 0)));
+            Assert.AreEqual(0, Synergies.ForBattle(Grid(1), Items.Lookup).PhysicalCritPct);
+            Assert.AreEqual(10, Synergies.ForBattle(Grid(3), Items.Lookup).PhysicalCritPct);
+            Assert.AreEqual(20, Synergies.ForBattle(Grid(4), Items.Lookup).PhysicalCritPct);
+        }
     }
 }

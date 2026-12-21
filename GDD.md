@@ -17,12 +17,12 @@ A short roguelike auto-battler. You arrange weapons, shields and trinkets on a s
 ## 2. Core loop
 
 ```
-Landing screen (pick gear, upgrade weapons, choose an adventure) → Run: [ choose node → fight / shop / rest → loot (+ automatic growth) → rearrange ] × 14 steps down through the Inferno → Summary → Landing screen
+Landing screen (pick gear, upgrade weapons, choose an adventure) → Run: [ choose node → fight / shop / rest → loot (+ automatic growth) → rearrange ] × 16 steps down through the Inferno → Summary → Landing screen
 ```
 
 ## 3. The hero
 
-Only one hero for now: **the Pilgrim** (Dante). Starts with a Pilgrim's Staff, a Pilgrim's Buckler and Virgil's Laurel on a 3×3 grid, 100 Max HP, 5 gold. These are the only starting items for now.
+Only one hero for now: **the Pilgrim** (Dante). Starts with a Pilgrim's Staff, a Pilgrim's Buckler and Rags (heal 4 every 7 s) on a 3×3 grid (Virgil's Laurel left the starting kit on 2026-12-22; it still drops as loot), 100 Max HP, 5 gold. These are the only starting items for now.
 
 **Balance rule:** none yet for the Inferno set (2026-12-21). The old Forest rule (equal damage per second per tile, Buckler-rate shields) was dropped with the Forest items; a balance pass comes once the enemies have been played. The numbers follow the web prototype.
 
@@ -47,7 +47,7 @@ Only one hero for now: **the Pilgrim** (Dante). Starts with a Pilgrim's Staff, a
 - **Charge:** an item takes at most one charge every 0.2 s; extra charges queue. Charge beyond what's needed to fire is lost, but charges still in the queue count towards the next activation.
 - **Sudden death** from 30 s, so fights always end. Its damage hits shield first, then HP (since 2026-12-19).
 - Replay controls: pause and 1×/2× speed. When the fight ends, Continue leaves the replay.
-- **Battle scene (note 24):** fights play on a 3D stage of primitive models, the player on the left beside their grid (UI), enemies on the right. Enemy grids are hidden during the fight but work as usual: their hits, Block and heals show on the models, and the player's Freeze/Slow on a hidden enemy item tints that enemy and tags it "Frozen"/"Slowed".
+- **Battle scene (note 24):** fights play on a 3D stage of primitive models (laid out in Game.unity as "Battle Stage": camera and fighter spots are scene objects), the player on the left beside their grid (UI), enemies on the right. Enemy grids are hidden during the fight but work as usual: their hits, Block and heals show on the models, and the player's Freeze/Slow on a hidden enemy item tints that enemy and tags it "Frozen"/"Slowed".
 - **Group encounters:** some fights have several enemies (Wolf Pack, Harpy Flock). Each has its own grid; they share one HP pool, the sum of theirs. Map and defeated previews show each enemy's gear separately.
 
 > **⚠ NEEDS WORK:** combat readability. Floating numbers overlap, and there is no clear cue for *why* something happened (which neighbour buffed what). Needs hit effects, sound, and trigger highlights.
@@ -73,28 +73,31 @@ Only one hero for now: **the Pilgrim** (Dante). Starts with a Pilgrim's Staff, a
 
 ## 7. Run structure
 
-One act, the Inferno: 14 rows from the dark wood down to Judecca.
+One act, the Inferno: 16 rows from the dark wood down to Judecca (two early fight rows added on 2026-12-22).
 
 | Row | Circle | Choices | Notes |
 |---|---|---|---|
 | 1 | 0 · The Dark Wood | Fight or fight | two of the three beasts (Leopard, Lion, She-Wolf) |
-| 2 | 1 · Acheron & Limbo | Fight or fight | Charon, Virtuous Pagan |
-| 3 | 1 · Limbo · The Noble Castle | Merchant | stock leans Physical and Defensive; always sells the Light of the Noble Castle |
-| 4 | 2 · Lust | Fight | Minos |
-| 5 | 3 · Gluttony | Fight | Cerberus |
-| 6 | 4 · Greed | Fight, merchant or rest | Plutus; stock leans Blunt and Defensive |
-| 7 | 5 · Wrath | Fight | Phlegyas; the Messenger's Wand is always offered after |
-| 8 | 6 · Heresy | Elite or fight | The Furies (elite), Heretic; **the grid grows** after this row (the gate of Dis) |
-| 9 | 7 · Violence | Fight or fight | Minotaur, Centaur of Phlegethon, Harpy, Capaneus (4 wide) |
-| 10 | 7 · The Abyss | Elite | Geryon (4 wide); **the grid grows** after |
-| 11 | 8 · Fraud | Fight or fight | Malebranche, Thief (5 wide) |
-| 12 | 9 · Treachery | Elite or fight | Ephialtes the Giant (elite), Traitor of Cocytus (5 wide) |
-| 13 | 9 · The Frozen Lake | Merchant | stock leans Ice and Defensive |
-| 14 | 9 · Judecca | Boss | Lucifer (5 wide) |
+| 2 | 0 · The Dark Wood · The Three Beasts | Fight or fight | the beasts again (only three at circle 0, so one repeats) |
+| 3 | 1 · Acheron & Limbo | Fight or fight | Charon, Virtuous Pagan |
+| 4 | 1 · Limbo · The Shades | Fight | Charon or the Virtuous Pagan again |
+| 5 | 1 · Limbo · The Noble Castle | Merchant | stock leans Physical and Defensive; always sells the Light of the Noble Castle |
+| 6 | 2 · Lust | Fight | Minos or the Wolf Pack (two She-Wolves sharing a fixed 75 HP) |
+| 7 | 3 · Gluttony | Fight | Cerberus |
+| 8 | 4 · Greed | Fight, merchant or rest | Plutus; stock leans Blunt and Defensive |
+| 9 | 5 · Wrath | Fight | Phlegyas; the Messenger's Wand is always offered after |
+| 10 | 6 · Heresy | Elite or fight | The Furies (elite), Heretic; **the grid grows** after this row (the gate of Dis) |
+| 11 | 7 · Violence | Fight or fight | Minotaur, Centaur of Phlegethon, Harpy, Capaneus (4 wide) |
+| 12 | 7 · The Abyss | Elite | Geryon (4 wide); **the grid grows** after |
+| 13 | 8 · Fraud | Fight or fight | Malebranche, Thief (5 wide) |
+| 14 | 9 · Treachery | Elite or fight | Ephialtes the Giant (elite), Traitor of Cocytus (5 wide) |
+| 15 | 9 · The Frozen Lake | Merchant | stock leans Ice and Defensive |
+| 16 | 9 · Judecca | Boss | Lucifer (5 wide) |
 
 - **Enemy grids are fixed by the map, not by the player:** circles 0–6 are fought 3 wide, circle 7 at 4, circles 8–9 at 5, always with the handcrafted loadout. Every enemy is handcrafted at its circle's width.
 - **Adventures:** only **The Inferno** so far. The map picks each row's enemies from that circle's roster by tier, never repeating within a row and preferring enemies not yet met.
-- **Enemies:** 21 (15 normal, 5 elite, Lucifer), each with a theme, a loot pool and (for Phlegyas) an event reward. Enemy HP is (30 + 5 per row) × tier (normal 1, elite 1.3, boss 1.5): 30 in the dark wood, 85 for the Furies, 143 for Lucifer before items. Enemies start every fight at full HP, including +Max HP items. Their gear is shown before you fight.
+- **Encounter HP:** each encounter can have a fixed HP (Encounter Editor; 0 = scales with the map). A group's own HP replaces its members' sum.
+- **Enemies:** 21 (15 normal, 5 elite, Lucifer), each with a theme, a loot pool and (for Phlegyas) an event reward. Enemy HP is 30, +5 per row for the first 6 rows (the Dark Wood to Lust), +15 per row after, × tier (normal 1, elite 1.3, boss 1.5): 30 in the dark wood, 55 at Lust, 137 for the Furies, 293 for Lucifer before items (was +5 per row everywhere until 2026-12-22). Map enemies deal 20% more damage (rounded, before crits and Armour). Enemies start every fight at full HP, including +Max HP items. Their gear is shown before you fight.
 - **After a win:** heal 10% of Max HP and gain gold (4 / 7 / 10 by tier), then pick 1 of 3 loot items or pass for nothing. Each slot is the enemy's own gear (25% normal, 40% elite, 50% boss; a boss always offers at least one piece) or an item from the drop table's band for the current circle, with that band's rarity weights (80/20 common/rare in the wood, 25/55/20 common/rare/epic in Cocytus). Event rewards fill the first slot; deep in Hell the last general slot may become a Divine teaser. Loot cards say "A gift from the Messenger of Heaven" or "A glimpse of what lies beyond".
 - **Rest:** heal 30% Max HP.
 - **Shop:** 5 items (fixed for the visit; no rerolls): the circle's specials first, then items from the drop table's band, half of them biased towards the merchant's tags. Heal 40% for a fee. Items sell for half their value at any time between fights.
@@ -128,6 +131,7 @@ Replaced the run skill tree and XP on 2026-12-21. Bonuses switch on while your g
 | Armour | 2 | Take 2 less damage from Physical hits. |
 | Armour | 4 | Take 2 less damage from Elemental hits. |
 | Physical | 2 | Physical items get +10% crit chance. |
+| Physical | 4 | Physical items get another +10% crit chance (+20% in all). |
 | Ranged | 2 | Ranged weapons get +20% crit chance. |
 | Ranged | 5 | Physical weapons fire twice. |
 | Piercing | 2 | Half of Piercing damage ignores Block. |

@@ -42,7 +42,8 @@ namespace GridBattle
 
     public static class Run
     {
-        public const int Version = 8;
+        /// <summary>Run save format; 9 since two early steps were added (2026-12-22), so older saves are dropped.</summary>
+        public const int Version = 9;
         /// <summary>Act 1, the Inferno, is the whole game for now; later acts are where the power keeps scaling.</summary>
         public const int Acts = 1;
         public const int BaseMaxHp = 100;
@@ -62,7 +63,9 @@ namespace GridBattle
         public static readonly StepTemplate[] Act1Steps =
         {
             Step(0, "The Dark Wood", FF),
+            Step(0, "The Dark Wood · The Three Beasts", FF),
             Step(1, "Acheron & Limbo", FF),
+            Step(1, "Limbo · The Shades", F),
             Step(1, "Limbo · The Noble Castle", new[] { NodeType.Shop }, false, Tag.Physical, Tag.Defensive),
             Step(2, "Circle II · Lust", F),
             Step(3, "Circle III · Gluttony", F),
@@ -96,7 +99,16 @@ namespace GridBattle
         public const int GrowthMaxHp = 20;
         private const double BossFill = 0.75;
         private const int EnemyHpBase = 30;
-        private const int EnemyHpPerStep = 5;
+        /// <summary>Enemy HP gained per map step after the early rows (was 5 everywhere until 2026-12-22).</summary>
+        public const int EnemyHpPerStep = 15;
+        /// <summary>The first rows (the Dark Wood to Lust) grow enemy HP gently, so the opening fights stay fair.</summary>
+        public const int EarlyHpRows = 6, EnemyHpPerEarlyStep = 5;
+
+        /// <summary>Unscaled enemy HP at a step: +5 per row through the early rows, +15 per row after.</summary>
+        public static int BaseEnemyHpAt(int progress) =>
+            EnemyHpBase + EnemyHpPerEarlyStep * Math.Min(progress, EarlyHpRows) + EnemyHpPerStep * Math.Max(0, progress - EarlyHpRows);
+        /// <summary>Map enemies deal this much more damage (+20% since 2026-12-22).</summary>
+        public const int EnemyDamagePct = 20;
         private const double FillBase = 0.4, FillPerAct = 0.12, FillPerStep = 0.03, FillEliteBonus = 0.1;
 
         // ---- economy knobs ----
@@ -277,7 +289,18 @@ namespace GridBattle
         public static int EnemyHp(RunState run, EnemyTier tier)
         {
             // Rises steadily through the whole descent.
-            return JsMath.Round((EnemyHpBase + EnemyHpPerStep * Progress(run)) * TierHp(tier));
+            return JsMath.Round(BaseEnemyHpAt(Progress(run)) * TierHp(tier));
+        }
+
+        /// <summary>An enemy's HP in a run: its fixed HP if it has one, else the map's scaling.</summary>
+        public static int EnemyHp(RunState run, EnemyDef def) => def.Hp > 0 ? def.Hp : EnemyHp(run, def.Tier);
+
+        /// <summary>What the map's scaling gives an enemy of this tier on the first Act 1 step of its circle (for the editor).</summary>
+        public static int ScaledEnemyHp(int circle, EnemyTier tier)
+        {
+            int step = 0;
+            while (step < StepsPerAct - 1 && CircleOf(1, step) < circle) step++;
+            return JsMath.Round(BaseEnemyHpAt(step) * TierHp(tier));
         }
 
         private static double EnemyFill(RunState run, EnemyTier tier)
@@ -312,13 +335,14 @@ namespace GridBattle
                 var grid = MemberGrid(run, node, members[m], m, getDef);
                 foreach (var p in grid.items) items.Add(p.At(p.x + x0, p.y));
                 info.Add(new EnemyMember { Name = members[m].Name, Body = members[m].Body, X0 = x0, Width = grid.width });
-                hp += EnemyHp(run, members[m].Tier);
+                hp += EnemyHp(run, members[m]);
                 x0 += grid.width + 1;
             }
             int width = Math.Max(1, x0 - 1);
+            if (def.IsGroup && def.Hp > 0) hp = def.Hp;
             return new FighterInput
             {
-                Name = def.Name, Hp = hp, BaseMaxHp = hp, StartFull = true,
+                Name = def.Name, Hp = hp, BaseMaxHp = hp, StartFull = true, DamagePct = EnemyDamagePct,
                 Grid = new ItemGrid(width, Board.GridHeight, items), Members = info.ToArray(),
             };
         }

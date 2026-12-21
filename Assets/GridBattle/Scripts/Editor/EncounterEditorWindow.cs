@@ -280,10 +280,15 @@ namespace GridBattle.EditorTools
             _detail.Add(head);
 
             var fields = new VisualElement();
-            foreach (var p in new[] { "id", "displayName", "tier", "acts", "circle", "theme", "body", "members", "pool", "extraLoot" })
+            var hpHint = new Label { style = { color = new Color(.6f, .6f, .6f), marginLeft = 4, marginBottom = 4, whiteSpace = WhiteSpace.Normal } };
+            foreach (var p in new[] { "id", "displayName", "tier", "hp", "acts", "circle", "theme", "body", "members", "pool", "extraLoot" })
+            {
                 fields.Add(new PropertyField(so.FindProperty(p)));
+                if (p == "hp") fields.Add(hpHint);
+            }
             fields.Bind(so);
-            fields.TrackSerializedObjectValue(so, _ => RefreshList());
+            UpdateHpHint(hpHint);
+            fields.TrackSerializedObjectValue(so, _ => { RefreshList(); UpdateHpHint(hpHint); });
             _detail.Add(fields);
 
             var gridsHead = new VisualElement { style = { flexDirection = FlexDirection.Row, alignItems = Align.Center, marginTop = 14, marginBottom = 4 } };
@@ -300,6 +305,20 @@ namespace GridBattle.EditorTools
                 _detail.Add(LoadoutBlock(l));
 
             _detail.schedule.Execute(() => _detail.scrollOffset = new Vector2(0, scroll));
+        }
+
+        /// <summary>What HP this encounter fights with: fixed, or what the map's scaling gives it at its circle.</summary>
+        private void UpdateHpHint(Label hint)
+        {
+            if (_enemy == null) return;
+            int Scaled(EnemyAsset e) => e.hp > 0 ? e.hp : Run.ScaledEnemyHp(e.circle, e.tier);
+            var members = (_enemy.members ?? new List<EnemyAsset>()).Where(m => m != null).ToList();
+            if (_enemy.hp > 0)
+                hint.text = members.Count > 0 ? $"Fixed: the group shares {_enemy.hp} HP." : $"Fixed: always {_enemy.hp} HP.";
+            else if (members.Count > 0)
+                hint.text = $"0 = the members' HP added up: about {members.Sum(m => Scaled(m))} at circle {_enemy.circle} ({string.Join(" + ", members.Select(m => Scaled(m)))}).";
+            else
+                hint.text = $"0 = scales with the map: about {Run.ScaledEnemyHp(_enemy.circle, _enemy.tier)} at circle {_enemy.circle}, +{Run.EnemyHpPerEarlyStep} per row for the first {Run.EarlyHpRows} rows, +{Run.EnemyHpPerStep} after ({_enemy.tier}: ×{(_enemy.tier == EnemyTier.Normal ? "1" : _enemy.tier == EnemyTier.Elite ? "1.3" : "1.5")}).";
         }
 
         private int NextWidth()

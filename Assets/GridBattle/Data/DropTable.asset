@@ -33,6 +33,7 @@ MonoBehaviour:
     - {fileID: 11400000, guid: 183b20edaf0e8f4468dc17dc9720d4bf, type: 2}
     - {fileID: 11400000, guid: fdddd06f8bc6dc54ab5b158d42cc3d80, type: 2}
     - {fileID: 11400000, guid: de7f179a96615a145850ab663af57fa0, type: 2}
+    - {fileID: 11400000, guid: 01f98cba7b477474a966b9206e43004c, type: 2}
   - label: Gluttony to Wrath
     minCircle: 3
     maxCircle: 5
@@ -58,6 +59,7 @@ MonoBehaviour:
     - {fileID: 11400000, guid: a22c1f78a7b477040b56834a31938901, type: 2}
     - {fileID: 11400000, guid: cc4b304421285dc4fab148007c7e15e5, type: 2}
     - {fileID: 11400000, guid: 686051c8aa9ce2d419fe82d9707b790e, type: 2}
+    - {fileID: 11400000, guid: 01f98cba7b477474a966b9206e43004c, type: 2}
   - label: The City of Dis
     minCircle: 6
     maxCircle: 7
@@ -87,6 +89,7 @@ MonoBehaviour:
     - {fileID: 11400000, guid: 797af558c4518ec49a05e25c91a92df4, type: 2}
     - {fileID: 11400000, guid: af1a14f101930a448bd010f779120096, type: 2}
     - {fileID: 11400000, guid: cc5033b0d11f8714992f0116878fb412, type: 2}
+    - {fileID: 11400000, guid: 01f98cba7b477474a966b9206e43004c, type: 2}
   - label: Malebolge & Cocytus
     minCircle: 8
     maxCircle: 9
@@ -122,3 +125,4 @@ MonoBehaviour:
     - {fileID: 11400000, guid: b8ada5911a733da4c80ea3a7d86022a0, type: 2}
     - {fileID: 11400000, guid: 3ac66bae7323c49478746b1a8d1f4fbc, type: 2}
     - {fileID: 11400000, guid: 9e89122fe5f7077429ea1d3c67966b12, type: 2}
+    - {fileID: 11400000, guid: 01f98cba7b477474a966b9206e43004c, type: 2}

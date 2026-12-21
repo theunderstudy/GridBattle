@@ -32,7 +32,7 @@ namespace GridBattle.Tests
             Assert.IsTrue(Items.Get("hunters_bow").HasTag(Tag.Physical), "listed");
             Assert.IsFalse(Items.Get("hunters_bow").HasTag(Tag.Slashing));
             CollectionAssert.AreEqual(new[] { Tag.Holy }, Items.Get("light_of_the_noble_castle").Tags, "Pure items became Holy");
-            CollectionAssert.AreEqual(new[] { Tag.Blunt }, Items.Get("pilgrims_staff").Tags, "Divine removed");
+            CollectionAssert.AreEqual(new[] { Tag.Blunt, Tag.Holy }, Items.Get("pilgrims_staff").Tags, "Blunt and Holy (Holy added 2026-12-22)");
             Assert.IsTrue(Items.Get("legion_gladius").DealsDamage);
             Assert.IsFalse(Items.Get("whetstone").DealsDamage, "a passive isn't a weapon");
             Assert.IsFalse(Items.Get("mire_caked_mail").DealsDamage, "poison isn't damage");

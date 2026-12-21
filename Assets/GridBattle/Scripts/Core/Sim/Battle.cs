@@ -112,6 +112,7 @@ namespace GridBattle
             }
             items = items.OrderBy(i => i.Rect.X).ThenBy(i => i.Rect.Y).ToList();
             foreach (var i in items) i.Adjacent = items.Where(o => o != i && GridMath.Adjacent(i.Rect, o.Rect)).ToList();
+            if (input.DamagePct != 0) foreach (var i in items) i.DamagePct += input.DamagePct;
             return new FighterState { Side = side, Name = input.Name, Hp = input.Hp, MaxHp = input.BaseMaxHp, Items = items };
         }
 

@@ -26,7 +26,7 @@ MonoBehaviour:
   shopCircle: -1
   usesPerBattle: 0
   consumable: 0
-  description: Deal 3 damage. Charge adjacent items by 0.5s.
+  description: Deal 3 damage. Charge adjacent items by 0.25s.
   effects:
   - trigger: 0
     action: 0
@@ -56,7 +56,7 @@ MonoBehaviour:
   - trigger: 0
     action: 8
     amount: 0
-    ms: 500
+    ms: 250
     pct: 0
     target: 4
     filterByTag: 0

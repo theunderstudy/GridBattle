@@ -30,8 +30,10 @@ Notes 1–12 were approved and built on 2026-12-15 (note 5 with curve A, note 7 
 | 17 | **Bow talents and new starting points in the skill tree.** Bows branch (8 nodes) from its own root, **Quick Draw**; skills with an item requirement (Shield Wall, Dancing Blades, Overrun, Volley) are **entry points** you can learn with just the items, then work back up the tree from. Fortune branch not built. 17 → 25 nodes. | Built (bows, entry points) | Fortune branch and a Magic root not built |
 | 18 | **Bonus Shield Gain and Shield Wall work on Shield and Armor items** (Battle Standard included). Text uses the keywords Shield and Armor. **Iron Band works on all adjacent Melee weapons**, Blades included. | Built | — |
 | 20 | **Loadout talents replace the camp upgrade trees.** A Camp Level (1–3) from lifetime XP unlocks passive talents that are on or off depending on what's in your grid; swapping weapons changes which ones you have. 12 talents in 4 lines (Shield, Sword, Sword & Board, Weapon variety). Sword and Buckler trees, materials, crafting and weapon levels removed. Pre-change commit tagged `gear-trees`. | Built | Balance pass not done |
-| 23 | **Tag synergies replace all progression.** Your grid unlocks bonuses by how many items list a tag (only printed tags count), 30 bonuses across 16 tags. Removed Camp Level, loadout talents, the run skill tree, XP, the Divine and Pure tags and the default heal-reduces-Bleed. Shield points renamed Block. Synergies chart in camp and in runs. | Built | 2026-12-21 |
+| 23 | **Tag synergies replace all progression.** Your grid unlocks bonuses by how many items list a tag (only printed tags count), 30 bonuses across 16 tags (31 since Physical 4 was added on 2026-12-22). Removed Camp Level, loadout talents, the run skill tree, XP, the Divine and Pure tags and the default heal-reduces-Bleed. Shield points renamed Block. Synergies chart in camp and in runs. | Built | 2026-12-21 |
 | 24 | **3D battle scene, hidden enemy grids, group encounters; PC only.** Fights play on a 3D stage of primitive models (player left beside their grid, enemies right). Enemy grids are hidden but fight as before; what they do shows on the models, and Freeze/Slow on them tints the model. Group encounters (Wolf Pack, Harpy Flock) give each enemy its own grid and one shared HP pool. Portrait/phone layout, safe areas and phone-only buttons removed. | Built | Balance of groups not tuned |
+| 25 | **Tag Sim editor tool.** GridBattle > Tag Sim plays the adventure with a bot for every set of three tags (560 sets from 16 tags), the same few seeds per set. The bot ranks items by how many of its tags they list, buys tag items, rests and heals when low, swaps out low-priority items and packs its grid for the best total. Results: wins and steps by tag and by set, sortable; pick a set for its runs and a run for its steps and grid. | Built | 2026-12-22 |
+| 26 | **Harder fights.** Two early fight rows (a second Dark Wood row, a Limbo row; 16 rows in all), enemy HP +5 per row for the first 6 rows then +15 per row (was +5 everywhere), map enemies deal +20% damage. | Built | Early rosters repeat; Wolf Pack the big wall |
 
 **Bot runs before and after (8 seeds; the bot never shops, so this is rough):** fights won 28 → 29, gold left at death 155 → 135. Run strength looks similar for a bot that doesn't buy; the bigger effect will be on players who shop, merge and reroll. Needs a real playtest.
 
@@ -1269,4 +1271,46 @@ From the user's three chart screenshots. **No meta progression for now.**
 - Data: `EnemyDef.Body` and `EnemyDef.Members` (enemy ids, repeats allowed); the Encounter asset has `body` and `members` fields, shown in the Encounter Editor. A group is one fighter in the sim: members' grids side by side with an empty column between (so nothing is adjacent across enemies), `FighterInput.Members` records each one's columns. Loot after a group comes from all members' items.
 - New encounters: **Wolf Pack** (two She-Wolves, circle 2, with Minos) and **Harpy Flock** (two Harpies, circle 7). Body types set on all existing encounters (targeted asset edits; no full export).
 - Tests: GroupEncounterTests (shared HP, own grids with a gap, both members fight, singles are one member); content tests skip loadout checks for groups; map and bot snapshots updated for the new picks.
+
+**Follow-up (2026-12-22): the stage is a scene object.** "Battle Stage" in Game.unity (`BattleStageRig`) holds the floor, key and fill lights, a Camera Spot (a disabled Camera: its position, rotation and field of view are used, and selecting it previews the shot), a Player Spot, an Enemy Spot for single enemies and Group Enemy 1–3 for groups. A spot's rotation is the way that model faces. Fight code reads the spots every frame, so moving them in Play mode updates live. The camera now looks down about 25° (65° from straight down) from up on the player's side, turned 18° towards the enemies. Gizmos show the spots and the camera frustum in the Scene view. A scene without the rig gets the default one built at runtime.
+
+## 25. Tag Sim editor tool — Built (2026-12-22)
+
+**Ask:** an editor tool that picks 3 tags, plays the adventure choosing item rewards by those tags, runs every set of tags (a few times each, to even out drop luck) and shows the results, with individual runs open for detail.
+
+**Decisions (asked first):** unordered sets; the bot shops and picks its path; it swaps out its lowest-priority items when a better one needs room; every set plays the same fixed seeds (default 12, seeds 1–12; was 5 until 2026-12-22) so sets compare fairly.
+
+**The bot** (`TagBot`, core, deterministic):
+- Item priority: tags matched × 10000 + level × 1000 + rarity × 100 + 10 if it deals damage. A tag match beats any level or rarity.
+- Map: rest if below 45% HP and a rest is reachable; else a shop if it has 5+ gold; else the first fight it can reach.
+- Loot: takes the highest-priority offer; if there's no room, sells lower-priority items (bench first) to fit it.
+- Shop: buys the heal below 55% HP, then the best tag items it can afford, making room the same way.
+- After every step: merges twins, then searches for the grid layout with the highest total priority (branch and bound, capped). The rest go to the bench; anything that fits nowhere is sold.
+
+**The window** (GridBattle > Tag Sim, Ctrl+Shift+T):
+- Tag toggles (leave tags out), seeds per set, first seed, Run all sets / Stop, Copy CSV. Runs in the background in 60 ms slices; 2800 runs take about 40 s.
+- By tag: average steps cleared and wins for the sets that include each tag; click tags to filter the table.
+- Tag sets: rank, tag chips, wins, average steps (bar), best, fights won, tag items in the final grid, where runs died most. Click a header to sort.
+- Runs of a set: per seed, progress bar and outcome.
+- A run: outcome, the final grid drawn to scale (gold border = tag item, ^ = merge level), then every step with node, enemy, result, HP before and after, gold, loot offered (taken highlighted, tag items bold), bought and sold. Click a step to see the grid after it.
+- Results survive script reloads (serialized in the window).
+
+**First full run (16 tags, seeds 1–5, 2026-12-22):** 188 of 2800 runs won (6.7%). Holy sets top the table (Lightning + Holy + Armour: 3 of 5). The Wolf Pack at Circle II killed 1649 of the 2612 runs that died: on seeds 1, 3 and 5 (where it's the step-4 fight) it beat nearly every set (531, 558 and 560 of 560), so only seeds 2 and 4 told the sets apart. Next most deadly: Geryon (526), Phlegyas (145).
+- Tests: TagBotTests (triples, priority, same run for a seed, grids never overlap).
+
+## 26. Harder fights — Built (2026-12-22)
+
+**Ask:** "add more early fights. make fights 20% harder. Scale hp more too", then "+15 per step". Choices: two early fight rows; "20% harder" = enemy damage.
+
+- **Map:** two new rows, "The Dark Wood · The Three Beasts" (circle 0, fight or fight) after the first Dark Wood row, and "Limbo · The Shades" (circle 1, one fight) after Acheron & Limbo. 16 rows. Circles 0 and 1 have only 3 and 2 encounters, so these rows repeat one (the map avoids repeats within a row only). Add circle 0–1 encounters in the Encounter Editor for variety.
+- **HP:** (30 + 15 per row) × tier: 30, 45, 60… The Furies 215, Lucifer 383 (were 85 and 143).
+- **Damage:** `FighterInput.DamagePct` (new) adds to every item's damage %; map enemies get `Run.EnemyDamagePct` = 20. Applied before crits and Armour, rounded (3 → 4, 5 → 6, 10 → 12).
+- Run save version 8 → 9: a run in progress from before is dropped (its map has the old rows). The profile is untouched.
+- Tests: HP and row-count numbers, map and bot snapshots updated; new test for the +20%.
+
+**Tag Sim after (12 seeds, 6720 runs):** 11 wins (0.2%), down from 188 of 2800 (6.7%) before the change at 5 seeds. Most deaths: Wolf Pack 1488, She-Wolf 1385, Virtuous Pagan 939, Lion 795, Charon 661. The worst sets now die in the second Dark Wood row. Holy + Defensive sets do best.
+
+**Follow-up (2026-12-22): early HP eased.** "Ease early HP growth": enemy HP now grows +5 per row for the first 6 rows (the Dark Wood to Lust) and +15 per row after (`Run.BaseEnemyHpAt`). 30, 35, 40, 45, 50, 55 at Lust, then 70 at Gluttony; the Furies 137, Lucifer 293. Encounter Editor hint updated. Tag Sim (12 seeds): 74 wins of 6720 (1.1%), up from 11. Deaths: Wolf Pack 1893, She-Wolf 855, Charon 728, Virtuous Pagan 579, Geryon 550, Phlegyas 535. Holy + Defensive sets lead (Slashing + Holy + Defensive 5 of 12).
+
+**Follow-up (2026-12-22): Wolf Pack HP lowered.** The Wolf Pack has a fixed 75 HP (Enemies.cs `WithHp` and `hp: 75` on its asset), down from 110 (two She-Wolves at 55 at Lust). Tag Sim (12 seeds): 87 wins of 6720 (1.3%, up from 74). The Wolf Pack still kills the most runs (1568, down from 1893): its two grids both attack at +20%, so HP alone only goes so far. Next: She-Wolf 855, Cerberus 741, Charon 728.
 

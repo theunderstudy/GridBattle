@@ -14,13 +14,21 @@ namespace GridBattle.Tests
         [Test]
         public void AGroupSharesTheSumOfItsMembersHp()
         {
-            var run = Run.New(1);
-            var pack = Pack(run);
-            int one = Run.EnemyHp(run, Enemies.Get("she_wolf").Tier);
-            Assert.AreEqual(2 * one, pack.Hp);
-            Assert.AreEqual(2 * one, pack.BaseMaxHp);
-            Assert.AreEqual(2, pack.Members.Length);
-            Assert.IsTrue(pack.Members.All(m => m.Name == "The She-Wolf" && m.Body == BodyType.Beast));
+            // With no fixed HP of its own (the shipped Wolf Pack has 75), a group adds up its members.
+            var def = Enemies.Get("wolf_pack");
+            int shipped = def.Hp;
+            def.Hp = 0;
+            try
+            {
+                var run = Run.New(1);
+                var pack = Pack(run);
+                int one = Run.EnemyHp(run, Enemies.Get("she_wolf").Tier);
+                Assert.AreEqual(2 * one, pack.Hp);
+                Assert.AreEqual(2 * one, pack.BaseMaxHp);
+                Assert.AreEqual(2, pack.Members.Length);
+                Assert.IsTrue(pack.Members.All(m => m.Name == "The She-Wolf" && m.Body == BodyType.Beast));
+            }
+            finally { def.Hp = shipped; }
         }
 
         [Test]

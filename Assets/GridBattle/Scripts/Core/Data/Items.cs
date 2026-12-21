@@ -72,7 +72,7 @@ namespace GridBattle
             // =====================================================================
             // The dark wood & Acheron (circle 0)
             // =====================================================================
-            Def("pilgrims_staff", "Pilgrim's Staff", 1, 3, T(Tag.Blunt), Rarity.Common, 4000, 4,
+            Def("pilgrims_staff", "Pilgrim's Staff", 1, 3, T(Tag.Blunt, Tag.Holy), Rarity.Common, 4000, 4,
                 "Deal 7 damage. +3 damage if adjacent to a Holy item.",
                 OnFire(Damage(7)), Passive(BonusDamage(3), Target.ThisItem, ifAdjacentTo: Tag.Holy)),
             Signature(Def("leopard_claw", "Leopard Claw", 1, 2, T(Tag.Physical, Tag.Slashing), Rarity.Common, 2000, 3,
@@ -126,14 +126,14 @@ namespace GridBattle
             // Circle 2 — Lust
             // =====================================================================
             At(Def("sparking_dagger", "Sparking Dagger", 1, 2, T(Tag.Lightning, Tag.Physical, Tag.Piercing), Rarity.Common, 2500, 3,
-                "Deal 3 damage. Charge adjacent items by 0.5s.",
-                OnFire(Damage(3)), OnFire(Charge(500), Target.Adjacent)), 2),
+                "Deal 3 damage. Charge adjacent items by 0.25s.",
+                OnFire(Damage(3)), OnFire(Charge(250), Target.Adjacent)), 2),
             Signature(At(Def("minos_tail", "Minos' Tail", 1, 3, T(Tag.Demonic, Tag.Physical, Tag.Blunt), Rarity.Rare, 5000, 6,
                 "Deal 8 damage and slow a random enemy item for 2s.",
                 OnFire(Damage(8)), OnFire(Slow(2000), Target.EnemyRandomItem)), 2)),
             At(Def("infernal_gale", "Infernal Gale", 1, 1, T(Tag.Elemental, Tag.Lightning), Rarity.Rare, 5000, 6,
-                "Haste adjacent items for 2s.",
-                OnFire(Haste(2000), Target.Adjacent)), 2),
+                "Haste adjacent items for 0.5s.",
+                OnFire(Haste(500), Target.Adjacent)), 2),
 
             // =====================================================================
             // Circle 3 — Gluttony
@@ -289,6 +289,13 @@ namespace GridBattle
             Only(Def("ray_of_the_empyrean", "Ray of the Empyrean", 1, 2, T(Tag.Holy), Rarity.Legendary, 4000, 14,
                 "Deal 10 damage that ignores Block. +5 damage if adjacent to a Holy item.",
                 OnFire(PierceDamage(10)), Passive(BonusDamage(5), Target.ThisItem, ifAdjacentTo: Tag.Holy)), Exclusivity.Teaser, 6),
+
+            // =====================================================================
+            // Added later (kept at the end so the shops and drops keep their order)
+            // =====================================================================
+            Def("rags", "Rags", 1, 1, T(Tag.Defensive), Rarity.Common, 7000, 2,
+                "Heal 4.",
+                OnFire(Heal(4))),
         };
 
         private static Dictionary<string, ItemDef> ById;

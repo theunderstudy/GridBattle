@@ -94,9 +94,9 @@ namespace GridBattle.Tests
         [Test]
         public void InfernalGaleHastesTheAdjacentGladius()
         {
-            // The gladius fires at 4s; the gale (5s) hastes it for 2s from 5s, saving 2s → the second hit lands at 6.5s.
+            // The gladius fires at 4s; the gale (5s) hastes it for 0.5s from 5s, saving 0.5s → the second hit lands at 7.5s.
             var r = Fight(Fighter("A", 100, ("legion_gladius", 0, 0), ("infernal_gale", 1, 0)), Dummy());
-            CollectionAssert.AreEqual(new[] { 4000, 6500 }, FireTimes(r, 0, "legion_gladius").Take(2));
+            CollectionAssert.AreEqual(new[] { 4000, 7500 }, FireTimes(r, 0, "legion_gladius").Take(2));
         }
 
         [Test]

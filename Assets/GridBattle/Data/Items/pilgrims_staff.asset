@@ -16,7 +16,7 @@ MonoBehaviour:
   displayName: Pilgrim's Staff
   width: 1
   height: 3
-  tags: 02000000
+  tags: 020000000c000000
   rarity: 0
   cooldownMs: 4000
   price: 4

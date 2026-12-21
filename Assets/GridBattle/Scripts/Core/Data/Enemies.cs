@@ -26,6 +26,11 @@ namespace GridBattle
         /// <summary>Primitive model used in the battle scene.</summary>
         public BodyType Body;
         /// <summary>
+        /// Fixed HP, set in the Encounter Editor. 0 = scale with the map (<see cref="Run.EnemyHp(RunState, EnemyTier)"/>).
+        /// On a group it replaces the members' summed pool.
+        /// </summary>
+        public int Hp;
+        /// <summary>
         /// A group encounter: the enemy ids fought together (repeats allowed, e.g. two she-wolves). Each keeps its own
         /// grid and they share one HP pool (the sum of theirs). Empty for a single enemy.
         /// </summary>
@@ -54,6 +59,8 @@ namespace GridBattle
         /// <summary>A group encounter of other enemies (see <see cref="EnemyDef.Members"/>).</summary>
         private static EnemyDef Group(string id, string name, EnemyTier tier, int circle, string theme, params string[] members) =>
             new EnemyDef { Id = id, Name = name, Tier = tier, Acts = new[] { 1 }, Circle = circle, Theme = theme, Pool = Array.Empty<string>(), Members = members };
+
+        private static EnemyDef WithHp(EnemyDef e, int hp) { e.Hp = hp; return e; }
 
         private static BodyType BodyOf(string id)
         {
@@ -176,7 +183,8 @@ namespace GridBattle
                     P("breath_of_lucifer", 2), P("shard_of_cocytus", 3, 0), P("centurion_helm", 3, 2), P("breath_of_lucifer", 4)))),
 
             // ---------------- group encounters (several enemies, one shared HP pool) ----------------
-            Group("wolf_pack", "Wolf Pack", EnemyTier.Normal, 2, "Thorns & hide", "she_wolf", "she_wolf"),
+            WithHp(Group("wolf_pack", "Wolf Pack", EnemyTier.Normal, 2, "Thorns & hide", "she_wolf", "she_wolf"), 75), // two wolves would be 110 at Lust
+
             Group("harpy_flock", "Harpy Flock", EnemyTier.Normal, 7, "Talons & boughs", "harpy", "harpy"),
         };
 

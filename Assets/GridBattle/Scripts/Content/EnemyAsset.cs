@@ -37,6 +37,8 @@ namespace GridBattle.Content
         [Tooltip("Always offered in the loot after beating this enemy (event rewards)")]
         public List<ItemAsset> extraLoot = new List<ItemAsset>();
         [Tooltip("Primitive model used in the battle scene")] public BodyType body;
+        [Tooltip("Fixed HP. 0 = scale with the map (grows each step, × tier). On a group it replaces the members' summed HP.")]
+        [Min(0)] public int hp;
         [Tooltip("Group encounter: these enemies fight together (repeats allowed), each with its own grid, sharing one HP pool. Leave empty for a single enemy.")]
         public List<EnemyAsset> members = new List<EnemyAsset>();
 
@@ -50,6 +52,7 @@ namespace GridBattle.Content
                 Pool = pool.Where(p => p != null).Select(p => p.id).ToArray(),
                 ExtraLoot = (extraLoot ?? new List<ItemAsset>()).Where(p => p != null).Select(p => p.id).ToArray(),
                 Body = body,
+                Hp = hp,
                 Members = (members ?? new List<EnemyAsset>()).Where(m => m != null).Select(m => m.id).ToArray(),
             };
             foreach (var l in loadouts)
@@ -60,7 +63,7 @@ namespace GridBattle.Content
         /// <param name="enemy">Finds the asset for a member id (groups only).</param>
         public void CopyFrom(EnemyDef d, Func<string, ItemAsset> item, Func<string, EnemyAsset> enemy = null)
         {
-            id = d.Id; displayName = d.Name; tier = d.Tier; acts = d.Acts.ToArray(); circle = d.Circle; theme = d.Theme; body = d.Body;
+            id = d.Id; displayName = d.Name; tier = d.Tier; acts = d.Acts.ToArray(); circle = d.Circle; theme = d.Theme; body = d.Body; hp = d.Hp;
             members = enemy == null ? new List<EnemyAsset>() : (d.Members ?? Array.Empty<string>()).Select(enemy).ToList();
             pool = d.Pool.Select(item).ToList();
             extraLoot = (d.ExtraLoot ?? Array.Empty<string>()).Select(item).ToList();

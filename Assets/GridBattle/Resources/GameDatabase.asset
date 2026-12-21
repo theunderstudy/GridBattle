@@ -71,6 +71,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 1701ae76c862e9c43b4c446343324fc4, type: 2}
   - {fileID: 11400000, guid: 97429acc2efcbe24292147df70e35eb0, type: 2}
   - {fileID: 11400000, guid: a8529503934cd0b4398ea64799e7c616, type: 2}
+  - {fileID: 11400000, guid: 01f98cba7b477474a966b9206e43004c, type: 2}
   enemies:
   - {fileID: 11400000, guid: 3ad5c68ae8218394d8070b5d4c84aa75, type: 2}
   - {fileID: 11400000, guid: 109be175292035246a5efd1e8e5ffffd, type: 2}

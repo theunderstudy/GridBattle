@@ -33,8 +33,7 @@ namespace GridBattle.Tests
         [Test]
         public void MapForSeedMatches()
         {
-            const string expected = "lion/leopard,virtuous_pagan/charon,shop,wolf_pack,cerberus,plutus/shop/rest,phlegyas,furies/heretic,harpy/capaneus,geryon," +
-                "malebranche/thief,giant/traitor,shop,lucifer";
+            const string expected = "lion/leopard,she_wolf/lion,virtuous_pagan/charon,charon,shop,wolf_pack,cerberus,plutus/shop/rest,phlegyas,furies/heretic,minotaur/centaur,geryon,thief/malebranche,giant/traitor,shop,lucifer";
             Assert.AreEqual(expected, MapSnapshot(5));
         }
 
@@ -44,7 +43,7 @@ namespace GridBattle.Tests
             var a = H.FighterW("A", 100, 3, ("hunters_bow", 0, 0), ("leopard_claw", 1, 0), ("frozen_tears_of_ptolomea", 1, 2), ("tomb_brand", 2, 0));
             var b = H.FighterW("B", 100, 3, ("sparking_dagger", 0, 0), ("rain_of_filth", 0, 2), ("flail_of_the_wrathful", 1, 0), ("ember_of_the_tombs", 2, 0));
             var r = H.Fight(a, b, 99);
-            Assert.AreEqual((1, 19000, 114, 0, 3), (r.Winner, r.DurationMs, r.Events.Count, r.Final[0].Hp, r.Final[1].Hp));
+            Assert.AreEqual((0, 19000, 112, 11, 0), (r.Winner, r.DurationMs, r.Events.Count, r.Final[0].Hp, r.Final[1].Hp));
         }
 
         public static string RunSnapshot(uint seed)
@@ -55,14 +54,14 @@ namespace GridBattle.Tests
                 string.Join(";", r.board.bench.items.Select(i => i.defId));
         }
 
-        [TestCase(1u, "1:dead:1:3:0:13:2:3:pilgrims_staff@0,0;pilgrims_buckler@1,0;virgils_laurel@1,2;thorn_of_the_dark_wood@2,0|roman_scutum")]
-        [TestCase(2u, "2:dead:1:8:0:36:7:4:pilgrims_staff@0,0;pilgrims_buckler@1,0;virgils_laurel@1,2;leopard_claw@2,0;whetstone@2,2;hunters_quiver@3,0|hunters_bow;sparking_dagger;centurion_helm;messengers_wand")]
-        [TestCase(3u, "3:dead:1:8:0:36:7:4:pilgrims_staff@0,0;pilgrims_buckler@1,0^2;virgils_laurel@1,2;thorn_of_the_dark_wood@2,0^2;desert_sands@3,0|cerberus_collar;infernal_gale;messengers_wand")]
-        [TestCase(4u, "4:dead:1:4:0:17:3:3:pilgrims_staff@0,0;pilgrims_buckler@1,0;virgils_laurel@1,2^2;infernal_gale@2,0|minos_tail")]
-        [TestCase(5u, "5:dead:1:3:0:13:2:3:pilgrims_staff@0,0;pilgrims_buckler@1,0;virgils_laurel@1,2;centurion_helm@2,0|roman_scutum")]
-        [TestCase(6u, "6:dead:1:4:0:17:3:3:pilgrims_staff@0,0;pilgrims_buckler@1,0;virgils_laurel@1,2^2;charons_oar@2,0|minos_tail")]
-        [TestCase(7u, "7:dead:1:3:0:13:2:3:pilgrims_staff@0,0;pilgrims_buckler@1,0^2;virgils_laurel@1,2;infernal_gale@2,0|")]
-        [TestCase(8u, "8:dead:1:5:0:21:4:3:pilgrims_staff@0,0;pilgrims_buckler@1,0;virgils_laurel@1,2;infernal_gale@2,0^2;infernal_gale@2,1|minos_tail")]
+        [TestCase(1u, "1:dead:1:6:0:25:5:3:pilgrims_staff@0,0;pilgrims_buckler@1,0;rags@1,2;hunters_bow@2,0|leopard_claw;infernal_gale;roman_scutum;hunters_quiver")]
+        [TestCase(2u, "2:dead:1:5:0:21:4:3:pilgrims_staff@0,0;pilgrims_buckler@1,0;rags@1,2;leopard_claw@2,0;virgils_laurel@2,2|sparking_dagger;hunters_bow")]
+        [TestCase(3u, "3:dead:1:5:0:21:4:3:pilgrims_staff@0,0;pilgrims_buckler@1,0^2;rags@1,2;thorn_of_the_dark_wood@2,0|whetstone;legion_gladius")]
+        [TestCase(4u, "4:dead:1:2:0:13:2:3:pilgrims_staff@0,0;pilgrims_buckler@1,0;rags@1,2;infernal_gale@2,0|legion_gladius")]
+        [TestCase(5u, "5:dead:1:1:0:9:1:3:pilgrims_staff@0,0;pilgrims_buckler@1,0;rags@1,2|roman_scutum")]
+        [TestCase(6u, "6:dead:1:6:0:25:5:3:pilgrims_staff@0,0;pilgrims_buckler@1,0;rags@1,2;legion_gladius@2,0^2|thorn_of_the_dark_wood;charons_oar;infernal_gale")]
+        [TestCase(7u, "7:dead:1:0:0:5:0:3:pilgrims_staff@0,0;pilgrims_buckler@1,0;rags@1,2|")]
+        [TestCase(8u, "8:dead:1:2:0:13:2:3:pilgrims_staff@0,0;pilgrims_buckler@1,0;rags@1,2;infernal_gale@2,0^2|")]
         public void WholeBotRunMatches(uint seed, string expected) => Assert.AreEqual(expected, RunSnapshot(seed));
     }
 }

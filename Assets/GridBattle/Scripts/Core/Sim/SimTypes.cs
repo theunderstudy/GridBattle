@@ -261,6 +261,8 @@ namespace GridBattle
         public FighterBuffs Buffs;
         /// <summary>Tag synergies from this grid apply (the player; enemies get none for now).</summary>
         public bool Synergies;
+        /// <summary>+ % on every damage action this fighter's items deal (map enemies get <see cref="Run.EnemyDamagePct"/>).</summary>
+        public int DamagePct;
         /// <summary>
         /// The enemies that make up this fighter (one for a single enemy). Their grids sit side by side in Grid with an
         /// empty column between them, so nothing is adjacent across enemies; they share one HP pool. The engine
@@ -310,8 +312,9 @@ namespace GridBattle
         public bool DotIsPoison;
         /// <summary>For DotApplied: Bleed (DotIsPoison is false). For BleedReduced: Amount = stacks removed.</summary>
         public bool DotIsBleed;
-        /// <summary>For Shatter: shield actually removed.</summary>
+        /// <summary>For Damage: the whole hit, Block included (HP lost = Amount − Blocked). For Shatter: shield actually removed.</summary>
         public int Amount;
+        /// <summary>For Damage: the part of Amount that Block soaked.</summary>
         public int Blocked;
         public bool Crit;
         public int SourceUid; // 0 = none

@@ -464,8 +464,9 @@ namespace GridBattle.UI
                         : e.Kind == DamageKind.Bleed ? new Color(0.9f, 0.1f, 0.15f) : Color.red, 0.6f);
                     if (e.Kind == DamageKind.Hit)
                     {
-                        // The item that struck shows what it dealt (before shields soaked any of it).
-                        int dealt = e.Amount + e.Blocked;
+                        // The item that struck shows what it hit for. Amount is the whole hit, Block included (Blocked is
+                        // the part of it Block soaked), so it isn't added again.
+                        int dealt = e.Amount;
                         PopOn(e.SourceUid, e.Crit ? $"{dealt}!" : dealt.ToString(), e.Crit ? "dmg crit" : "dmg");
                     }
                     break;
@@ -686,8 +687,8 @@ namespace GridBattle.UI
                 switch (e.Type)
                 {
                     case SimEventType.Fire: Of(e.Uid).Fires++; break;
-                    // Shield-blocked damage still counts: it's what the item hit for.
-                    case SimEventType.Damage: if (e.SourceUid > 0 && e.Kind == DamageKind.Hit) Of(e.SourceUid).Damage += e.Amount + e.Blocked; break;
+                    // Blocked damage still counts: Amount is what the item hit for, Block included.
+                    case SimEventType.Damage: if (e.SourceUid > 0 && e.Kind == DamageKind.Hit) Of(e.SourceUid).Damage += e.Amount; break;
                     case SimEventType.Shield: if (e.SourceUid > 0) Of(e.SourceUid).Shield += e.Amount; break;
                     case SimEventType.Heal: if (e.SourceUid > 0) Of(e.SourceUid).Heal += e.Amount; break;
                     case SimEventType.DotApplied:

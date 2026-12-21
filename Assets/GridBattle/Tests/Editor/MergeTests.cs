@@ -40,7 +40,7 @@ namespace GridBattle.Tests
             var r = H.Fight(me, H.Dummy());
             int baseHit = Items.Get("legion_gladius").Effects[0].Action.Amount;
             var hit = r.Events.First(e => e.Type == SimEventType.Damage && !e.Crit && r.ItemIndex.TryGetValue(e.SourceUid, out var src) && src.Side == 0);
-            Assert.AreEqual(baseHit * 2, hit.Amount + hit.Blocked);
+            Assert.AreEqual(baseHit * 2, hit.Amount, "Amount is the whole hit, Block included");
         }
 
         [Test]

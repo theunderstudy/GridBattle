@@ -5,9 +5,10 @@ using UnityEngine.UIElements;
 namespace GridBattle.UI
 {
     /// <summary>
-    /// The 3D side of the battle screen: a floor, a light, the player on the left and the enemies on the right, all
-    /// built from Unity primitives at runtime (no assets). The UI layer asks it where a model is on screen to place
-    /// names, HP and popups, and tells it when to flash, lunge or tint a model.
+    /// The 3D side of the battle screen. The stage itself (floor, lights, camera spot and where each fighter stands) is
+    /// the "Battle Stage" object in Game.unity (<see cref="BattleStageRig"/>), laid out in the Editor; this builds the
+    /// fighters' models from Unity primitives on its spots and animates them. The UI layer asks it where a model is on
+    /// screen to place names, HP and popups, and tells it when to flash, lunge or tint a model.
     /// </summary>
     public sealed class BattleStage
     {
@@ -15,9 +16,13 @@ namespace GridBattle.UI
         private sealed class Model
         {
             public Transform Root;
+            /// <summary>Where it stands: a spot on the rig (read every frame, so it can be moved live), plus an offset.</summary>
+            public Transform Spot;
+            public Vector3 Offset;
             public Vector3 Home;
-            /// <summary>Which way it faces along x (+1 = towards the enemies).</summary>
-            public float Facing;
+            public Quaternion Facing = Quaternion.identity;
+            /// <summary>Flat direction towards its opponent, for lunges.</summary>
+            public Vector3 Towards = Vector3.right;
             public float Height;
             public readonly List<(Renderer r, Color baseColor)> Parts = new List<(Renderer, Color)>();
             public float Flash, Lunge, Shake, Phase;
@@ -32,34 +37,29 @@ namespace GridBattle.UI
         private static readonly int ColorId = Shader.PropertyToID("_Color");
 
         private readonly GameObject _root;
+        private readonly BattleStageRig _rig;
         private readonly Camera _camera;
         private Model _player;
         private readonly List<Model> _enemies = new List<Model>();
         private readonly MaterialPropertyBlock _mpb = new MaterialPropertyBlock();
+        /// <summary>
+        /// A real URP Lit material asset (Resources/BattleStage.mat). Primitives made in code otherwise get Unity's
+        /// default material, whose shader is stripped from builds (everything renders pink). Colours go in per
+        /// renderer through the property block, so one material serves every part.
+        /// </summary>
+        private readonly Material _material = Resources.Load<Material>("BattleStage");
         private Color _cameraBg;
 
         public BattleStage()
         {
             _camera = Camera.main;
-            _root = new GameObject("Battle Stage");
-            Object.DontDestroyOnLoad(_root);
-            var floor = Prim(PrimitiveType.Cylinder, _root.transform, new Vector3(0.6f, -0.05f, 1.2f), new Vector3(16, 0.05f, 10), new Color(0.16f, 0.12f, 0.13f));
-            floor.name = "Floor";
-            var lightGo = new GameObject("Stage Light");
-            lightGo.transform.SetParent(_root.transform, false);
-            lightGo.transform.rotation = Quaternion.Euler(50, -30, 0);
-            var light = lightGo.AddComponent<Light>();
-            light.type = LightType.Directional;
-            light.intensity = 1.3f;
-            light.color = new Color(1f, 0.92f, 0.85f);
-            light.shadows = LightShadows.Soft;
-            var fillGo = new GameObject("Fill Light");
-            fillGo.transform.SetParent(_root.transform, false);
-            fillGo.transform.rotation = Quaternion.Euler(20, 150, 0);
-            var fill = fillGo.AddComponent<Light>();
-            fill.type = LightType.Directional;
-            fill.intensity = 0.35f;
-            fill.color = new Color(0.6f, 0.65f, 1f);
+            _rig = Object.FindFirstObjectByType<BattleStageRig>(FindObjectsInactive.Include);
+            if (_rig == null)
+            {
+                Debug.LogWarning("Grid Battle: no Battle Stage in the scene, building the default one.");
+                _rig = BattleStageRig.Create(_material);
+            }
+            _root = _rig.gameObject;
             _root.SetActive(false);
         }
 
@@ -71,14 +71,19 @@ namespace GridBattle.UI
             if (on)
             {
                 _cameraBg = _camera.backgroundColor;
-                _camera.backgroundColor = new Color(0.07f, 0.06f, 0.08f);
-                // Looks across the stage from the front, a little above. The player stands left of centre (the grid UI
-                // covers the far left), the enemies on the right.
-                _camera.transform.position = new Vector3(0.2f, 3.4f, -9.5f);
-                _camera.transform.rotation = Quaternion.Euler(12, 0, 0);
-                _camera.fieldOfView = 34;
+                ApplyCamera();
             }
             else _camera.backgroundColor = _cameraBg;
+        }
+
+        /// <summary>Put the game camera where the rig's camera spot is (every frame, so it can be tweaked live).</summary>
+        private void ApplyCamera()
+        {
+            if (_camera == null || _rig.cameraSpot == null) return;
+            var spot = _rig.cameraSpot.transform;
+            _camera.transform.SetPositionAndRotation(spot.position, spot.rotation);
+            _camera.fieldOfView = _rig.cameraSpot.fieldOfView;
+            _camera.backgroundColor = _rig.background;
         }
 
         /// <summary>Build the models for a fight: the player, then one model per enemy in the group.</summary>
@@ -89,7 +94,7 @@ namespace GridBattle.UI
             _enemies.Clear();
 
             _player = Build(BodyType.Humanoid, new Color(0.35f, 0.55f, 0.85f), 1f);
-            Place(_player, new Vector3(-1.6f, 0, 0), 1);
+            Place(_player, _rig.playerSpot, Vector3.zero);
 
             var members = Members(enemy);
             int n = members.Length;
@@ -97,10 +102,8 @@ namespace GridBattle.UI
             {
                 var m = members[i];
                 var model = Build(m.Body, Tint(m.Name), m.Body == BodyType.Brute ? 1.1f : 1f);
-                // Spread a group out from front-right to back-right so they don't hide each other.
-                float x = 2.6f + (n == 1 ? 0.4f : i * 1.9f);
-                float z = n == 1 ? 0 : (i % 2 == 0 ? -0.2f : 1.4f);
-                Place(model, new Vector3(x, 0, z), -1);
+                var (spot, offset) = _rig.EnemySpot(i, n);
+                Place(model, spot, offset);
                 _enemies.Add(model);
             }
         }
@@ -111,14 +114,38 @@ namespace GridBattle.UI
                 ? f.Members
                 : new[] { new EnemyMember { Name = f.Name, Body = BodyType.Humanoid, X0 = 0, Width = f.Grid.width } };
 
-        private void Place(Model m, Vector3 at, float facing)
+        private void Place(Model m, Transform spot, Vector3 offset)
         {
-            m.Home = at;
-            m.Facing = facing;
-            m.Root.position = at;
-            m.Root.rotation = Quaternion.Euler(0, facing > 0 ? 125 : -125, 0);
-            m.Root.SetParent(_root.transform, true);
+            m.Spot = spot;
+            m.Offset = offset;
+            m.Root.SetParent(_root.transform, false);
             m.Phase = Random.Range(0f, 6f);
+            ReadSpot(m);
+            m.Root.SetPositionAndRotation(m.Home, m.Facing);
+        }
+
+        private void ReadSpot(Model m)
+        {
+            if (m.Spot == null) return;
+            m.Home = m.Spot.position + m.Offset;
+            m.Facing = m.Spot.rotation;
+        }
+
+        /// <summary>Each model lunges towards the middle of the other side.</summary>
+        private void UpdateDirections()
+        {
+            if (_player == null || _enemies.Count == 0) return;
+            var enemyMid = Vector3.zero;
+            foreach (var e in _enemies) enemyMid += e.Home;
+            enemyMid /= _enemies.Count;
+            _player.Towards = Flat(enemyMid - _player.Home);
+            foreach (var e in _enemies) e.Towards = Flat(_player.Home - e.Home);
+        }
+
+        private static Vector3 Flat(Vector3 v)
+        {
+            v.y = 0;
+            return v.sqrMagnitude < 1e-4f ? Vector3.right : v.normalized;
         }
 
         // ---------------- effects ----------------
@@ -165,6 +192,10 @@ namespace GridBattle.UI
         public void Tick(float dt)
         {
             if (!_root.activeSelf) return;
+            ApplyCamera();
+            if (_player != null) ReadSpot(_player);
+            foreach (var m in _enemies) ReadSpot(m);
+            UpdateDirections();
             if (_player != null) Animate(_player, dt);
             foreach (var m in _enemies) Animate(m, dt);
         }
@@ -178,13 +209,13 @@ namespace GridBattle.UI
             m.DeadT = Mathf.MoveTowards(m.DeadT, m.Dead ? 1 : 0, dt * 2.5f);
 
             // Lunge: out fast, back slower (sin over the 1 → 0 countdown).
-            float lunge = Mathf.Sin(m.Lunge * Mathf.PI) * 0.55f;
+            float lunge = Mathf.Sin(m.Lunge * Mathf.PI) * _rig.lungeDistance;
             float shake = m.Shake > 0 ? Mathf.Sin(m.Phase * 70f) * 0.12f * m.Shake : 0;
             float bob = Mathf.Sin(m.Phase * 2.2f) * 0.04f * (1 - m.DeadT);
             // Lunge towards the opponent; when beaten, sag back and tip over.
-            m.Root.position = m.Home + new Vector3((lunge + shake - 0.3f * m.DeadT) * m.Facing, bob, 0);
+            m.Root.position = m.Home + m.Towards * (lunge + shake - 0.3f * m.DeadT) + Vector3.up * bob;
             float tip = m.DeadT * 80f;
-            m.Root.rotation = Quaternion.Euler(0, m.Facing > 0 ? 125 : -125, tip);
+            m.Root.rotation = m.Facing * Quaternion.Euler(0, 0, tip);
 
             foreach (var (r, baseColor) in m.Parts)
             {
@@ -307,6 +338,7 @@ namespace GridBattle.UI
         {
             var go = GameObject.CreatePrimitive(type);
             Object.Destroy(go.GetComponent<Collider>());
+            if (_material != null) go.GetComponent<Renderer>().sharedMaterial = _material;
             go.transform.SetParent(parent, false);
             go.transform.localPosition = pos;
             go.transform.localScale = scale;

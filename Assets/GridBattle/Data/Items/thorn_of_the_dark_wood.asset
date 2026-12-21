@@ -18,7 +18,7 @@ MonoBehaviour:
   height: 3
   tags: 090000000000000004000000
   rarity: 0
-  cooldownMs: 5000
+  cooldownMs: 6500
   price: 4
   minAct: 1
   minCircle: 0
@@ -26,7 +26,7 @@ MonoBehaviour:
   shopCircle: -1
   usesPerBattle: 0
   consumable: 0
-  description: Deal 5 damage and apply 1 Poison.
+  description: Deal 6 damage and apply 1 Poison.
   effects:
   - trigger: 0
     action: 0

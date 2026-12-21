@@ -22,6 +22,7 @@ MonoBehaviour:
   loadouts: []
   extraLoot: []
   body: 0
+  hp: 50
   members:
   - {fileID: 11400000, guid: b83984ce318f4a3409c109b8dd059f18, type: 2}
   - {fileID: 11400000, guid: b83984ce318f4a3409c109b8dd059f18, type: 2}

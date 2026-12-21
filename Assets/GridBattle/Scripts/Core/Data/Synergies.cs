@@ -80,6 +80,7 @@ namespace GridBattle
             S("armour_2", Tag.Armour, 2, "Take 2 less damage from Physical hits."),
             S("armour_4", Tag.Armour, 4, "Take 2 less damage from Elemental hits."),
             S("physical_2", Tag.Physical, 2, "Physical items get +10% crit chance."),
+            S("physical_4", Tag.Physical, 4, "Physical items get another +10% crit chance (+20% in all)."),
             S("ranged_2", Tag.Ranged, 2, "Ranged weapons get +20% crit chance."),
             S("ranged_5", Tag.Ranged, 5, "Physical weapons fire twice."),
             S("piercing_2", Tag.Piercing, 2, "Half of Piercing damage ignores Block."),
@@ -142,7 +143,8 @@ namespace GridBattle
                     case "shield_4": m.ReflectBlocked = true; break;
                     case "armour_2": m.PhysicalReduction = 2; break;
                     case "armour_4": m.ElementalReduction = 2; break;
-                    case "physical_2": m.PhysicalCritPct = 10; break;
+                    case "physical_2": m.PhysicalCritPct += 10; break;
+                    case "physical_4": m.PhysicalCritPct += 10; break;
                     case "ranged_2": m.RangedCritPct = 20; break;
                     case "ranged_5": m.PhysicalTwice = true; break;
                     case "piercing_2": m.PiercingHalfPierce = true; break;

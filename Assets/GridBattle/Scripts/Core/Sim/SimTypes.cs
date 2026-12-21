@@ -7,49 +7,49 @@ using System.Linq;
 namespace GridBattle
 {
     /// <summary>
-    /// Item tags (the Inferno set). Four parent categories, each with sub-tags that imply it: Physical (Ranged,
-    /// Blunt, Slashing, Piercing), Elemental (Fire, Ice, Lightning, Nature, Sulphur), Divine (Holy, Demonic, Pure)
-    /// and Defensive (Shield, Armour). An item lists any tags it likes; <see cref="TagRules.HasTag"/> treats a
-    /// sub-tag as carrying its parent. New tags go at the end: data assets store them by number.
+    /// Item tags (design note 23). An item has exactly the tags it lists: nothing is implied, so a Fire item is only
+    /// Elemental if it also lists Elemental. Values are explicit because data assets store tags by number; Divine (11)
+    /// and Pure (14) were removed. New tags take new numbers.
     /// </summary>
     public enum Tag
     {
-        Physical, Ranged, Blunt, Slashing, Piercing,
-        Elemental, Fire, Ice, Lightning, Nature, Sulphur,
-        Divine, Holy, Demonic, Pure,
-        Defensive, Shield, Armour,
+        Physical = 0, Ranged = 1, Blunt = 2, Slashing = 3, Piercing = 4,
+        Elemental = 5, Fire = 6, Ice = 7, Lightning = 8, Nature = 9, Sulphur = 10,
+        Holy = 12, Demonic = 13,
+        Defensive = 15, Shield = 16, Armour = 17,
     }
 
-    /// <summary>Which tags imply which parents, and what counts as a weapon.</summary>
+    /// <summary>Tag lookups, colour families and what counts as a weapon.</summary>
     public static class TagRules
     {
-        /// <summary>The parent categories, in canonical order.</summary>
-        public static readonly Tag[] Parents = { Tag.Physical, Tag.Elemental, Tag.Divine, Tag.Defensive };
+        /// <summary>Every tag, in chart order (also the order tags are listed in).</summary>
+        public static readonly Tag[] All =
+        {
+            Tag.Elemental, Tag.Nature, Tag.Fire, Tag.Ice, Tag.Lightning, Tag.Sulphur,
+            Tag.Defensive, Tag.Shield, Tag.Armour,
+            Tag.Physical, Tag.Ranged, Tag.Piercing, Tag.Blunt, Tag.Slashing,
+            Tag.Holy, Tag.Demonic,
+        };
 
-        /// <summary>Parent tag implied by a sub-tag; null for a parent tag itself.</summary>
-        public static Tag? ParentOf(Tag t)
+        public static bool IsValid(Tag t) => Array.IndexOf(All, t) >= 0;
+
+        /// <summary>True if the tags list <paramref name="tag"/> itself. Nothing is implied.</summary>
+        public static bool HasTag(IEnumerable<Tag> tags, Tag tag) => tags != null && tags.Contains(tag);
+
+        /// <summary>
+        /// Colour family for tiles and chart rows only (not a tag, and never used by rules): Physical, Elemental,
+        /// Defensive, or Divine for Holy and Demonic.
+        /// </summary>
+        public static string Family(Tag t)
         {
             switch (t)
             {
-                case Tag.Ranged: case Tag.Blunt: case Tag.Slashing: case Tag.Piercing: return Tag.Physical;
-                case Tag.Fire: case Tag.Ice: case Tag.Lightning: case Tag.Nature: case Tag.Sulphur: return Tag.Elemental;
-                case Tag.Holy: case Tag.Demonic: case Tag.Pure: return Tag.Divine;
-                case Tag.Shield: case Tag.Armour: return Tag.Defensive;
-                default: return null;
+                case Tag.Elemental: case Tag.Fire: case Tag.Ice: case Tag.Lightning: case Tag.Nature: case Tag.Sulphur: return "Elemental";
+                case Tag.Holy: case Tag.Demonic: return "Divine";
+                case Tag.Defensive: case Tag.Shield: case Tag.Armour: return "Defensive";
+                default: return "Physical";
             }
         }
-
-        /// <summary>True if the tags list <paramref name="tag"/>, or list a sub-tag whose parent is it.</summary>
-        public static bool HasTag(IEnumerable<Tag> tags, Tag tag)
-        {
-            if (tags == null) return false;
-            foreach (var t in tags)
-                if (t == tag || ParentOf(t) == tag) return true;
-            return false;
-        }
-
-        /// <summary>Parent categories of an item, explicit or implied, in canonical order.</summary>
-        public static List<Tag> ParentsOf(IEnumerable<Tag> tags) => Parents.Where(p => HasTag(tags, p)).ToList();
 
         /// <summary>Items that can hurt the enemy on their own (what "weapon" used to mean).</summary>
         public static bool DealsDamage(ItemDef d) =>
@@ -194,7 +194,7 @@ namespace GridBattle
         public int ShopCircle = -1;
         public string Description;
 
-        /// <summary>True for the tag itself or any sub-tag that implies it (a Holy item is Divine).</summary>
+        /// <summary>True if the item lists this tag (nothing is implied).</summary>
         public bool HasTag(Tag t) => TagRules.HasTag(Tags, t);
         /// <summary>Can hurt the enemy on its own.</summary>
         public bool DealsDamage => TagRules.DealsDamage(this);
@@ -259,58 +259,8 @@ namespace GridBattle
         public bool StartFull;
         public ItemGrid Grid;
         public FighterBuffs Buffs;
-        /// <summary>Skill tree effects (player only).</summary>
-        public FighterSkills Skills;
-        /// <summary>Camp Level for loadout talents (player only; 0 = none). Talents are checked against Grid.</summary>
-        public int TalentLevel;
-    }
-
-    /// <summary>
-    /// Skill tree effects that work inside a battle, already resolved to numbers for the owned tiers.
-    /// Built by <see cref="Skills.ForBattle"/>. "Weapon" means an item that deals damage; "Blade" a Slashing
-    /// weapon; "Natural" a Nature item; "Ranged" a Ranged weapon.
-    /// </summary>
-    public sealed class FighterSkills
-    {
-        public int MaxHp;
-        /// <summary>+ shield on Shield and Armour items' shield actions.</summary>
-        public int ShieldGain;
-        /// <summary>+ damage on Nature weapons.</summary>
-        public int NaturalDamage;
-        /// <summary>+ damage on Slashing weapons.</summary>
-        public int BladeDamage;
-        /// <summary>Exactly one Slashing weapon: it deals this % more damage.</summary>
-        public int DuelistPct;
-        /// <summary>+ crit % on Slashing weapons.</summary>
-        public int BladeCritPct;
-        /// <summary>Damage dealt back to the attacker when hit while you have shield.</summary>
-        public int Thorns;
-        /// <summary>A Shield item firing charges adjacent weapons by this many ms.</summary>
-        public int ShieldChargeMs;
-        /// <summary>+ damage on every weapon for each Nature item on the grid.</summary>
-        public int OverrunPerNatural;
-        /// <summary>Shield/Armour items next to another Shield/Armour item give this % more shield.</summary>
-        public int ShieldWallPct;
-        /// <summary>Slashing weapons apply this much Bleed when they fire.</summary>
-        public int SerratedBleed;
-        /// <summary>No Nature or Elemental items: a non-weapon firing charges a random weapon by this many ms.</summary>
-        public int MartialLawMs;
-        /// <summary>Nature weapons deal extra damage equal to the enemy's Bleed.</summary>
-        public bool CallOfTheWild;
-        /// <summary>A Slashing weapon firing hastes adjacent Slashing weapons by this many ms.</summary>
-        public int DancingBladesMs;
-        /// <summary>Ranged weapons: + charge speed %, + crit %, + damage.</summary>
-        public int RangedSpeedPct, RangedCritPct, RangedDamage;
-        /// <summary>A Ranged crit slows a random enemy item by this many ms.</summary>
-        public int PinningSlowMs;
-        /// <summary>A Ranged weapon firing charges adjacent Ranged weapons by this many ms.</summary>
-        public int VolleyChargeMs;
-        /// <summary>Exactly one Ranged weapon: it charges this % faster.</summary>
-        public int SteadyAimPct;
-        /// <summary>Ranged crits deal triple damage instead of double.</summary>
-        public bool Deadeye;
-        /// <summary>A Ranged weapon firing gives this much shield.</summary>
-        public int CoveringFireShield;
+        /// <summary>Tag synergies from this grid apply (the player; enemies get none for now).</summary>
+        public bool Synergies;
     }
 
     // ---------------- results / events ----------------

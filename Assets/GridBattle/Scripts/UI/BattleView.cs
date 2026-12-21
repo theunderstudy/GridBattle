@@ -305,7 +305,7 @@ namespace GridBattle.UI
             if (instant) hud.LagFrac = hpFrac;
             hud.HpText.text = $"{Mathf.Max(0, shown.Hp)} / {shown.MaxHp}";
             hud.ShieldFill.style.width = Length.Percent(Mathf.Clamp01(shown.Shield / (float)shown.MaxHp) * 100f);
-            SetDot(hud.Shield, shown.Shield, "Shield");
+            SetDot(hud.Shield, shown.Shield, "Block");
             SetDot(hud.Burn, shown.Burn, "Burn");
             SetDot(hud.Poison, shown.Poison, "Poison");
             SetDot(hud.Bleed, shown.Bleed, "Bleed");
@@ -369,13 +369,13 @@ namespace GridBattle.UI
                     break;
                 }
                 case SimEventType.Shield:
-                    Float(e.Side, $"+{e.Amount} Shield", "shieldf");
+                    Float(e.Side, $"+{e.Amount} Block", "shieldf");
                     PopOn(e.SourceUid, $"+{e.Amount}", "shield");
                     break;
                 case SimEventType.Shatter:
                     if (e.Amount > 0)
                     {
-                        Float(e.Side, $"-{e.Amount} Shield", "hit");
+                        Float(e.Side, $"-{e.Amount} Block", "hit");
                         Shake(e.Side, false);
                         PopOn(e.SourceUid, $"Shatter {e.Amount}", "dmg");
                     }
@@ -613,7 +613,7 @@ namespace GridBattle.UI
                 if (t != null)
                 {
                     Line(t.Damage, $"{t.Damage} dmg", "dmg");
-                    Line(t.Shield, $"{t.Shield} shield", "shield");
+                    Line(t.Shield, $"{t.Shield} block", "shield");
                     Line(t.Heal, $"{t.Heal} heal", "heal");
                     Line(t.Burn, $"{t.Burn} burn", "burn");
                     Line(t.Poison, $"{t.Poison} poison", "poison");

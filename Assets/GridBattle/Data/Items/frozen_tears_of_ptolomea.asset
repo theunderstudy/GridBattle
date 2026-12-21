@@ -16,7 +16,7 @@ MonoBehaviour:
   displayName: Frozen Tears of Ptolomea
   width: 1
   height: 1
-  tags: 05000000070000000b0000000d000000
+  tags: 05000000070000000d000000
   rarity: 1
   cooldownMs: 5000
   price: 6

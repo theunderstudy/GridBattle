@@ -30,6 +30,7 @@ Notes 1–12 were approved and built on 2026-12-15 (note 5 with curve A, note 7 
 | 17 | **Bow talents and new starting points in the skill tree.** Bows branch (8 nodes) from its own root, **Quick Draw**; skills with an item requirement (Shield Wall, Dancing Blades, Overrun, Volley) are **entry points** you can learn with just the items, then work back up the tree from. Fortune branch not built. 17 → 25 nodes. | Built (bows, entry points) | Fortune branch and a Magic root not built |
 | 18 | **Bonus Shield Gain and Shield Wall work on Shield and Armor items** (Battle Standard included). Text uses the keywords Shield and Armor. **Iron Band works on all adjacent Melee weapons**, Blades included. | Built | — |
 | 20 | **Loadout talents replace the camp upgrade trees.** A Camp Level (1–3) from lifetime XP unlocks passive talents that are on or off depending on what's in your grid; swapping weapons changes which ones you have. 12 talents in 4 lines (Shield, Sword, Sword & Board, Weapon variety). Sword and Buckler trees, materials, crafting and weapon levels removed. Pre-change commit tagged `gear-trees`. | Built | Balance pass not done |
+| 23 | **Tag synergies replace all progression.** Your grid unlocks bonuses by how many items list a tag (only printed tags count), 30 bonuses across 16 tags. Removed Camp Level, loadout talents, the run skill tree, XP, the Divine and Pure tags and the default heal-reduces-Bleed. Shield points renamed Block. Synergies chart in camp and in runs. | Built | 2026-12-21 |
 
 **Bot runs before and after (8 seeds; the bot never shops, so this is rough):** fights won 28 → 29, gold left at death 155 → 135. Run strength looks similar for a bot that doesn't buy; the bigger effect will be on players who shop, merge and reroll. Needs a real playtest.
 
@@ -1164,3 +1165,86 @@ From the user's sketch. The commit before this change is tagged **`gear-trees`**
 **Asset and window:** `DropTableAsset` (Data/DropTable.asset, bands with `ItemAsset` references) is linked from the GameDatabase and applied at startup; the Content Exporter rebuilds it with the rest. **GridBattle › Drop Table** (Ctrl+Shift+D) shows one section per band with the item cards grouped by rarity and each card's chance per slot. Click a band header to edit its label, circles and weights (with a breakdown of what each rarity gets and which unlocked items the band leaves out); click a card to edit the item in place, as in the Item Browser, with toggles for which bands offer it. "+ Add item" lists what the band lacks, right-click a card to remove it or offer it in another band, "Show items not in the band" draws the missing ones greyed out for one-click adding. Problems from `Validate` show under the toolbar. Everything supports Undo. The Item Browser and this window share `ItemCards`. Each band section carries a tag summary (parents bold, sub-tags after them, a sub-tag counting for its parent); the band panel adds each tag's share of loot slots, and with nothing selected the right panel lists every band's tags and the tags of everything offered anywhere. The Item Browser marks items in the table with a "▼ circles" badge, filters by "In / Not in the player drop table", and its details panel toggles the bands an item is offered in with its chance per slot.
 
 **Tests:** `DropTableTests` (built-in table valid and complete, weights lean rarer with depth, retirements, chance maths, validation, loot and merchant read the loaded table, fallback band) and the database checks that the asset matches the built-in table. The bot-run parity snapshots changed because the dark wood now also offers Limbo's legion gear.
+
+---
+
+## 23. Tag synergies replace the meta progression and levelling — Built (2026-12-21)
+From the user's three chart screenshots. **No meta progression for now.**
+
+**Removed:**
+- **Camp Level, lifetime XP and the loadout talents** (note 20), with the camp Talents chart.
+- **The run skill tree and XP** (the character levelling): XP from wins, the Skill tree button and overlay, the skill squares in the character panel, the XP chip, and the skill-related items/text. Item **merge levels stay** (they're item upgrades, not character levels).
+- **Tags not on the chart: Divine and Pure.** Holy and Demonic stand alone (no parent). Light of the Noble Castle and Ray of the Empyrean (both Divine + Pure) need new tags; proposed **Holy**. The other 19 Divine items keep their Holy/Demonic tag.
+- Kept tags (16): Elemental, Nature, Fire, Ice, Lightning, Sulphur, Defensive, Shield, Armour, Physical, Ranged, Piercing, Blunt, Slashing, Holy, Demonic. Sub-tags still count for their parent (a Fire item counts as Elemental).
+
+**How it works (proposed):**
+- During a battle (and live in the UI as the grid changes), count your grid items per tag. An item counts once for each tag it has, implied parents included. A Fire Slashing sword counts for Fire, Elemental, Slashing and Physical.
+- A bonus is on while the count meets its column (2 to 6). Higher bonuses in a row **add to** lower ones (both on).
+- Player only; enemies get none (could be turned on for enemies later).
+
+**The bonuses** (X values and interpretations are my proposals, see questions):
+
+| Tag | Count | Bonus | Proposed reading |
+|---|---|---|---|
+| Elemental | 2 | Healing reduces Bleed | Already true for everyone today (each heal removes half your Bleed). Proposed: make it Elemental 2 only. |
+| Elemental | 4 | Healing reduces Poison | Each heal also removes half your Poison |
+| Elemental | 6 | Elemental status effects trigger twice | Your Burn, Poison, Freeze and Slow are applied twice |
+| Nature | 2 | Nature triggers heal for X | A Nature item firing heals you 2 |
+| Nature | 4 | Opponents receive X poison each time they attack | Each time an enemy item deals damage, it gets 1 Poison |
+| Fire | 2 | Freeze effects last half as long | Freezes on your items last half as long |
+| Fire | 4 | +2 fire for Fire items | Fire items apply +2 Burn |
+| Ice | 2 | Gain X armour each time an enemy is frozen | +2 armour per freeze you cause |
+| Ice | 4 | When your armour is broken, freeze a random enemy for X s | Armour drops to 0 from damage → freeze a random enemy item 1 s |
+| Lightning | 2 | Lightning items charge 15% faster | |
+| Lightning | 4 | All items charge 10% faster (stacks for Lightning) | Lightning items +25% total |
+| Sulphur | 3 | Demonic weapons ignore Holy resistance | Needs resistances (question 2) |
+| Sulphur | 5 | Sulphur triggers trigger adjacent Demonic weapons | A Sulphur item firing also fires adjacent Demonic items that deal damage |
+| Defensive | 2 | Melee weapon triggers grant 1 armour | "Melee" = Physical damage items that aren't Ranged |
+| Defensive | 6 | Shield triggers count as Armour triggers and vice versa | For other bonuses and item effects that react to Shield or Armour items (e.g. "adjacent Shield item fires"), each counts as both |
+| Shield | 2 | Gain X armour for each shield you have | Start each battle with 3 armour per Shield item |
+| Shield | 4 | Taking damage through your shields deals damage equal to your shields | When an enemy hit is (partly) blocked by your armour, deal the blocked amount back |
+| Armour | 2 | Physical resistances are doubled | Needs resistances (question 2) |
+| Armour | 4 | Elemental resistances are doubled | Needs resistances (question 2) |
+| Physical | 2 | +10% crit for Physical | Physical damage items +10% crit chance |
+| Ranged | 2 | Ranged weapons gain 20% crit chance | |
+| Ranged | 5 | Your Physical weapons trigger twice | Each activation resolves twice |
+| Piercing | 2 | 50% of Piercing damage ignores armour | Half of each Piercing hit skips the enemy's armour |
+| Piercing | 5 | 50% of Physical damage ignores armour | Same, for all Physical hits |
+| Blunt | 2 | Blunt weapons deal damage based on total slow | +1 damage per second of Slow currently on enemy items |
+| Blunt | 5 | Physical crits slow a random item | Slow a random enemy item 1 s on each Physical crit |
+| Slashing | 2 | Slashing weapons inflict 1 Bleed | |
+| Slashing | 5 | Physical weapons do extra damage based on Bleed | +1 damage per 2 Bleed on the enemy |
+| Holy | 2 | Holy items freeze on trigger | A Holy item firing freezes a random enemy item 0.5 s |
+| Demonic | 4 | Double damage | Demonic items deal double damage |
+
+**"Armour" in the chart:** the game's block points are called Shield today ("Gain 4 Shield"). The chart uses *armour* for that resource ("gain X armour", "armour is broken", "ignores armour") and *shield* for Shield items. Proposed: **rename the block points to Armour** everywhere (text, UI chips, events) and keep Shield as the item tag.
+
+**Viewing the tree:** a **Synergies** chart laid out like the sketch, with tags as rows, counts 1 to 6 as columns and each bonus as a card. Each row shows your current count for that tag, and cards you've reached light up. It opens from:
+- the character panel during a run, which replaces the Skill tree button and shows a compact list of active bonuses with green dots, kept in the bottom row like now;
+- the camp, which replaces the Talents button and checks against your starting grid;
+- hovering an item, which lists its tags with your counts.
+
+**Questions:**
+1. **Project:** the Unity project (GridBattle) only, or the TypeScript GridBattler too?
+2. **Resistances** (Armour 2 and 4, Sulphur 3) don't exist yet. (a) Add them: hits are Physical, Elemental or Holy by their item's tag, and each side has a resistance % per type. What gives resistance: Armour items, enemies, a base value? (b) Reinterpret: "physical resistance doubled" = your armour blocks double against Physical hits. (c) Leave those three bonuses out for now.
+3. **Rename the block points from Shield to Armour?**
+4. **X values:** OK with the proposed numbers (Nature heal 2, poison 1, Ice +2 armour and 1 s freeze, 3 armour per Shield, Holy freeze 0.5 s, Blunt +1 per second of Slow, Slashing 5 +1 per 2 Bleed)?
+5. **Elemental 2 "healing reduces bleed":** today every heal already halves your Bleed. Make that Elemental 2 only, or keep it for everyone and give Elemental 2 something else?
+6. **Removing levelling:** remove the whole run skill tree and XP (my reading), and keep item merge levels?
+7. **Pure items** (Light of the Noble Castle, Ray of the Empyrean): retag as Holy?
+8. **Enemies:** player only, or do enemies get synergies too?
+
+**Answers (2026-12-21) and what was built:**
+- Count only the tags printed on an item; nothing is implied. This now holds everywhere (TagRules.HasTag is direct), so item effects that ask for "adjacent Physical" only see items that list Physical.
+- Shield and Armour items keep their names; what they produce is now called **Block** in all text (internal code still says Shield).
+- 1: Unity project only.
+- 2: Armour 2 = take 2 less damage from Physical hits; Armour 4 = take 2 less from Elemental hits (flat, per item hit; the larger applies once). Sulphur 3 (Holy resistance) is on the chart but marked "no effect yet". 
+- 4: proposed values used.
+- 5: heals no longer reduce Bleed by default; Elemental 2 / 4 make heals remove 15% of your Bleed / Poison.
+- 6: run skill tree and XP removed; item merge levels kept.
+- 7: Light of the Noble Castle and Ray of the Empyrean are Holy. Effects that asked for adjacent Divine items (Pilgrim's Staff, Lucia's Light, Ray of the Empyrean) now ask for Holy.
+- 8: player only.
+- Physical / Elemental "hits" and "weapons" use the damage families (Physical, Ranged, Blunt, Slashing, Piercing; Elemental, Fire, Ice, Lightning, Nature, Sulphur); this decides damage types, not tag counts.
+- Elemental 6 doubles your Burn and Poison amounts and your Slow and Freeze lengths on enemy items.
+- Profile version 5: v2–v4 saves keep layout and stats; lifetime XP is dropped.
+

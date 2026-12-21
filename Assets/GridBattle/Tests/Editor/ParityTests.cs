@@ -56,10 +56,10 @@ namespace GridBattle.Tests
         }
 
         [TestCase(1u, "1:dead:1:5:0:21:4:3:pilgrims_staff@0,0;pilgrims_buckler@1,0;virgils_laurel@1,2;thorn_of_the_dark_wood@2,0|roman_scutum;hoarders_boulder")]
-        [TestCase(2u, "2:dead:1:5:0:21:4:3:pilgrims_staff@0,0;pilgrims_buckler@1,0;virgils_laurel@1,2;leopard_claw@2,0;whetstone@2,2|hunters_bow;sparking_dagger")]
+        [TestCase(2u, "2:dead:1:8:0:36:7:4:pilgrims_staff@0,0;pilgrims_buckler@1,0;virgils_laurel@1,2;leopard_claw@2,0;whetstone@2,2;hunters_quiver@3,0|hunters_bow;sparking_dagger;centurion_helm;messengers_wand")]
         [TestCase(3u, "3:dead:1:9:0:40:8:4:pilgrims_staff@0,0;pilgrims_buckler@1,0^2;virgils_laurel@1,2;thorn_of_the_dark_wood@2,0;desert_sands@3,0|minos_tail;cerberus_collar;infernal_gale;messengers_wand;bleeding_bough")]
         [TestCase(4u, "4:dead:1:4:0:17:3:3:pilgrims_staff@0,0;pilgrims_buckler@1,0;virgils_laurel@1,2^2;infernal_gale@2,0|minos_tail")]
-        [TestCase(5u, "5:dead:1:4:0:17:3:3:pilgrims_staff@0,0;pilgrims_buckler@1,0;virgils_laurel@1,2;centurion_helm@2,0;sparking_dagger@2,1|roman_scutum")]
+        [TestCase(5u, "5:dead:1:5:0:21:4:3:pilgrims_staff@0,0;pilgrims_buckler@1,0;virgils_laurel@1,2^2;centurion_helm@2,0;sparking_dagger@2,1|roman_scutum")]
         [TestCase(6u, "6:dead:1:4:0:17:3:3:pilgrims_staff@0,0;pilgrims_buckler@1,0;virgils_laurel@1,2^2;charons_oar@2,0|minos_tail")]
         [TestCase(7u, "7:dead:1:5:0:21:4:3:pilgrims_staff@0,0;pilgrims_buckler@1,0^2;virgils_laurel@1,2;infernal_gale@2,0;whetstone@2,1|thorn_of_the_dark_wood")]
         [TestCase(8u, "8:dead:1:5:0:21:4:3:pilgrims_staff@0,0;pilgrims_buckler@1,0;virgils_laurel@1,2;infernal_gale@2,0^2;infernal_gale@2,1|minos_tail")]

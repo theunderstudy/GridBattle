@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using System.Linq;
 using UnityEngine.UIElements;
 
 namespace GridBattle.UI
@@ -67,7 +68,7 @@ namespace GridBattle.UI
             e.schedule.Execute(() => e.ToggleInClassList(cls)).Every(periodMs);
     }
 
-    /// <summary>Tile colour: the item's first parent category (Physical, Elemental, Divine, Defensive).</summary>
+    /// <summary>Tile colour: the item's first colour family (Physical, Elemental, Divine for Holy/Demonic, Defensive).</summary>
     public enum Category { Physical, Elemental, Divine, Defensive }
 
     /// <summary>Placeholder visuals: a short glyph per item on a tile coloured by category. Swap for real art later.</summary>
@@ -75,15 +76,10 @@ namespace GridBattle.UI
     {
         public static Category CategoryOf(ItemDef d)
         {
-            var parents = TagRules.ParentsOf(d.Tags);
-            if (parents.Count == 0) return Category.Physical;
-            switch (parents[0])
-            {
-                case Tag.Elemental: return Category.Elemental;
-                case Tag.Divine: return Category.Divine;
-                case Tag.Defensive: return Category.Defensive;
-                default: return Category.Physical;
-            }
+            var families = (d.Tags ?? new Tag[0]).Select(TagRules.Family).ToList();
+            foreach (var c in new[] { Category.Physical, Category.Elemental, Category.Divine, Category.Defensive })
+                if (families.Contains(c.ToString())) return c;
+            return Category.Physical;
         }
 
         public static string CatClass(ItemDef d) => "cat-" + CategoryOf(d).ToString().ToLowerInvariant();
@@ -216,9 +212,9 @@ namespace GridBattle.UI
         {
             switch (a.Type)
             {
-                case ActionType.Damage: return a.Pierce ? $"Deal {a.Amount} damage that ignores Shield" : $"Deal {a.Amount} damage";
-                case ActionType.Shatter: return $"Shatter {a.Amount} enemy Shield";
-                case ActionType.Shield: return $"Gain {a.Amount} Shield";
+                case ActionType.Damage: return a.Pierce ? $"Deal {a.Amount} damage that ignores Block" : $"Deal {a.Amount} damage";
+                case ActionType.Shatter: return $"Shatter {a.Amount} enemy Block";
+                case ActionType.Shield: return $"Gain {a.Amount} Block";
                 case ActionType.Heal: return $"Heal {a.Amount}";
                 case ActionType.Cleanse: return "Remove all Burn and Poison";
                 case ActionType.Burn: return $"Apply {a.Amount} Burn";

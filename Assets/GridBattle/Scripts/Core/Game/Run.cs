@@ -200,7 +200,6 @@ namespace GridBattle
                 gold = setup.StartGold,
                 mods = new RunMods { postWinHeal = setup.PostWinHeal, goldPerWinBonus = setup.GoldPerWinBonus },
                 itemPool = setup.ItemPool?.ToList() ?? new List<string>(),
-                talentLevel = setup.TalentLevel,
             };
         }
 
@@ -267,46 +266,8 @@ namespace GridBattle
             Hp = run.hp,
             BaseMaxHp = run.baseMaxHp,
             Grid = run.board.grid,
-            Skills = Skills.ForBattle(run.SkillRanks()),
-            TalentLevel = run.talentLevel,
+            Synergies = true,
         };
-
-        // ---------------------------------------------------------------------------
-        // XP and the skill tree (resets every run)
-        // ---------------------------------------------------------------------------
-
-        /// <summary>XP for a win: 1 normal, 2 elite, 3 boss, plus skill bonuses.</summary>
-        public static int XpForWin(RunState run, EnemyTier tier) =>
-            (tier == EnemyTier.Boss ? 3 : tier == EnemyTier.Elite ? 2 : 1) + Skills.Value(run.SkillRanks(), SkillEffect.BonusXp);
-
-        /// <summary>Whether a node can be bought now: requirements owned, condition met (first tier only), not maxed, enough XP.</summary>
-        public static SkillTree.Failure CanBuySkill(RunState run, string id, DefLookup getDef)
-        {
-            if (IsOver(run)) return SkillTree.Failure.Unknown;
-            var node = Skills.Get(id);
-            if (node == null) return SkillTree.Failure.Unknown;
-            return SkillTree.CanBuy(node, run.SkillRanks(), run.xp, Skills.ConditionMet(node, run.board, getDef));
-        }
-
-        /// <summary>Buy the next tier of a node. More HP also raises current HP by the same amount.</summary>
-        public static (RunState run, SkillTree.Failure error) BuySkill(RunState run, string id, DefLookup getDef)
-        {
-            var err = CanBuySkill(run, id, getDef);
-            if (err != SkillTree.Failure.None) return (run, err);
-            var node = Skills.Get(id);
-            var ranks = run.SkillRanks();
-            int rank = SkillTree.Rank(ranks, id);
-            int cost = SkillTree.NextCost(node, ranks).Value;
-            int maxBefore = MaxHp(run, getDef);
-            var next = run.Clone();
-            next.xp -= cost;
-            var entry = next.skills.FirstOrDefault(s => s.id == id);
-            if (entry == null) next.skills.Add(new SkillRank { id = id, rank = rank + 1 });
-            else entry.rank = rank + 1;
-            int gained = MaxHp(next, getDef) - maxBefore;
-            if (gained > 0) next.hp += gained;
-            return (next, SkillTree.Failure.None);
-        }
 
         public static int MaxHp(RunState run, DefLookup getDef) => Battle.Preview(PlayerFighter(run), getDef).MaxHp;
 
@@ -435,14 +396,10 @@ namespace GridBattle
                 next.board.grid.items = next.board.grid.items.Where((p, i) => !used.Contains(i)).ToList();
             }
 
-            var ranks = run.SkillRanks();
             int max = result.Final[0].MaxHp;
-            double heal = run.mods.postWinHeal + Skills.Value(ranks, SkillEffect.HealBetweenFights) / 100.0;
+            double heal = run.mods.postWinHeal;
             next.hp = Math.Min(max, Math.Max(1, result.Final[0].Hp) + JsMath.Round(max * heal));
             next.gold += reward;
-            next.lastXp = XpForWin(run, def.Tier);
-            next.xp += next.lastXp;
-            next.xpEarned += next.lastXp;
 
             if (def.Tier == EnemyTier.Boss && run.act == Acts)
             {

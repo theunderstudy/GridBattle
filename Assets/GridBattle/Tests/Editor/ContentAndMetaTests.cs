@@ -275,8 +275,6 @@ namespace GridBattle.Tests
             Assert.IsEmpty(layout.bench.items);
             Assert.AreEqual((3, 3), (layout.grid.width, layout.grid.height));
             Assert.AreEqual((MetaData.BackpackWidth, MetaData.BackpackHeight), (layout.bench.width, layout.bench.height));
-            Assert.AreEqual(0, m.lifetimeXp);
-            Assert.AreEqual(1, Meta.CampLevel(m));
         }
 
         [Test]
@@ -310,7 +308,6 @@ namespace GridBattle.Tests
             var m = Meta.Migrate(UnityEngine.JsonUtility.FromJson<MetaState>(json));
             Assert.AreEqual(Meta.Version, m.version);
             Assert.AreEqual((4, 1, 2), (m.stats.runs, m.stats.wins, m.stats.bestAct));
-            Assert.AreEqual(0, m.lifetimeXp);
             var kit = Meta.Kit(m);
             Assert.IsTrue(kit.Any(p => p.defId == "pilgrims_buckler" && p.x == 0 && p.y == 0), "layout kept");
             Assert.IsTrue(kit.Any(p => p.defId == "pilgrims_staff" && p.x == 2 && p.y == 0));
@@ -318,7 +315,9 @@ namespace GridBattle.Tests
             CollectionAssert.AreEquivalent(Kit, Meta.Layout(m).grid.items.Concat(Meta.Layout(m).bench.items).Select(p => p.defId),
                 "crafted and unowned items are gone, the laurel is added");
             var saved = UnityEngine.JsonUtility.ToJson(m);
-            foreach (var gone in new[] { "materials", "gearNodes", "gearLevels", "gearUnlocks" }) StringAssert.DoesNotContain(gone, saved);
+            foreach (var gone in new[] { "materials", "gearNodes", "gearLevels", "gearUnlocks", "lifetimeXp" }) StringAssert.DoesNotContain(gone, saved);
+            var v4 = Meta.Migrate(UnityEngine.JsonUtility.FromJson<MetaState>("{\"version\":4,\"lifetimeXp\":30,\"stats\":{\"runs\":2,\"wins\":0,\"bestAct\":1}}"));
+            Assert.AreEqual((Meta.Version, 2), (v4.version, v4.stats.runs), "a Camp Level profile keeps its stats; its XP is dropped");
 
             Assert.IsNull(Meta.Migrate(new MetaState { version = 1 }), "too old to read");
             Assert.AreEqual("pilgrims_staff", Meta.Kit(Meta.Migrate(new MetaState { version = 2 })).First(p => p.x == 0 && p.y == 0).defId,
@@ -339,27 +338,19 @@ namespace GridBattle.Tests
         }
 
         [Test]
-        public void CampLevelComesFromLifetimeXpBankedOncePerRun()
+        public void FinishedRunsBankStatsOnceAndChangeNothingElse()
         {
-            Assert.AreEqual(new[] { 1, 1, 2, 2, 3, 3 }, new[] { 0, 14, 15, 39, 40, 999 }.Select(Talents.LevelFor).ToArray());
-            Assert.AreEqual(15, Talents.NextLevelXp(0));
-            Assert.IsNull(Talents.NextLevelXp(40));
-
             var run = Run.New(1);
             run.stats.fightsWon = 5;
-            run.xpEarned = 9;
-            run.xp = 2; // unspent XP doesn't matter: everything earned counts
             run.phase = RunPhase.Dead;
-            var (meta, settled) = Meta.SettleRun(Meta.New(), run);
-            Assert.AreEqual(9, meta.lifetimeXp);
+            var before = Meta.New();
+            var (meta, settled) = Meta.SettleRun(before, run);
             Assert.IsTrue(settled.settled);
             var (again, _) = Meta.SettleRun(meta, settled);
-            Assert.AreEqual(9, again.lifetimeXp, "banked once");
-            Assert.AreEqual(1, again.stats.runs);
-
-            again.lifetimeXp = 20;
-            Assert.AreEqual(2, Meta.RunSetup(again, Items.All).TalentLevel);
-            Assert.AreEqual(2, Run.New(3, Meta.RunSetup(again, Items.All)).talentLevel, "a run keeps the level it started with");
+            Assert.AreEqual(1, again.stats.runs, "banked once");
+            var setupA = Meta.RunSetup(before, Items.All);
+            var setupB = Meta.RunSetup(again, Items.All);
+            Assert.AreEqual((setupA.BaseMaxHp, setupA.StartGold, setupA.GridWidth), (setupB.BaseMaxHp, setupB.StartGold, setupB.GridWidth), "no meta progression");
         }
 
         [Test]

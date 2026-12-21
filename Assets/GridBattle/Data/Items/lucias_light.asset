@@ -16,7 +16,7 @@ MonoBehaviour:
   displayName: Lucia's Light
   width: 1
   height: 1
-  tags: 0b0000000c000000
+  tags: 0c000000
   rarity: 1
   cooldownMs: 5000
   price: 7
@@ -26,7 +26,7 @@ MonoBehaviour:
   shopCircle: -1
   usesPerBattle: 0
   consumable: 0
-  description: Heal 5. Haste adjacent Divine items for 1s.
+  description: Heal 5. Haste adjacent Holy items for 1s.
   effects:
   - trigger: 0
     action: 2
@@ -60,7 +60,7 @@ MonoBehaviour:
     pct: 0
     target: 4
     filterByTag: 1
-    targetTag: 11
+    targetTag: 12
     filterByTag2: 0
     targetTag2: 0
     requireAdjacent: 0

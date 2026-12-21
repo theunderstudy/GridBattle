@@ -352,7 +352,7 @@ namespace GridBattle.EditorTools
             void Line(string t) => s.Add(new Label(t) { style = { color = new Color(.75f, .75f, .75f) } });
             Line($"Cells used: {used}/{l.width * Rows}");
             Line($"Damage per cycle: {dmg}");
-            if (shield > 0) Line($"Shield: {shield}");
+            if (shield > 0) Line($"Block: {shield}");
             if (heal > 0) Line($"Heal: {heal}");
             foreach (var p in l.items.Where(p => p.item != null))
                 s.Add(new Label($"• {p.item.displayName} @ {p.x},{p.y}") { style = { color = new Color(.6f, .6f, .6f), fontSize = 10 } });
@@ -665,10 +665,11 @@ namespace GridBattle.EditorTools
         private static Color CategoryColor(ItemAsset it)
         {
             var tags = it.tags ?? new Tag[0];
-            if (TagRules.HasTag(tags, Tag.Defensive)) return new Color(.2f, .3f, .45f);
-            if (TagRules.HasTag(tags, Tag.Divine)) return new Color(.42f, .36f, .18f);
-            if (TagRules.HasTag(tags, Tag.Elemental)) return new Color(.18f, .35f, .42f);
-            if (TagRules.HasTag(tags, Tag.Physical)) return new Color(.45f, .2f, .2f);
+            var fam = tags.Select(TagRules.Family).ToList();
+            if (fam.Contains("Defensive")) return new Color(.2f, .3f, .45f);
+            if (fam.Contains("Divine")) return new Color(.42f, .36f, .18f);
+            if (fam.Contains("Elemental")) return new Color(.18f, .35f, .42f);
+            if (fam.Contains("Physical")) return new Color(.45f, .2f, .2f);
             return new Color(.34f, .24f, .45f);
         }
 

@@ -1382,32 +1382,36 @@ Label {
 .forge-btn.ready.glow { background-color: #5a4318; border-color: #ffe29a; }
 .forge-tab.ready { color: #f0c060; }
 
-/* Camp Level and loadout talents (design note 20). */
-.camp-bar { flex-direction: row; align-items: center; margin: 0 0 8px 0; }
-.camp-level { font-size: 13px; -unity-font-style: bold; color: var(--accent); margin-right: 8px; }
-.camp-xp-track { flex-grow: 1; height: 6px; border-radius: 3px; background-color: #2a2d36; margin-right: 8px; overflow: hidden; }
-.camp-xp-fill { height: 100%; background-color: var(--accent); }
-.camp-xp-text { font-size: 11px; }
-.summary-xp { color: var(--accent); margin: 6px 0; -unity-text-align: middle-center; }
-.talent-chart .section-head { flex-direction: column; align-items: flex-start; }
-.talent-row { flex-direction: row; margin-bottom: 6px; }
-.talent-col-head { flex-grow: 1; flex-basis: 0; font-size: 12px; -unity-font-style: bold; color: var(--accent); margin-right: 6px; }
-.talent-col-head.locked { color: var(--muted); }
-.talent-card { flex-grow: 1; flex-basis: 0; min-height: 64px; margin-right: 6px; padding: 6px 8px; border-radius: 8px; border-width: 1px; border-color: #3a3f4d; background-color: var(--panel-2); }
-.talent-card.empty { background-color: rgba(0,0,0,0); border-color: rgba(0,0,0,0); }
-.talent-card:hover { border-color: #6a6f80; }
-.talent-card.selected { border-color: var(--accent); }
-.talent-card.active { border-color: #4f9a5a; }
-.talent-card.locked { opacity: 0.4; }
-.talent-card-top { flex-direction: row; align-items: center; justify-content: space-between; }
-.talent-name { font-size: 12px; -unity-font-style: bold; }
-.talent-cond { font-size: 10px; margin-top: 2px; }
-.talent-effect { font-size: 11px; color: #f0d79a; margin-top: 2px; }
-.talent-after { font-size: 9px; margin-top: 2px; }
-.talent-card .csq-state { width: 7px; height: 7px; border-radius: 4px; background-color: #555b6a; }
-.talent-card.active .csq-state { background-color: var(--good); }
-.talent-card.inactive .csq-state { background-color: #e05a5a; }
-.talent-icon { background-color: #8a6a2a; }
-.char-skill-sq.talent { width: 27px; height: 27px; margin: 0 3px 3px 0; border-width: 1.5px; border-color: #c9a24a; background-color: #2c2618; border-radius: 14px; }
-.char-skill-sq.talent .csq-glyph { font-size: 10px; height: 14px; }
-.char-skill-sq.talent .csq-state { top: 1px; right: 1px; width: 6px; height: 6px; }
+/* Tag synergies (design note 23): the chart (camp and run overlay), character-panel squares and tag chips. */
+.modal.synergies { max-width: 1180px; width: 96%; height: 92%; padding: 14px; }
+.synergy-chart { flex-grow: 1; min-height: 0; border-color: #b8862f; border-width: 2px; padding: 12px; }
+.synergy-chart .section-head { flex-direction: row; align-items: center; flex-wrap: wrap; }
+.synergy-sub { flex-grow: 1; flex-shrink: 1; font-size: var(--font-small); margin-left: 10px; }
+.synergy-close { min-width: 90px; height: 34px; }
+.synergy-scroll { flex-grow: 1; min-height: 0; }
+.synergy-row { flex-direction: row; margin-bottom: 4px; flex-shrink: 0; }
+.synergy-head { margin-bottom: 6px; }
+.synergy-tag-head { width: 112px; flex-shrink: 0; font-size: 12px; -unity-font-style: bold; color: var(--muted); }
+.synergy-col-head { flex-grow: 1; flex-basis: 0; font-size: 13px; -unity-font-style: bold; color: var(--accent); -unity-text-align: middle-center; margin-right: 4px; }
+.synergy-tag { width: 112px; flex-shrink: 0; flex-direction: row; align-items: center; justify-content: space-between; padding: 4px 8px; margin-right: 4px; border-radius: 8px; opacity: 0.6; }
+.synergy-tag.has { opacity: 1; }
+.synergy-tag-name { font-size: 13px; -unity-font-style: bold; }
+.synergy-tag-count { font-size: 15px; -unity-font-style: bold; color: #fff; min-width: 22px; -unity-text-align: middle-right; }
+.fam-physical { background-color: var(--cat-physical); }
+.fam-elemental { background-color: var(--cat-elemental); }
+.fam-divine { background-color: var(--cat-divine); }
+.fam-defensive { background-color: var(--cat-defensive); }
+.synergy-card { flex-grow: 1; flex-basis: 0; min-height: 52px; margin-right: 4px; padding: 4px 6px; border-radius: 8px; border-width: 1px; border-color: #3a3f4d; background-color: var(--panel-2); justify-content: center; }
+.synergy-card.empty { background-color: rgba(0,0,0,0); border-color: rgba(0,0,0,0); }
+.synergy-card:hover { border-color: #6a6f80; }
+.synergy-card.off { opacity: 0.45; }
+.synergy-card.near { opacity: 0.8; }
+.synergy-card.active { border-color: var(--good); border-width: 2px; background-color: #23352a; }
+.synergy-card.selected { border-color: var(--accent); }
+.synergy-card.inert .synergy-text { color: var(--muted); -unity-font-style: italic; }
+.synergy-text { font-size: 11px; }
+.char-skill-sq.synergy { width: 36px; height: 36px; border-width: 1px; border-color: rgba(255,255,255,0.35); border-radius: 18px; }
+.char-skill-sq.synergy .csq-glyph { font-size: 11px; -unity-font-style: bold; color: #fff; }
+.char-skill-sq.synergy.inert { opacity: 0.5; }
+.synergy-icon { -unity-text-align: middle-center; color: #fff; font-size: 14px; }
+.tag-chip { color: #fff; }

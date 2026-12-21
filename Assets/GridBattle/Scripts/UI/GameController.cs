@@ -32,7 +32,7 @@ namespace GridBattle.UI
         private bool _inHub;
         private string _hubMsg = "";
         private Panels.HubSelection _hubSel = new Panels.HubSelection();
-        private bool _talentsOpen;
+        private bool _hubSynergiesOpen;
         private Button _benchSell;
         private ItemRef? _selected;
         private int _pathSel;
@@ -51,11 +51,11 @@ namespace GridBattle.UI
         private VisualElement _app, _overlay, _dragLayer;
         private VisualElement _boardScreen, _summaryScreen, _hubScreen;
         private Label _statHp, _statGold, _statAct, _statSize, _devMsg;
-        private Button _statXp;
+        private Button _statSyn;
         private VisualElement _path, _details;
-        /// <summary>The skill tree overlay is open, and which node it shows.</summary>
-        private bool _skillsOpen;
-        private string _skillSel;
+        /// <summary>The synergy chart overlay is open (during a run), and which synergy is selected in it.</summary>
+        private bool _synOpen;
+        private string _synSel;
         // Hover preview: the details panel showing a moused-over item, and the tile that put it there.
         private VisualElement _hoverTarget;
         private Tile _hoverTile;
@@ -214,10 +214,9 @@ namespace GridBattle.UI
             _statGold = Lbl("", "stat gold");
             _statAct = Lbl("", "stat");
             _statSize = Lbl("", "stat");
-            // XP / skill tree button: the way into the tree on phones, where the character panel is hidden.
-            _statXp = Btn("", "stat stat-xp", () => OpenSkills(null));
-            Ui.Breathe(_statXp);
-            _topbar = El("topbar", Lbl("Grid Battle", "brand"), El("stats", _statXp, _statHp, _statGold, _statAct, _statSize));
+            // Synergies button: the way into the chart on phones, where the character panel is hidden.
+            _statSyn = Btn("", "stat stat-xp", OpenSynergies);
+            _topbar = El("topbar", Lbl("Grid Battle", "brand"), El("stats", _statSyn, _statHp, _statGold, _statAct, _statSize));
             _app.Add(_topbar);
 
             var screens = El("screens");
@@ -251,9 +250,8 @@ namespace GridBattle.UI
             _details.userData = (Action)RenderDetails;
             Tile.Hovered = ShowHover;
             Tile.Unhovered = EndHover;
-            Panels.SkillHovered = ShowSkillHover;
-            Panels.SkillUnhovered = EndSkillHover;
-            Panels.TalentHovered = ShowTalentHover;
+            Panels.SynergyHovered = ShowSynergyHover;
+            Panels.SynergyUnhovered = EndSynergyHover;
             _devTools = BuildDevTools();
             _mapView = new MapView();
 
@@ -488,11 +486,10 @@ namespace GridBattle.UI
             UpdateBenchSell();
             _statAct.text = Run.IsOver(_run) ? "Run over" : $"{Run.StepLabel(_run)} · {_run.step + 1}/{Run.StepsPerAct}";
             _statSize.text = $"{_run.board.grid.width}×{_run.board.grid.height}";
-            bool ready = !_inHub && !Run.IsOver(_run) && SkillPanel.AnyAffordable(_run, GetDef);
-            Show(_statXp, !_inHub && !Run.IsOver(_run));
-            _statXp.text = ready ? $"★ {_run.xp} XP" : $"{_run.xp} XP";
-            _statXp.tooltip = ready ? "You can learn a skill" : "Skill tree";
-            _statXp.EnableInClassList("ready", ready);
+            Show(_statSyn, !_inHub && !Run.IsOver(_run));
+            int active = Synergies.Active(_run.board.grid, GetDef).Count;
+            _statSyn.text = $"★ {active} synergies";
+            _statSyn.tooltip = "Synergies";
         }
 
         /// <summary>Rebuild the UI from the current state.</summary>
@@ -503,20 +500,26 @@ namespace GridBattle.UI
             if (_inHub)
             {
                 Panels.HideOverlay(_overlay);
-                Panels.Hub(_hubScreen, _meta, _hubMsg, GetDef, _hubSel, _talentsOpen, new Panels.HubHandlers
+                Panels.TagCounts = null;
+                Panels.Hub(_hubScreen, _meta, _hubMsg, GetDef, _hubSel, _hubSynergiesOpen, new Panels.HubHandlers
                 {
-                    ToggleTalents = () => { _talentsOpen = !_talentsOpen; if (_hubSel.Talent != null) _hubSel = new Panels.HubSelection(); _hubMsg = ""; Render(); },
-                    SelectTalent = id => { _hubSel = new Panels.HubSelection { Talent = id }; _hubMsg = ""; Render(); },
+                    ToggleSynergies = () => { _hubSynergiesOpen = !_hubSynergiesOpen; if (_hubSel.Synergy != null) _hubSel = new Panels.HubSelection(); _hubMsg = ""; Render(); },
+                    SelectSynergy = id => { _hubSel = new Panels.HubSelection { Synergy = id }; _hubMsg = ""; Render(); },
                     StartAdventure = StartNewRun,
                     MakeBoard = MakeHubBoard,
                     ResetProgress = ResetProgress,
-                    DevXp = () =>
-                    {
-                        var m = _meta.Clone();
-                        m.lifetimeXp += 10;
-                        ApplyMeta(m);
-                    },
                 });
+                if (_hubSynergiesOpen)
+                {
+                    Show(_overlay, true);
+                    var modal = El("modal synergies");
+                    var chart = Panels.SynergyChart(Meta.Layout(_meta, GetDef).grid, GetDef, _hubSel.Synergy,
+                        id => { _hubSel = new Panels.HubSelection { Synergy = id }; Render(); },
+                        () => { _hubSynergiesOpen = false; Render(); });
+                    chart.Add(Lbl("Counted on your starting grid here, and on your current grid during a run.", "muted wrap forge-hint"));
+                    modal.Add(chart);
+                    _overlay.Add(modal);
+                }
                 ShowScreen(ScreenId.Hub);
                 return;
             }
@@ -529,6 +532,7 @@ namespace GridBattle.UI
             }
 
             ShowScreen(ScreenId.Board);
+            Panels.TagCounts = Synergies.Counts(_run.board.grid, GetDef);
             if (_selected.HasValue && Board.GetItem(_run.board, _selected.Value) == null) _selected = null;
             _board.Render(_run.board, _selected, _cell, Battle.Preview(Run.PlayerFighter(_run), GetDef));
             if (_growFrom.HasValue && !_inBattle)
@@ -536,7 +540,7 @@ namespace GridBattle.UI
                 AnimateGrowth(_growFrom.Value);
                 _growFrom = null;
             }
-            if (!_portrait) Panels.CharacterInfo(_charInfo, _run, GetDef, OpenSkills);
+            if (!_portrait) Panels.CharacterInfo(_charInfo, _run, GetDef, OpenSynergies);
             RenderDetails();
 
 
@@ -577,13 +581,14 @@ namespace GridBattle.UI
             if (_portrait) Show(_loot, looting);
 
             Panels.HideOverlay(_overlay);
-            if (_skillsOpen && !Run.IsOver(_run))
-                SkillPanel.Show(_overlay, _run, _skillSel, GetDef, new SkillPanel.Handlers
-                {
-                    Select = id => { _skillSel = id; Render(); },
-                    Buy = BuySkill,
-                    Close = () => { _skillsOpen = false; Render(); },
-                });
+            if (_synOpen && !Run.IsOver(_run))
+            {
+                Show(_overlay, true);
+                var modal = El("modal synergies");
+                modal.Add(Panels.SynergyChart(_run.board.grid, GetDef, _synSel, id => { _synSel = id; Render(); },
+                    () => { _synOpen = false; Render(); }));
+                _overlay.Add(modal);
+            }
             bool canGrow = Board.CanGrow(_run.board);
             _growLeft.SetEnabled(canGrow);
             _growRight.SetEnabled(canGrow);
@@ -601,33 +606,24 @@ namespace GridBattle.UI
             _hoverTile = t;
         }
 
-        /// <summary>Mousing over a learned skill square shows it in the details panel until the pointer leaves.</summary>
-        private void ShowSkillHover(SkillNodeDef n, int rank, string status)
+        /// <summary>Mousing over a synergy square shows it in the details panel until the pointer leaves.</summary>
+        private void ShowSynergyHover(SynergyStatus st)
         {
             if (_inBattle || _inHub || _details == null || !(_details.userData is Action)) return;
-            Panels.SkillDetails(_details, n, rank, status, status == null || status.StartsWith("Active"));
+            Panels.SynergyDetails(_details, st);
             _details.AddToClassList("hover-preview");
-            _skillHover = true;
+            _synHover = true;
         }
 
-        /// <summary>Mousing over a talent square in the character panel shows it until the pointer leaves.</summary>
-        private void ShowTalentHover(TalentStatus s)
+        private void EndSynergyHover()
         {
-            if (_inBattle || _inHub || _details == null || !(_details.userData is Action)) return;
-            Panels.TalentDetails(_details, s);
-            _details.AddToClassList("hover-preview");
-            _skillHover = true;
-        }
-
-        private void EndSkillHover()
-        {
-            if (!_skillHover) return;
-            _skillHover = false;
+            if (!_synHover) return;
+            _synHover = false;
             _details.RemoveFromClassList("hover-preview");
             if (_details.userData is Action restore) restore();
         }
 
-        private bool _skillHover;
+        private bool _synHover;
 
         private void EndHover(Tile t)
         {
@@ -639,20 +635,10 @@ namespace GridBattle.UI
             if (target.userData is Action restore) restore();
         }
 
-        private void OpenSkills(string selected)
+        private void OpenSynergies()
         {
             if (_inBattle || _run == null || Run.IsOver(_run)) return;
-            _skillsOpen = true;
-            if (selected != null) _skillSel = selected;
-            SkillPanel.ResetView(selected);
-            Render();
-        }
-
-        private void BuySkill(string id)
-        {
-            var (next, err) = Run.BuySkill(_run, id, GetDef);
-            if (err == SkillTree.Failure.None) Commit(next);
-            _skillSel = id;
+            _synOpen = true;
             Render();
         }
 
@@ -785,7 +771,7 @@ namespace GridBattle.UI
             SaveMeta();
             ClearRun();
             _hubSel = new Panels.HubSelection();
-            _talentsOpen = false;
+            _hubSynergiesOpen = false;
             _hubMsg = "Progress reset.";
             Render();
         }
@@ -825,7 +811,7 @@ namespace GridBattle.UI
             Commit(r.Run);
             Panels.HideOverlay(_overlay);
             _inBattle = true;
-            _skillsOpen = false;
+            _synOpen = false;
             ShowScreen(ScreenId.Battle);
             int widthBefore = _run.board.grid.width - (r.Grew ? 1 : 0);
             _battle.Play(r.Result, new[] { r.Player, r.Enemy }, _battleCell, () =>
@@ -856,11 +842,11 @@ namespace GridBattle.UI
         {
             _inHub = true;
             _hubMsg = "";
-            // Camp opens fresh after a run: nothing in the details panel, talents closed.
+            // Camp opens fresh after a run: nothing in the details panel, synergies closed.
             _hubSel = new Panels.HubSelection();
-            _talentsOpen = false;
-            _skillsOpen = false;
-            _skillSel = null;
+            _hubSynergiesOpen = false;
+            _synOpen = false;
+            _synSel = null;
             ClearRun();
             Render();
         }

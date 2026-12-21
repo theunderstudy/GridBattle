@@ -25,28 +25,31 @@ namespace GridBattle.Tests
         // ---------------- tags ----------------
 
         [Test]
-        public void SubTagsImplyTheirParentCategory()
+        public void ItemsHaveOnlyTheTagsTheyList()
         {
-            Assert.IsTrue(Items.Get("virgils_laurel").HasTag(Tag.Divine), "Holy is Divine");
-            Assert.IsTrue(Items.Get("centurion_helm").HasTag(Tag.Defensive), "Armour is Defensive");
-            Assert.IsTrue(Items.Get("hunters_bow").HasTag(Tag.Physical));
-            Assert.IsFalse(Items.Get("hunters_bow").HasTag(Tag.Slashing), "a sub-tag doesn't imply its siblings");
-            Assert.IsFalse(Items.Get("virgils_laurel").HasTag(Tag.Holy) && Items.Get("virgils_laurel").HasTag(Tag.Pure));
-            CollectionAssert.AreEqual(new[] { Tag.Physical, Tag.Elemental }, TagRules.ParentsOf(Items.Get("sulphurous_sledge").Tags), "canonical order");
-            CollectionAssert.AreEqual(new[] { Tag.Physical, Tag.Divine }, TagRules.ParentsOf(Items.Get("pilgrims_staff").Tags));
+            Assert.IsTrue(Items.Get("virgils_laurel").HasTag(Tag.Holy));
+            Assert.IsFalse(Items.Get("sparking_dagger").HasTag(Tag.Elemental), "Lightning doesn't imply Elemental");
+            Assert.IsTrue(Items.Get("hunters_bow").HasTag(Tag.Physical), "listed");
+            Assert.IsFalse(Items.Get("hunters_bow").HasTag(Tag.Slashing));
+            CollectionAssert.AreEqual(new[] { Tag.Holy }, Items.Get("light_of_the_noble_castle").Tags, "Pure items became Holy");
+            CollectionAssert.AreEqual(new[] { Tag.Blunt }, Items.Get("pilgrims_staff").Tags, "Divine removed");
             Assert.IsTrue(Items.Get("legion_gladius").DealsDamage);
             Assert.IsFalse(Items.Get("whetstone").DealsDamage, "a passive isn't a weapon");
             Assert.IsFalse(Items.Get("mire_caked_mail").DealsDamage, "poison isn't damage");
         }
 
         [Test]
-        public void EveryItemCarriesAtLeastOneCategoryTag()
+        public void EveryItemHasAtLeastOneTagAndOnlyChartTags()
         {
-            foreach (var d in Items.All) Assert.IsNotEmpty(TagRules.ParentsOf(d.Tags), d.Id);
+            foreach (var d in Items.All)
+            {
+                Assert.IsNotEmpty(d.Tags, d.Id);
+                foreach (var t in d.Tags) Assert.IsTrue(TagRules.IsValid(t), d.Id + " " + t);
+            }
         }
 
         [Test]
-        public void PilgrimsStaffCountsAHolyLaurelAsDivine()
+        public void PilgrimsStaffCountsAHolyLaurel()
         {
             Assert.AreEqual(10, Damage(Fight(Fighter("A", 100, ("pilgrims_staff", 0, 0), ("virgils_laurel", 1, 0)), Dummy()), 1)[0].Amount);
             Assert.AreEqual(7, Damage(Fight(Fighter("A", 100, ("pilgrims_staff", 0, 0)), Dummy()), 1)[0].Amount);

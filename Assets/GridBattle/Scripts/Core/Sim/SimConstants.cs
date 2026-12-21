@@ -10,8 +10,8 @@ namespace GridBattle
         public const int PoisonIntervalMs = 1000;
         /// <summary>Bleed ticks like poison (stack count every interval, ignores shield), but only every 3 seconds.</summary>
         public const int BleedIntervalMs = 3000;
-        /// <summary>Each heal removes this fraction of the healed fighter's Bleed (rounded up).</summary>
-        public const double BleedHealReduction = 0.15;
+        /// <summary>With Elemental 2 / 4, each heal removes this fraction of your Bleed / Poison (rounded up).</summary>
+        public const double HealDotReduction = 0.15;
         /// <summary>Burn damage counts this many times over against shield.</summary>
         public const int BurnShieldMultiplier = 2;
         /// <summary>An item takes at most one charge every this many ms; extra charges wait in a queue.</summary>

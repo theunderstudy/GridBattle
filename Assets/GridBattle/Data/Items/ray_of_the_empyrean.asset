@@ -16,7 +16,7 @@ MonoBehaviour:
   displayName: Ray of the Empyrean
   width: 1
   height: 2
-  tags: 0b0000000e000000
+  tags: 0c000000
   rarity: 3
   cooldownMs: 4000
   price: 14
@@ -26,7 +26,7 @@ MonoBehaviour:
   shopCircle: -1
   usesPerBattle: 0
   consumable: 0
-  description: Deal 10 damage that ignores Shield. +5 damage if adjacent to a Divine
+  description: Deal 10 damage that ignores Block. +5 damage if adjacent to a Holy
     item.
   effects:
   - trigger: 0
@@ -65,7 +65,7 @@ MonoBehaviour:
     filterByTag2: 0
     targetTag2: 0
     requireAdjacent: 1
-    adjacentTag: 11
+    adjacentTag: 12
     excludeByTag: 0
     excludeTag: 0
     filterTrigger: 0

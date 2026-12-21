@@ -16,7 +16,7 @@ MonoBehaviour:
   displayName: Medusa's Gaze
   width: 2
   height: 2
-  tags: 0b0000000d00000007000000
+  tags: 0d00000007000000
   rarity: 2
   cooldownMs: 8000
   price: 10

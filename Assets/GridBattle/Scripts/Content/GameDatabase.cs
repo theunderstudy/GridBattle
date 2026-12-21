@@ -15,7 +15,6 @@ namespace GridBattle.Content
 
         public List<ItemAsset> items = new List<ItemAsset>();
         public List<EnemyAsset> enemies = new List<EnemyAsset>();
-        [Tooltip("The skill tree players spend XP on during a run.")] public SkillTreeAsset skillTree;
         [Tooltip("The player's drop table: general loot and merchant stock by circle.")] public DropTableAsset dropTable;
 
         public static GameDatabase Load() => Resources.Load<GameDatabase>(ResourcePath);
@@ -25,7 +24,6 @@ namespace GridBattle.Content
         {
             Items.Load(items.Where(i => i != null).Select(i => i.ToDef()));
             Enemies.Load(enemies.Where(e => e != null).Select(e => e.ToDef()));
-            if (skillTree != null) Skills.Load(skillTree.ToDefs());
             if (dropTable != null) DropTables.Load(dropTable.ToDefs());
         }
 

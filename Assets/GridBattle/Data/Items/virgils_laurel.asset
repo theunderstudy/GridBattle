@@ -16,7 +16,7 @@ MonoBehaviour:
   displayName: Virgil's Laurel
   width: 1
   height: 1
-  tags: 0b0000000c000000
+  tags: 0c000000
   rarity: 0
   cooldownMs: 6000
   price: 3

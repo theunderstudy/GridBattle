@@ -93,5 +93,4 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 5b7445ff8c51ca144ab89c954df9ce7d, type: 2}
   - {fileID: 11400000, guid: fb348aaaab0d4624cb50c6489cfc4a75, type: 2}
   - {fileID: 11400000, guid: 8c2ea8e14e13ca3469676e5d146867a4, type: 2}
-  skillTree: {fileID: 11400000, guid: e52423fc09fcd7549bf47160094fa56f, type: 2}
   dropTable: {fileID: 11400000, guid: fe328b5147355bf409e1c56bd26fd5cd, type: 2}

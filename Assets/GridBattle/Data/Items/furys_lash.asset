@@ -16,7 +16,7 @@ MonoBehaviour:
   displayName: Fury's Lash
   width: 1
   height: 3
-  tags: 0b0000000d0000000000000003000000
+  tags: 0d0000000000000003000000
   rarity: 2
   cooldownMs: 4000
   price: 9

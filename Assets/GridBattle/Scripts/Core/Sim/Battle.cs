@@ -21,12 +21,14 @@ namespace GridBattle
         /// <summary>Bonus damage that drops by 1 each time this item fires (Scabbard).</summary>
         public int FadingBonus;
         public int CritPct;
-        /// <summary>+ flat shield on this item's shield actions (skills).</summary>
+        /// <summary>+ flat block on this item's block actions.</summary>
         public int BonusShield;
-        /// <summary>+ % on this item's shield actions (skills).</summary>
+        /// <summary>+ % on this item's block actions.</summary>
         public int ShieldPct;
-        /// <summary>+ % on this item's damage actions (skills).</summary>
+        /// <summary>+ % on this item's damage actions.</summary>
         public int DamagePct;
+        /// <summary>+ Burn on this item's Burn actions (Fire synergy).</summary>
+        public int BonusBurn;
         /// <summary>Charges waiting to be applied, one every <see cref="SimConstants.ChargeIntervalMs"/>: (ms, source uid).</summary>
         public readonly Queue<(int ms, int source)> ChargeQueue = new Queue<(int, int)>();
         public int NextChargeAt;
@@ -44,7 +46,8 @@ namespace GridBattle
         public int Hp, MaxHp, Shield, Burn, Poison, Bleed;
         public List<ItemState> Items; // sorted left→right, top→bottom
         public int StartShield;
-        public FighterSkills Skills = new FighterSkills();
+        /// <summary>Tag synergies for this battle (empty for enemies).</summary>
+        public SynergyMods Syn = new SynergyMods();
     }
 
     public sealed class BattleOptions
@@ -78,10 +81,8 @@ namespace GridBattle
             foreach (var f in Fighters) ApplyPassives(f);
             ApplyBuffs(Fighters[0], a.Buffs);
             ApplyBuffs(Fighters[1], b.Buffs);
-            ApplySkills(Fighters[0], a.Skills);
-            ApplySkills(Fighters[1], b.Skills);
-            ApplyTalents(Fighters[0], Talents.ForBattle(a.Grid, a.TalentLevel, opts.GetDef));
-            ApplyTalents(Fighters[1], Talents.ForBattle(b.Grid, b.TalentLevel, opts.GetDef));
+            if (a.Synergies) ApplySynergies(Fighters[0], Synergies.ForBattle(a.Grid, opts.GetDef));
+            if (b.Synergies) ApplySynergies(Fighters[1], Synergies.ForBattle(b.Grid, opts.GetDef));
             foreach (var f in Fighters) f.Hp = Math.Min(f.Hp, f.MaxHp);
             if (a.StartFull) Fighters[0].Hp = Fighters[0].MaxHp;
             if (b.StartFull) Fighters[1].Hp = Fighters[1].MaxHp;
@@ -125,74 +126,25 @@ namespace GridBattle
             f.StartShield = buffs.startShield;
         }
 
-        private static void ApplySkills(FighterState f, FighterSkills s)
+        /// <summary>Tag synergies that change items before the fight (the rest act during it).</summary>
+        private static void ApplySynergies(FighterState f, SynergyMods m)
         {
-            if (s == null) return;
-            f.Skills = s;
-            f.MaxHp += s.MaxHp;
-            int naturals = f.Items.Count(i => i.Def.HasTag(Tag.Nature));
-            var blades = f.Items.Where(i => i.Def.DealsDamage && i.Def.HasTag(Tag.Slashing)).ToList();
-            var bows = f.Items.Where(i => i.Def.HasTag(Tag.Ranged) && i.Def.DealsDamage).ToList();
+            f.Syn = m;
+            f.StartShield += m.BlockPerShield * f.Items.Count(i => i.Def.HasTag(Tag.Shield));
             foreach (var i in f.Items)
             {
-                bool weapon = i.Def.DealsDamage, blade = weapon && i.Def.HasTag(Tag.Slashing), shield = i.Def.HasTag(Tag.Shield);
-                // Bonus Shield Gain and Shield Wall work on Shield and Armour items (any Defensive item).
-                bool guard = i.Def.HasTag(Tag.Defensive);
-                if (guard) i.BonusShield += s.ShieldGain;
-                if (guard && s.ShieldWallPct > 0 && i.Adjacent.Any(o => o.Def.HasTag(Tag.Defensive))) i.ShieldPct += s.ShieldWallPct;
-                if (weapon && i.Def.HasTag(Tag.Nature)) i.BonusDamage += s.NaturalDamage;
-                if (blade) i.BonusDamage += s.BladeDamage;
-                if (blade) i.CritPct += s.BladeCritPct;
-                if (weapon) i.BonusDamage += s.OverrunPerNatural * naturals;
-                if (shield && s.ShieldChargeMs > 0)
-                    i.ExtraOnFire.Add(new Effect { Trigger = Trigger.OnFire, Action = GameAction.Charge(s.ShieldChargeMs), Target = Target.Adjacent, OnlyWeapons = true });
-                if (blade && s.SerratedBleed > 0)
-                    i.ExtraOnFire.Add(new Effect { Trigger = Trigger.OnFire, Action = GameAction.Bleed(s.SerratedBleed), Target = Target.Enemy });
-                if (blade && s.DancingBladesMs > 0)
-                    i.ExtraOnFire.Add(new Effect { Trigger = Trigger.OnFire, Action = GameAction.Haste(s.DancingBladesMs), Target = Target.Adjacent, TargetTag = Tag.Slashing, OnlyWeapons = true });
-                if (weapon && i.Def.HasTag(Tag.Ranged))
-                {
-                    i.SpeedPct += s.RangedSpeedPct;
-                    i.CritPct += s.RangedCritPct;
-                    i.BonusDamage += s.RangedDamage;
-                    if (s.VolleyChargeMs > 0)
-                        i.ExtraOnFire.Add(new Effect { Trigger = Trigger.OnFire, Action = GameAction.Charge(s.VolleyChargeMs), Target = Target.Adjacent, TargetTag = Tag.Ranged });
-                    if (s.CoveringFireShield > 0)
-                        i.ExtraOnFire.Add(new Effect { Trigger = Trigger.OnFire, Action = GameAction.Shield(s.CoveringFireShield), Target = Target.Self });
-                }
-            }
-            if (blades.Count == 1) blades[0].DamagePct += s.DuelistPct;
-            if (bows.Count == 1) bows[0].SpeedPct += s.SteadyAimPct;
-        }
-
-        /// <summary>Loadout talents (camp level + grid), summed into per-item bonuses.</summary>
-        private static void ApplyTalents(FighterState f, TalentMods m)
-        {
-            if (!m.Any) return;
-            foreach (var i in f.Items)
-            {
-                if (i.Def.HasTag(Tag.Shield))
-                {
-                    i.BonusShield += m.ShieldBonus;
-                    if (m.ShieldBash > 0)
-                        i.ExtraOnFire.Add(new Effect { Trigger = Trigger.OnFire, Action = GameAction.Damage(m.ShieldBash), Target = Target.Enemy });
-                }
-                if (i.Def.DealsDamage)
-                {
-                    i.BonusDamage += m.WeaponDamage;
-                    if (i.Def.HasTag(Tag.Slashing))
-                    {
-                        i.BonusDamage += m.BladeDamage;
-                        if (m.BladeBleed > 0)
-                            i.ExtraOnFire.Add(new Effect { Trigger = Trigger.OnFire, Action = GameAction.Bleed(m.BladeBleed), Target = Target.Enemy });
-                    }
-                }
+                var d = i.Def;
+                if (d.HasTag(Tag.Lightning)) i.SpeedPct += m.LightningSpeedPct;
+                i.SpeedPct += m.AllSpeedPct;
+                if (d.HasTag(Tag.Fire)) i.BonusBurn += m.FireBurn;
+                if (Synergies.IsPhysicalHit(d)) i.CritPct += m.PhysicalCritPct;
+                if (d.DealsDamage && d.HasTag(Tag.Ranged)) i.CritPct += m.RangedCritPct;
+                if (d.DealsDamage && d.HasTag(Tag.Slashing) && m.SlashingBleed > 0)
+                    i.ExtraOnFire.Add(new Effect { Trigger = Trigger.OnFire, Action = GameAction.Bleed(m.SlashingBleed), Target = Target.Enemy });
             }
         }
 
-        /// <summary>Martial Law only works while the grid has no Nature or Elemental items.</summary>
-        private static bool MartialLawActive(FighterState f) =>
-            f.Skills.MartialLawMs > 0 && !f.Items.Any(i => i.Def.HasTag(Tag.Elemental));
+        private static bool PhysicalWeapon(ItemDef d) => d.DealsDamage && Synergies.IsPhysicalHit(d);
 
         private static Target DefaultTarget(GameAction a)
         {
@@ -414,6 +366,7 @@ namespace GridBattle
             item.Progress = 0;
             if (item.UsesLeft > 0) item.UsesLeft -= 1;
             FireOnce(item);
+            if (Fighters[item.Side].Syn.PhysicalTwice && PhysicalWeapon(item.Def)) FireOnce(item);
         }
 
         private void FireOnce(ItemState item)
@@ -435,24 +388,65 @@ namespace GridBattle
                 foreach (var e in foe.Def.Effects)
                     if (e.Trigger == Trigger.OnEnemyFire) Resolve(e, foe, item);
             var owner = Fighters[item.Side];
-            if (!item.Def.DealsDamage && MartialLawActive(owner))
-            {
-                var weapon = _rng.Pick(owner.Items.Where(i => i.Cooldown > 0 && i.Def.DealsDamage).ToList());
-                if (weapon != null) ApplyItemAction(GameAction.Charge(owner.Skills.MartialLawMs), weapon, item);
-            }
+            var foeSide = Fighters[1 - item.Side];
+            // Nature 4: a weapon firing against you poisons its owner.
+            if (item.Def.DealsDamage && foeSide.Syn.NaturePoison > 0)
+                AddDot(owner, ActionType.Poison, foeSide.Syn.NaturePoison, 0);
+            if (Synergies.IsMelee(item.Def) && owner.Syn.MeleeBlock > 0) GainBlock(owner, owner.Syn.MeleeBlock, item.Uid);
         }
 
         /// <summary>An item triggered: friendly items watching for its tags (OnAllyTrigger) react. Not recursive.</summary>
         private void Triggered(ItemState item)
         {
-            foreach (var o in Fighters[item.Side].Items)
+            var owner = Fighters[item.Side];
+            foreach (var o in owner.Items)
             {
                 if (o == item) continue;
                 foreach (var e in o.Def.Effects)
                     if (e.Trigger == Trigger.OnAllyTrigger &&
-                        ((e.TriggerTag.HasValue && item.Def.HasTag(e.TriggerTag.Value)) || (e.TriggerTag2.HasValue && item.Def.HasTag(e.TriggerTag2.Value))))
+                        ((e.TriggerTag.HasValue && TriggersAs(owner, item, e.TriggerTag.Value)) || (e.TriggerTag2.HasValue && TriggersAs(owner, item, e.TriggerTag2.Value))))
                         Resolve(e, o);
             }
+            var m = owner.Syn;
+            if (m.NatureHeal > 0 && item.Def.HasTag(Tag.Nature)) Heal(owner, m.NatureHeal, item.Uid);
+            if (m.HolyFreezeMs > 0 && item.Def.HasTag(Tag.Holy)) FreezeRandomEnemy(owner, m.HolyFreezeMs, item);
+            // Sulphur 5: adjacent Demonic weapons fire too (not chained further).
+            if (m.SulphurTriggersDemonic && item.Def.HasTag(Tag.Sulphur) && !_sulphurChain)
+            {
+                _sulphurChain = true;
+                foreach (var adj in item.Adjacent.Where(a => a.Def.DealsDamage && a.Def.HasTag(Tag.Demonic)).ToList()) FireOnce(adj);
+                _sulphurChain = false;
+            }
+        }
+
+        private bool _sulphurChain;
+
+        /// <summary>Does this item count as having the tag for triggers? Defensive 6 makes Shield and Armour items count as both.</summary>
+        private static bool TriggersAs(FighterState owner, ItemState item, Tag tag)
+        {
+            if (item.Def.HasTag(tag)) return true;
+            return owner.Syn.ShieldArmourShared && (tag == Tag.Shield || tag == Tag.Armour) &&
+                   (item.Def.HasTag(Tag.Shield) || item.Def.HasTag(Tag.Armour));
+        }
+
+        private void FreezeRandomEnemy(FighterState owner, int ms, ItemState src)
+        {
+            var pick = _rng.Pick(Fighters[1 - owner.Side].Items.Where(i => i.Cooldown > 0).ToList());
+            if (pick != null) ApplyItemAction(GameAction.Freeze(ms), pick, src, owner.Side);
+        }
+
+        private void GainBlock(FighterState f, int amount, int sourceUid)
+        {
+            f.Shield += amount;
+            Events.Add(new SimEvent { T = T, Type = SimEventType.Shield, Side = f.Side, Amount = amount, SourceUid = sourceUid });
+        }
+
+        private void AddDot(FighterState who, ActionType type, int amount, int sourceUid)
+        {
+            if (amount <= 0) return;
+            bool poison = type == ActionType.Poison, bleed = type == ActionType.Bleed;
+            if (bleed) who.Bleed += amount; else if (poison) who.Poison += amount; else who.Burn += amount;
+            Events.Add(new SimEvent { T = T, Type = SimEventType.DotApplied, Side = who.Side, DotIsPoison = poison, DotIsBleed = bleed, Amount = amount, SourceUid = sourceUid });
         }
 
         private void Resolve(Effect e, ItemState src, ItemState ctx = null)
@@ -476,18 +470,32 @@ namespace GridBattle
             {
                 case ActionType.Damage:
                 {
+                    var m = owner.Syn;
+                    var d = src.Def;
+                    bool physical = Synergies.IsPhysicalHit(d);
                     int amount = a.Amount + src.BonusDamage + src.FadingBonus;
-                    if (owner.Skills.CallOfTheWild && src.Def.HasTag(Tag.Nature) && src.Def.DealsDamage && who == enemy) amount += enemy.Bleed;
+                    if (who == enemy)
+                    {
+                        if (m.BluntPerSlow && d.DealsDamage && d.HasTag(Tag.Blunt)) amount += enemy.Items.Sum(i => i.SlowMs) / 1000;
+                        if (m.PhysicalPerBleed && d.DealsDamage && physical) amount += enemy.Bleed / 2;
+                    }
                     if (src.DamagePct != 0) amount = JsMath.Round(amount * (100 + src.DamagePct) / 100.0);
+                    if (m.DemonicDouble && d.HasTag(Tag.Demonic)) amount *= 2;
                     bool crit = src.CritPct > 0 && _rng.Chance(src.CritPct);
-                    bool rangedCrit = crit && src.Def.HasTag(Tag.Ranged) && src.Def.DealsDamage;
-                    if (crit) amount *= rangedCrit && owner.Skills.Deadeye ? 3 : 2;
-                    bool thorns = who == enemy && who.Skills.Thorns > 0 && who.Shield > 0;
-                    DealDamage(who, amount, DamageKind.Hit, a.Pierce, crit, src.Uid);
-                    if (thorns) DealDamage(owner, who.Skills.Thorns, DamageKind.Thorns, false, false);
-                    // Pinning Shot: a Ranged crit slows a random enemy item.
-                    if (rangedCrit && who == enemy && owner.Skills.PinningSlowMs > 0)
-                        Resolve(new Effect { Trigger = Trigger.OnFire, Action = GameAction.Slow(owner.Skills.PinningSlowMs), Target = Target.EnemyRandomItem }, src);
+                    if (crit) amount *= 2;
+                    // Armour 2 / 4: flat reduction on Physical and Elemental hits (once, the larger).
+                    int reduce = Math.Max(physical ? who.Syn.PhysicalReduction : 0, Synergies.IsElementalHit(d) ? who.Syn.ElementalReduction : 0);
+                    amount = Math.Max(0, amount - reduce);
+                    int pierced = a.Pierce ? amount
+                        : (m.PhysicalHalfPierce && physical) || (m.PiercingHalfPierce && d.HasTag(Tag.Piercing)) ? amount / 2 : 0;
+                    int blocked = DealDamage(who, amount, DamageKind.Hit, false, crit, src.Uid, pierced);
+                    // Shield 4: what your Block stopped goes back to the attacker.
+                    if (who == enemy && blocked > 0 && enemy.Syn.ReflectBlocked) DealDamage(owner, blocked, DamageKind.Thorns, false, false);
+                    if (crit && physical && who == enemy && m.PhysicalCritSlowMs > 0)
+                    {
+                        var pick = _rng.Pick(enemy.Items.Where(i => i.Cooldown > 0).ToList());
+                        if (pick != null) ApplyItemAction(GameAction.Slow(m.PhysicalCritSlowMs), pick, src);
+                    }
                     break;
                 }
                 case ActionType.Shatter:
@@ -501,8 +509,7 @@ namespace GridBattle
                 {
                     int amount = a.Amount + src.BonusShield;
                     if (src.ShieldPct != 0) amount = JsMath.Round(amount * (100 + src.ShieldPct) / 100.0);
-                    who.Shield += amount;
-                    Events.Add(new SimEvent { T = T, Type = SimEventType.Shield, Side = who.Side, Amount = amount, SourceUid = src.Uid });
+                    GainBlock(who, amount, src.Uid);
                     break;
                 }
                 case ActionType.Heal:
@@ -522,44 +529,57 @@ namespace GridBattle
                 case ActionType.Burn:
                 case ActionType.Poison:
                 {
-                    bool poison = a.Type == ActionType.Poison;
-                    if (poison) who.Poison += a.Amount; else who.Burn += a.Amount;
-                    Events.Add(new SimEvent { T = T, Type = SimEventType.DotApplied, Side = who.Side, DotIsPoison = poison, Amount = a.Amount, SourceUid = src.Uid });
+                    int amount = a.Amount + (a.Type == ActionType.Burn ? src.BonusBurn : 0);
+                    // Elemental 6: Burn and Poison are applied twice.
+                    if (owner.Syn.ElementalTwice) amount *= 2;
+                    AddDot(who, a.Type, amount, src.Uid);
                     break;
                 }
                 case ActionType.Bleed:
-                    who.Bleed += a.Amount;
-                    Events.Add(new SimEvent { T = T, Type = SimEventType.DotApplied, Side = who.Side, DotIsBleed = true, Amount = a.Amount, SourceUid = src.Uid });
+                    AddDot(who, ActionType.Bleed, a.Amount, src.Uid);
                     break;
             }
         }
 
-        private void ApplyItemAction(GameAction a, ItemState t, ItemState src)
+        /// <param name="src">The item that caused it; null for a synergy with no item behind it.</param>
+        /// <param name="bySide">Who applied it; -1 = src's side.</param>
+        private void ApplyItemAction(GameAction a, ItemState t, ItemState src, int bySide = -1)
         {
             if (t.Cooldown <= 0) return;
+            var by = Fighters[bySide >= 0 ? bySide : src.Side];
+            int ms = a.Ms, srcUid = src?.Uid ?? 0;
+            // Elemental 6: your Slow and Freeze on enemy items are applied twice (double length).
+            if (by.Syn.ElementalTwice && by.Side != t.Side && (a.Type == ActionType.Slow || a.Type == ActionType.Freeze)) ms *= 2;
+            // Fire 2: Freeze on your own items lasts half as long.
+            if (a.Type == ActionType.Freeze && Fighters[t.Side].Syn.HalfFreeze) ms /= 2;
             ItemStatus status;
             switch (a.Type)
             {
-                case ActionType.Haste: t.HasteMs += a.Ms; status = ItemStatus.Haste; break;
-                case ActionType.Slow: t.SlowMs += a.Ms; status = ItemStatus.Slow; break;
+                case ActionType.Haste: t.HasteMs += ms; status = ItemStatus.Haste; break;
+                case ActionType.Slow: t.SlowMs += ms; status = ItemStatus.Slow; break;
                 case ActionType.Freeze:
                     // Freeze doesn't stack duration, to avoid permanent lockdown.
-                    t.FreezeMs = Math.Max(t.FreezeMs, a.Ms);
+                    t.FreezeMs = Math.Max(t.FreezeMs, ms);
                     status = ItemStatus.Freeze;
+                    // Ice 2: freezing an enemy item gives you Block.
+                    if (by.Side != t.Side && by.Syn.IceFreezeBlock > 0) GainBlock(by, by.Syn.IceFreezeBlock, srcUid);
                     break;
                 case ActionType.Charge:
                     // Applied in the charge phase, at most one every ChargeIntervalMs.
-                    t.ChargeQueue.Enqueue((a.Ms, src.Uid));
+                    t.ChargeQueue.Enqueue((a.Ms, srcUid));
                     return;
                 default:
                     return;
             }
-            Events.Add(new SimEvent { T = T, Type = SimEventType.ItemStatus, Side = t.Side, Uid = t.Uid, Status = status, Ms = a.Ms, SourceUid = src.Uid });
+            Events.Add(new SimEvent { T = T, Type = SimEventType.ItemStatus, Side = t.Side, Uid = t.Uid, Status = status, Ms = ms, SourceUid = srcUid });
         }
 
-        private void DealDamage(FighterState f, int amount, DamageKind kind, bool ignoreShield, bool crit, int sourceUid = 0)
+        /// <param name="pierced">Part of the amount that skips Block (the rest can be blocked).</param>
+        /// <returns>How much Block stopped.</returns>
+        private int DealDamage(FighterState f, int amount, DamageKind kind, bool ignoreShield, bool crit, int sourceUid = 0, int pierced = 0)
         {
-            int blocked = ignoreShield ? 0 : Math.Min(f.Shield, amount);
+            int before = f.Shield;
+            int blocked = ignoreShield ? 0 : Math.Min(f.Shield, amount - Math.Min(amount, pierced));
             int shieldLost = blocked;
             if (kind == DamageKind.Burn && !ignoreShield)
             {
@@ -570,7 +590,10 @@ namespace GridBattle
             f.Shield -= shieldLost;
             f.Hp -= amount - blocked;
             Events.Add(new SimEvent { T = T, Type = SimEventType.Damage, Side = f.Side, Kind = kind, Amount = amount, Blocked = blocked, Crit = crit, SourceUid = sourceUid });
+            // Ice 4: your Block breaking freezes a random enemy item.
+            if (before > 0 && f.Shield == 0 && f.Syn.IceBreakFreezeMs > 0) FreezeRandomEnemy(f, f.Syn.IceBreakFreezeMs, null);
             CheckLowHp(f);
+            return blocked;
         }
 
         private void Heal(FighterState f, int amount, int sourceUid)
@@ -578,12 +601,15 @@ namespace GridBattle
             int actual = Math.Max(0, Math.Min(amount, f.MaxHp - f.Hp));
             f.Hp += actual;
             Events.Add(new SimEvent { T = T, Type = SimEventType.Heal, Side = f.Side, Amount = actual, SourceUid = sourceUid });
-            if (amount > 0 && f.Bleed > 0)
+            // Elemental 2 / 4: healing reduces your Bleed / Poison (nobody else's heals do).
+            if (amount > 0 && f.Bleed > 0 && f.Syn.HealReducesBleed)
             {
-                int removed = Math.Min(f.Bleed, (int)Math.Ceiling(f.Bleed * BleedHealReduction));
+                int removed = Math.Min(f.Bleed, (int)Math.Ceiling(f.Bleed * HealDotReduction));
                 f.Bleed -= removed;
                 Events.Add(new SimEvent { T = T, Type = SimEventType.BleedReduced, Side = f.Side, Amount = removed, SourceUid = sourceUid });
             }
+            if (amount > 0 && f.Poison > 0 && f.Syn.HealReducesPoison)
+                f.Poison -= Math.Min(f.Poison, (int)Math.Ceiling(f.Poison * HealDotReduction));
             foreach (var i in f.Items)
             {
                 var low = i.Def.Effects.FirstOrDefault(e => e.Trigger == Trigger.OnLowHP);

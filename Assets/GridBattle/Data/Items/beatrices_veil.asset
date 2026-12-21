@@ -16,7 +16,7 @@ MonoBehaviour:
   displayName: Beatrice's Veil
   width: 1
   height: 2
-  tags: 0b0000000c0000000f00000011000000
+  tags: 0c0000000f00000011000000
   rarity: 2
   cooldownMs: 0
   price: 9
@@ -26,7 +26,7 @@ MonoBehaviour:
   shopCircle: -1
   usesPerBattle: 1
   consumable: 0
-  description: Once per battle, when below 40% HP, gain 25 Shield.
+  description: Once per battle, when below 40% HP, gain 25 Block.
   effects:
   - trigger: 3
     action: 1

@@ -105,7 +105,7 @@ namespace GridBattle.EditorTools
         {
             var list = items.Select(i => i.tags ?? Array.Empty<Tag>()).ToList();
             var result = new List<(Tag, int)>();
-            foreach (Tag t in Enum.GetValues(typeof(Tag)))
+            foreach (Tag t in TagRules.All)
             {
                 int n = list.Count(tags => TagRules.HasTag(tags, t));
                 if (n > 0) result.Add((t, n));
@@ -113,7 +113,7 @@ namespace GridBattle.EditorTools
             return result;
         }
 
-        /// <summary>A wrapping row of tag chips: parents bold, their sub-tags after them. <paramref name="extra"/> adds text after a tag's count (e.g. a share of slots).</summary>
+        /// <summary>A wrapping row of tag chips (Physical, Elemental and Defensive bold). <paramref name="extra"/> adds text after a tag's count (e.g. a share of slots).</summary>
         public static VisualElement TagSummary(IEnumerable<ItemAsset> items, Func<Tag, string> extra = null)
         {
             var row = new VisualElement { style = { flexDirection = FlexDirection.Row, flexWrap = Wrap.Wrap, alignItems = Align.Center } };
@@ -121,10 +121,10 @@ namespace GridBattle.EditorTools
             if (counts.Count == 0) { row.Add(new Label("no tags") { style = { fontSize = 10, color = new Color(0.5f, 0.52f, 0.58f) } }); return row; }
             foreach (var (tag, n) in counts)
             {
-                bool parent = TagRules.ParentOf(tag) == null;
+                bool parent = tag == Tag.Physical || tag == Tag.Elemental || tag == Tag.Defensive;
                 var chip = new Label($"{tag} {n}{extra?.Invoke(tag)}")
                 {
-                    tooltip = parent ? $"{n} items are {tag} (by that tag or one of its sub-tags)" : $"{n} items are tagged {tag}",
+                    tooltip = $"{n} items are tagged {tag}",
                     style =
                     {
                         fontSize = parent ? 11 : 10, unityFontStyleAndWeight = parent ? FontStyle.Bold : FontStyle.Normal,

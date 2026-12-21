@@ -16,7 +16,7 @@ MonoBehaviour:
   displayName: Breath of Lucifer
   width: 1
   height: 3
-  tags: 05000000070000000b0000000d000000
+  tags: 05000000070000000d000000
   rarity: 2
   cooldownMs: 6000
   price: 10

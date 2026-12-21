@@ -1,4 +1,5 @@
-// Between-run progression: lifetime XP (Camp Level for loadout talents), owned items and the starting grid.
+// The between-run profile: stats, and where the free kit sits on the starting grid and backpack. No progression
+// (design note 23): every run starts the same.
 // Pure functions over a serialisable MetaState, like Run.
 using System;
 using System.Collections.Generic;
@@ -21,13 +22,10 @@ namespace GridBattle
         public List<PlacedItem> startGrid = new List<PlacedItem>();
         /// <summary>Owned items not in the starting grid, laid out on the landing-screen backpack.</summary>
         public List<PlacedItem> backpack = new List<PlacedItem>();
-        /// <summary>Every XP point earned in finished runs. Sets the Camp Level (Talents.LevelFor).</summary>
-        public int lifetimeXp;
 
         public MetaState Clone() => new MetaState
         {
             version = version,
-            lifetimeXp = lifetimeXp,
             startGrid = (startGrid ?? new List<PlacedItem>()).Select(p => p.Clone()).ToList(),
             backpack = (backpack ?? new List<PlacedItem>()).Select(p => p.Clone()).ToList(),
             stats = new MetaStats { runs = stats.runs, wins = stats.wins, bestAct = stats.bestAct },
@@ -36,8 +34,8 @@ namespace GridBattle
 
     public static class Meta
     {
-        /// <summary>4: loadout talents replaced materials, crafting, weapon levels and upgrade trees (2026-12-19).</summary>
-        public const int Version = 4;
+        /// <summary>5: Camp Level and lifetime XP removed for tag synergies (2026-12-21).</summary>
+        public const int Version = 5;
 
         public static MetaState New() => new MetaState
         {
@@ -46,24 +44,20 @@ namespace GridBattle
         };
 
         /// <summary>
-        /// Bring an older profile up to date. Versions 2 and 3 keep their stats and layout; their materials, crafted
-        /// items, weapon levels and upgrade trees are discarded (the fields no longer exist, so they don't load).
+        /// Bring an older profile up to date. Versions 2 to 4 keep their stats and layout; their materials, crafted
+        /// items, weapon levels, upgrade trees and lifetime XP are discarded (the fields no longer exist, so they don't load).
         /// Null if unreadable.
         /// </summary>
         public static MetaState Migrate(MetaState meta)
         {
             if (meta == null) return null;
             if (meta.version == Version) return meta;
-            if (meta.version != 2 && meta.version != 3) return null;
+            if (meta.version < 2 || meta.version > Version) return null;
             var next = meta.Clone();
             next.version = Version;
-            next.lifetimeXp = 0;
             if (next.startGrid.Count == 0) next.startGrid = MetaData.DefaultStartGrid.Select(p => p.Clone()).ToList();
             return next;
         }
-
-        /// <summary>Camp Level (1–3) from lifetime XP.</summary>
-        public static int CampLevel(MetaState meta) => Talents.LevelFor(meta.lifetimeXp);
 
         // ---------------------------------------------------------------------------
         // Owned items, the starting grid and the backpack
@@ -140,18 +134,15 @@ namespace GridBattle
             PostWinHeal = Run.PostWinHeal,
             GoldPerWinBonus = 0,
             ItemPool = all.Select(d => d.Id).ToList(),
-            TalentLevel = CampLevel(meta),
         };
 
-        /// <summary>Bank a finished run (its XP and stats) exactly once. Calling it again on a settled run changes nothing.</summary>
+        /// <summary>Bank a finished run's stats exactly once. Calling it again on a settled run changes nothing.</summary>
         public static (MetaState meta, RunState run) SettleRun(MetaState meta, RunState run)
         {
             if (run.settled || !Run.IsOver(run)) return (meta, run);
             var r = run.Clone();
             r.settled = true;
             var m = meta.Clone();
-            // XP earned during the run counts towards the Camp Level, win or lose.
-            m.lifetimeXp += run.xpEarned;
             m.stats.runs++;
             if (run.phase == RunPhase.Won) m.stats.wins++;
             m.stats.bestAct = Math.Max(m.stats.bestAct, run.act);

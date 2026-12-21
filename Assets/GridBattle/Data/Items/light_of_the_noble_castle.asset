@@ -16,7 +16,7 @@ MonoBehaviour:
   displayName: Light of the Noble Castle
   width: 1
   height: 1
-  tags: 0b0000000e000000
+  tags: 0c000000
   rarity: 1
   cooldownMs: 0
   price: 8

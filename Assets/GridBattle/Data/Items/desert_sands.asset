@@ -16,7 +16,7 @@ MonoBehaviour:
   displayName: Desert Sands
   width: 1
   height: 1
-  tags: 0b0000000d00000007000000
+  tags: 0d00000007000000
   rarity: 2
   cooldownMs: 0
   price: 9

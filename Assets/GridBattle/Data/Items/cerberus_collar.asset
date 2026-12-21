@@ -16,7 +16,7 @@ MonoBehaviour:
   displayName: Cerberus Collar
   width: 1
   height: 2
-  tags: 0b0000000d0000000a000000
+  tags: 0d0000000a000000
   rarity: 1
   cooldownMs: 3000
   price: 6

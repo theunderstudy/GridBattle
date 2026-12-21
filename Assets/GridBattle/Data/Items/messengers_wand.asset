@@ -16,7 +16,7 @@ MonoBehaviour:
   displayName: Messenger's Wand
   width: 1
   height: 2
-  tags: 0b0000000c000000
+  tags: 0c000000
   rarity: 2
   cooldownMs: 6000
   price: 9
@@ -26,8 +26,8 @@ MonoBehaviour:
   shopCircle: -1
   usesPerBattle: 0
   consumable: 0
-  description: Gain 15 Shield, remove all Burn and Poison, and deal 6 damage that
-    ignores Shield.
+  description: Gain 15 Block, remove all Burn and Poison, and deal 6 damage that
+    ignores Block.
   effects:
   - trigger: 0
     action: 1

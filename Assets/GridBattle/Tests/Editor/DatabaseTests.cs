@@ -25,7 +25,6 @@ namespace GridBattle.Tests
         {
             Items.ResetToDefaults();
             Enemies.ResetToDefaults();
-            Skills.ResetToDefaults();
             DropTables.ResetToDefaults();
         }
 

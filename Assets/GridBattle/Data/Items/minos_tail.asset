@@ -16,7 +16,7 @@ MonoBehaviour:
   displayName: Minos' Tail
   width: 1
   height: 3
-  tags: 0b0000000d0000000000000002000000
+  tags: 0d0000000000000002000000
   rarity: 1
   cooldownMs: 5000
   price: 6

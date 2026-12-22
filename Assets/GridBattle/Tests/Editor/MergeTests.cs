@@ -28,7 +28,7 @@ namespace GridBattle.Tests
             Assert.AreEqual(7, horn.MinCircle);
             var cudgel = ItemLevels.ForLevel(Items.Get("giants_cudgel"), 2);
             Assert.AreEqual(Exclusivity.Elite, cudgel.Exclusive);
-            Assert.AreEqual(30, cudgel.Effects[0].Action.Amount, "shatter doubles too");
+            Assert.AreEqual(60, cudgel.Effects[0].Action.Amount, "shatter doubles too");
             Assert.AreEqual(1, ItemLevels.ForLevel(Items.Get("light_of_the_noble_castle"), 3).ShopCircle);
         }
 

@@ -17,6 +17,9 @@ namespace GridBattle.UI
         private readonly DefLookup _getDef;
         private readonly Dictionary<ItemRef, Tile> _tiles = new Dictionary<ItemRef, Tile>();
 
+        /// <summary>The rule for moving an item; the camp swaps in one that keeps the starting grid legal.</summary>
+        public Func<BoardState, ItemRef, ContainerId, int, int, DefLookup, MoveResult> Move = Board.TryMove;
+
         private BoardState _state;
         private ItemRef? _selected;
         private float _cell = 64;
@@ -57,7 +60,7 @@ namespace GridBattle.UI
         {
             var el = ContainerEl(id);
             var g = _state.Get(id);
-            GridDraw.Cells(el, g.width, g.height, _cell);
+            GridDraw.Cells(el, g, _cell);
             for (int i = 0; i < g.items.Count; i++)
             {
                 var p = g.items[i];
@@ -110,7 +113,7 @@ namespace GridBattle.UI
         internal DropTarget? FindTarget(ItemRef r, Vector2 pointer, Vector2 grabOffset)
         {
             var item = Board.GetItem(_state, r);
-            return FindTarget(_getDef(item.defId), pointer, grabOffset, (cid, x, y) => Board.TryMove(_state, r, cid, x, y, _getDef));
+            return FindTarget(_getDef(item.defId), pointer, grabOffset, (cid, x, y) => Move(_state, r, cid, x, y, _getDef));
         }
 
         /// <summary>Drop target for an item that isn't on the board yet (a reward being dragged in).</summary>

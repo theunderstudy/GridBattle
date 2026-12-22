@@ -210,7 +210,7 @@ namespace GridBattle.UI
                 var v = _views[side];
                 v.Hud.Name.text = fighters[side].Name;
                 v.Hud.LagFrac = 1;
-                GridDraw.Cells(v.Grid, fighters[side].Grid.width, fighters[side].Grid.height, cell);
+                GridDraw.Cells(v.Grid, fighters[side].Grid, cell);
             }
             var first = result.Frames[0];
             var previews = new[] { Battle.Preview(fighters[0], _getDef), Battle.Preview(fighters[1], _getDef) };

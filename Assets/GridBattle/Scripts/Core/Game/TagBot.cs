@@ -24,6 +24,8 @@ namespace GridBattle
         /// <summary>The grid after this step, for the run viewer.</summary>
         public List<PlacedItem> Grid = new List<PlacedItem>();
         public int GridWidth;
+        /// <summary>Talents learned after this step (names).</summary>
+        public List<string> Learned = new List<string>();
     }
 
     /// <summary>One whole bot run with a tag preference.</summary>
@@ -42,6 +44,8 @@ namespace GridBattle
         public int FinalHp, FinalMaxHp, Gold;
         public List<PlacedItem> FinalGrid = new List<PlacedItem>();
         public int FinalGridWidth;
+        /// <summary>Talents owned at the end (names, in the order learned).</summary>
+        public List<string> Talents = new List<string>();
         /// <summary>Grid items that list at least one of the bot's tags.</summary>
         public int MatchingItems;
         public List<BotStep> Steps = new List<BotStep>();
@@ -51,7 +55,8 @@ namespace GridBattle
     /// A bot that plays a run favouring three tags (design note 25). Every choice ranks items by
     /// <see cref="Score"/>: how many of the tags an item lists, then its level, then rarity. It takes the best loot,
     /// buys tag items at merchants (and the heal when low), rests when hurt, swaps low-priority items out when a better
-    /// one needs room, and packs its grid best-first. Deterministic for a seed.
+    /// one needs room, packs its grid best-first, and spends XP down the talent branch its grid suits best.
+    /// Deterministic for a seed.
     /// </summary>
     public static class TagBot
     {
@@ -109,6 +114,7 @@ namespace GridBattle
                         break;
                 }
                 run = Arrange(run, tags, getDef, step);
+                run = Learn(run, tags, getDef, step);
                 step.HpAfter = run.hp;
                 step.MaxHp = Run.MaxHp(run, getDef);
                 step.GoldAfter = run.gold;
@@ -128,8 +134,46 @@ namespace GridBattle
             report.Gold = run.gold;
             report.FinalGrid = run.board.grid.items.Select(p => p.Clone()).ToList();
             report.FinalGridWidth = run.board.grid.width;
+            report.Talents = run.talents.Select(id => Talents.Get(id).Name).ToList();
             report.MatchingItems = run.board.grid.items.Count(p => Matches(getDef(p.defId), tags) > 0);
             return report;
+        }
+
+        // ---------------- talents ----------------
+
+        /// <summary>
+        /// Spend XP: More HP first, then the branch that fits the grid best (Ranged weapons, Slashing weapons or
+        /// Defensive items, with a nudge from the bot's tags), saving up for its next talent before starting another.
+        /// </summary>
+        private static RunState Learn(RunState run, Tag[] tags, DefLookup getDef, BotStep step)
+        {
+            var defs = run.board.grid.items.Select(p => getDef(p.defId)).ToList();
+            int Fit(TalentBranch b)
+            {
+                switch (b)
+                {
+                    case TalentBranch.Bows: return 3 * defs.Count(d => d.DealsDamage && d.HasTag(Tag.Ranged)) + (tags.Contains(Tag.Ranged) ? 2 : 0);
+                    case TalentBranch.Blades: return 3 * defs.Count(d => d.DealsDamage && d.HasTag(Tag.Slashing)) + (tags.Contains(Tag.Slashing) ? 2 : 0);
+                    case TalentBranch.Shields: return 2 * defs.Count(d => d.HasTag(Tag.Defensive)) + tags.Count(t => TagRules.Family(t) == "Defensive");
+                    default: return int.MaxValue;
+                }
+            }
+            while (!Run.IsOver(run))
+            {
+                // A branch already started is worth finishing.
+                int Weight(TalentBranch b) => b == TalentBranch.Root ? int.MaxValue
+                    : Fit(b) + 2 * run.talents.Count(id => Talents.SlotOf(id).Branch == b);
+                int next = Enumerable.Range(0, Talents.Slots.Length)
+                    .Where(i => Run.CanLearn(run, run.talentsOffered[i]) is Talents.Failure f && (f == Talents.Failure.None || f == Talents.Failure.Xp))
+                    .OrderByDescending(i => Weight(Talents.Slots[i].Branch)).ThenBy(i => Talents.Slots[i].Column).ThenBy(i => i)
+                    .DefaultIfEmpty(-1).First();
+                if (next < 0) return run;
+                string id0 = run.talentsOffered[next];
+                if (Run.CanLearn(run, id0) != Talents.Failure.None) return run;
+                run = Run.LearnTalent(run, id0);
+                step?.Learned.Add(Talents.Get(id0).Name);
+            }
+            return run;
         }
 
         // ---------------- map ----------------
@@ -252,7 +296,7 @@ namespace GridBattle
                 .OrderByDescending(p => Score(p, tags, getDef))
                 .ThenByDescending(p => { var d = getDef(p.defId); return d.W * d.H; })
                 .ToList();
-            var onGrid = Pack(items, merged.grid.width, merged.grid.height, p => Score(p, tags, getDef), getDef);
+            var onGrid = Pack(items, merged.grid, p => Score(p, tags, getDef), getDef);
             var next = merged.Clone();
             next.grid.items.Clear();
             next.bench.items.Clear();
@@ -280,14 +324,15 @@ namespace GridBattle
         /// Branch-and-bound packing: each item (best first) goes in any spot that fits, or is left out; keeps the layout
         /// with the highest total score. Small grids (≤ 6×3) make this cheap; a node budget caps the worst case.
         /// </summary>
-        private static (int x, int y)?[] Pack(List<PlacedItem> items, int w, int h, Func<PlacedItem, int> score, DefLookup getDef)
+        private static (int x, int y)?[] Pack(List<PlacedItem> items, ItemGrid grid, Func<PlacedItem, int> score, DefLookup getDef)
         {
-            int n = items.Count;
+            int n = items.Count, w = grid.width, h = grid.height;
             var size = items.Select(p => { var d = getDef(p.defId); return (w: d.W, h: d.H); }).ToArray();
             var value = items.Select(score).Select(v => Math.Max(1, v)).ToArray();
             var rest = new int[n + 1];
             for (int i = n - 1; i >= 0; i--) rest[i] = rest[i + 1] + value[i];
             var used = new bool[w, h];
+            for (int x = 0; x < w; x++) for (int y = 0; y < h; y++) used[x, y] = grid.IsClosed(x, y);
             var cur = new (int x, int y)?[n];
             var best = new (int x, int y)?[n];
             int bestScore = -1, nodes = 0;

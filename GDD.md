@@ -7,7 +7,7 @@
 
 ## 1. Pitch
 
-A short roguelike auto-battler. You arrange weapons, shields and trinkets on a small grid; fights play out on their own. Between fights you pick a path, take loot, shop, and merge duplicate items into stronger ones. A run is one act, Dante's Inferno (the dark wood and the nine circles), and takes about 10–15 minutes; later acts are where the power keeps scaling. There is no meta progression for now: every run starts the same, and your grid's tags switch on synergy bonuses.
+A short roguelike auto-battler. You arrange weapons, shields and trinkets on a small grid; fights play out on their own. Between fights you pick a path, take loot, shop, and merge duplicate items into stronger ones. A run is one act, Dante's Inferno (the dark wood and the nine circles), and takes about 10–15 minutes; beating it opens Act 2, the same descent about twice as hard. Fights give XP for a talent tree that lasts the run, and every run earns Renown to spend on permanent unlocks at camp.
 
 **Pillars**
 1. **The grid is the build.** Where an item sits matters: many items buff or trigger their neighbours.
@@ -22,7 +22,7 @@ Landing screen (pick gear, upgrade weapons, choose an adventure) → Run: [ choo
 
 ## 3. The hero
 
-Only one hero for now: **the Pilgrim** (Dante). Starts with a Pilgrim's Staff, a Pilgrim's Buckler and Rags (heal 4 every 7 s) on a 3×3 grid (Virgil's Laurel left the starting kit on 2026-12-22; it still drops as loot), 100 Max HP, 5 gold. These are the only starting items for now.
+Only one hero for now: **the Pilgrim** (Dante). Starts a run with exactly one weapon and one shield or trinket, chosen at camp from what they own: Pilgrim's Staff, Pilgrim's Buckler and Rags at first, more through unlocks. 3×3 grid (up to three more cells can be unlocked), 120 Max HP, 5 gold.
 
 **Balance rule:** none yet for the Inferno set (2026-12-21). The old Forest rule (equal damage per second per tile, Buckler-rate shields) was dropped with the Forest items; a balance pass comes once the enemies have been played. The numbers follow the web prototype.
 
@@ -56,7 +56,7 @@ Only one hero for now: **the Pilgrim** (Dante). Starts with a Pilgrim's Staff, a
 
 - **58 items (2026-12-21, the Inferno set):** 24 common, 25 rare, 7 epic, 2 legendary. Every Forest item is gone; the Inferno set follows the web prototype item for item.
 - **Tags (2026-12-21, design note 23):** 16 tags: Elemental, Nature, Fire, Ice, Lightning, Sulphur, Defensive, Shield, Armour, Physical, Ranged, Piercing, Blunt, Slashing, Holy and Demonic. Divine and Pure were removed (the two Pure items are now Holy). **An item has exactly the tags it lists; nothing is implied**: a Lightning dagger is not Elemental unless it says so. Tile colours still group tags into families (Physical, Elemental, Divine for Holy/Demonic, Defensive), but families are never used by rules.
-- **"Weapon"** is no longer a tag: an item is a weapon when it deals damage to the enemy on its own (`ItemDef.DealsDamage`). Synergies say "weapon" for these; "melee weapon" is a non-Ranged weapon with Physical, Blunt, Slashing or Piercing, and a Physical hit is one from an item with Physical, Ranged, Blunt, Slashing or Piercing (Elemental hits likewise).
+- **"Weapon"** is no longer a tag: an item is a weapon when it deals damage to the enemy on its own (`ItemDef.DealsDamage`). Talents say "weapon" for these; "melee weapon" is a non-Ranged weapon with Physical, Blunt, Slashing or Piercing, and a Physical hit is one from an item with Physical, Ranged, Blunt, Slashing or Piercing (Elemental hits likewise).
 - **Where items come from.** The **player's drop table** (Data/DropTable.asset, edited with GridBattle › Drop Table) is what general loot slots and the merchant draw from in act 1. It is cut into bands of circles, each with its own rarity weights and item list: The Dark Wood, Limbo & Lust (0–2, 80% common / 20% rare, 12 items), Gluttony to Wrath (3–5, 60/40, 17), The City of Dis (6–7, 40/50/10 epic, 21) and Malebolge & Cocytus (8–9, 25/55/20, 27). It holds **basic gear only** (33 items in all): plain weapons, shields, armour and the circles' hazards. The starting kit stops dropping inside Dis and the dark wood's spoils stop in Malebolge. **Signature gear** (14 named items: the three beasts' parts, Charon's Oar, Minos' Tail, Cerberus Collar, Plutus' Hoard, Fury's Lash, Minotaur Horn, Chiron's Longbow, Harpy Talons, Capaneus' Blade, Malebranche Hook, Barbariccia's Trumpet) is never in the table: it drops only from the enemies that carry it, through the enemy-gear chance per loot slot (25% normal, 40% elite, 50% boss). `MinCircle` (0 = the dark wood, 9 = Cocytus) is the item's own unlock, used to build that table and shown in the editor. `Exclusive` items never roll from the table: **Signature** gear as above, **Elite** and **Boss** gear sits only on boards of that tier and drops when you beat them (Medusa's Gaze, Geryon's Sting, Giant's Cudgel, Nimrod's Horn; Breath of Lucifer, Crown of Three Faces); an **Event** reward is always offered after a given enemy (the Messenger's Wand after Phlegyas, at the gate of Dis); **Teaser** items are a glimpse of later acts (Lucia's Light, Beatrice's Veil, Ray of the Empyrean) that can replace a general loot slot from circle 6 down (8% after a normal fight, 25% after an elite). `ShopCircle` marks a merchant special sold only there (the Light of the Noble Castle in Limbo).
 - **Block** is what Shield and Armour items produce (the resource was called Shield until 2026-12-21; internally it is still `Shield`). Heals no longer reduce Bleed by default (only with Elemental 2).
 - **New mechanics:** **Pierce** (damage that ignores Block: Minotaur Horn, Messenger's Wand, Ray of the Empyrean); **Shatter** (remove up to N enemy Block before the blow: Giant's Cudgel); **On enemy fire** (Desert Sands freezes each enemy item for 0.5s as it fires); **uses per battle** on a cooldown item (Pitch of Malebolge fires twice, then stops charging); self-damage and self-poison on Demonic items (Fury's Lash, Bolgia Falchion, Barbariccia's Trumpet).
@@ -97,65 +97,35 @@ One act, the Inferno: 16 rows from the dark wood down to Judecca (two early figh
 - **Enemy grids are fixed by the map, not by the player:** circles 0–6 are fought 3 wide, circle 7 at 4, circles 8–9 at 5, always with the handcrafted loadout. Every enemy is handcrafted at its circle's width.
 - **Adventures:** only **The Inferno** so far. The map picks each row's enemies from that circle's roster by tier, never repeating within a row and preferring enemies not yet met.
 - **Encounter HP:** each encounter can have a fixed HP (Encounter Editor; 0 = scales with the map). A group's own HP replaces its members' sum.
-- **Enemies:** 21 (15 normal, 5 elite, Lucifer), each with a theme, a loot pool and (for Phlegyas) an event reward. Enemy HP is 30, +5 per row for the first 6 rows (the Dark Wood to Lust), +15 per row after, × tier (normal 1, elite 1.3, boss 1.5): 30 in the dark wood, 55 at Lust, 137 for the Furies, 293 for Lucifer before items (was +5 per row everywhere until 2026-12-22). Map enemies deal 20% more damage (rounded, before crits and Armour). Enemies start every fight at full HP, including +Max HP items. Their gear is shown before you fight.
-- **After a win:** heal 10% of Max HP and gain gold (4 / 7 / 10 by tier), then pick 1 of 3 loot items or pass for nothing. Each slot is the enemy's own gear (25% normal, 40% elite, 50% boss; a boss always offers at least one piece) or an item from the drop table's band for the current circle, with that band's rarity weights (80/20 common/rare in the wood, 25/55/20 common/rare/epic in Cocytus). Event rewards fill the first slot; deep in Hell the last general slot may become a Divine teaser. Loot cards say "A gift from the Messenger of Heaven" or "A glimpse of what lies beyond".
+- **Enemies:** 21 (15 normal, 5 elite, Lucifer), each with a theme, a loot pool and (for Phlegyas) an event reward. Enemy HP is 20, +7 per row for the first 6 rows (the Dark Wood to Lust), +15 per row after, × tier (normal 1, elite 1.3, boss 1.5): 20 in the dark wood, 55 at Lust, 139 for the Furies, 296 for Lucifer before items (was +5 per row everywhere until 2026-12-22). Map enemies deal 20% more damage (rounded, before crits and Armour). Enemies start every fight at full HP, including +Max HP items. Their gear is shown before you fight.
+- **After a win:** heal 10% of Max HP and gain gold (4 / 7 / 10 by tier) and XP (1 / 2 / 3), then pick 1 of 3 loot items or pass for nothing. Each slot is the enemy's own gear (25% normal, 40% elite, 50% boss; a boss always offers at least one piece; prize weapons drop 40% as often as other gear) or an item from the drop table's band for the current circle, with that band's rarity weights (80/20 common/rare in the wood, 25/55/20 common/rare/epic in Cocytus). Event rewards fill the first slot; deep in Hell the last general slot may become a Divine teaser. Loot cards say "A gift from the Messenger of Heaven" or "A glimpse of what lies beyond".
 - **Rest:** heal 30% Max HP.
 - **Shop:** 5 items (fixed for the visit; no rerolls): the circle's specials first, then items from the drop table's band, half of them biased towards the merchant's tags. Heal 40% for a fee. Items sell for half their value at any time between fights.
 - **Run ends** on death or when Lucifer falls.
 
 > **⚠ NEEDS WORK:** the map is a fixed template with 1–3 choices per row. Events (Dante meets someone) would suit the setting better than rests.
 
-## 7b. Tag synergies (design note 23)
+## 7b. Talents (design note 27)
 
-Replaced the run skill tree and XP on 2026-12-21. Bonuses switch on while your grid holds enough items with a tag; each item counts once for each tag it lists (nothing implied). Higher bonuses in a row add to the lower ones. They're checked whenever the grid changes and at the start of every battle. Player only; enemies get none for now.
+Learned during a run with XP from fights, from a tree opened in the character panel. **More HP** opens three branches: **bows** (Ranged weapons), **blades** (Slashing weapons) and **shields** (Defensive items). Each branch has a fixed first and last talent and two slots in between that are rolled from three options at the start of the run. A talent can be learned when an arrow from one you own points to it; the middle slots also link to the branches above and below. Costs are 1, 1, 2, 2 and 3 XP by column. Talents reset when the run ends. The full list is in design note 27.
 
-| Tag | Items | Bonus |
-|---|---|---|
-| Elemental | 2 | Healing reduces your Bleed. |
-| Elemental | 4 | Healing reduces your Poison. |
-| Elemental | 6 | Your Burn, Poison, Slow and Freeze are applied twice. |
-| Nature | 2 | Each time a Nature item triggers, heal 2. |
-| Nature | 4 | Each time an enemy weapon fires, that enemy gets 1 Poison. |
-| Fire | 2 | Freeze on your items lasts half as long. |
-| Fire | 4 | Fire items apply +2 Burn. |
-| Ice | 2 | Gain 2 Block each time you Freeze an enemy item. |
-| Ice | 4 | When your Block breaks, Freeze a random enemy item for 1s. |
-| Lightning | 2 | Lightning items charge 15% faster. |
-| Lightning | 4 | All your items charge 10% faster (Lightning items too). |
-| Sulphur | 3 | Demonic weapons ignore Holy resistance. (No effect yet: there are no resistances.) |
-| Sulphur | 5 | When a Sulphur item triggers, adjacent Demonic weapons fire too. |
-| Defensive | 2 | Each time a melee weapon fires, gain 1 Block. |
-| Defensive | 6 | Shield items count as Armour items for triggers, and Armour items as Shield items. |
-| Shield | 2 | Start each battle with 3 Block for each Shield item. |
-| Shield | 4 | When your Block stops an enemy hit, deal the blocked damage back. |
-| Armour | 2 | Take 2 less damage from Physical hits. |
-| Armour | 4 | Take 2 less damage from Elemental hits. |
-| Physical | 2 | Physical items get +10% crit chance. |
-| Physical | 4 | Physical items get another +10% crit chance (+20% in all). |
-| Ranged | 2 | Ranged weapons get +20% crit chance. |
-| Ranged | 5 | Physical weapons fire twice. |
-| Piercing | 2 | Half of Piercing damage ignores Block. |
-| Piercing | 5 | Half of Physical damage ignores Block. |
-| Blunt | 2 | Blunt weapons deal +1 damage per second of Slow on enemy items. |
-| Blunt | 5 | Physical crits Slow a random enemy item for 1s. |
-| Slashing | 2 | Slashing weapons apply 1 Bleed. |
-| Slashing | 5 | Physical weapons deal +1 damage per 2 enemy Bleed. |
-| Holy | 2 | Each time a Holy item triggers, Freeze a random enemy item for 0.5s. |
-| Demonic | 4 | Demonic items deal double damage. |
+**Where they show:** learned talents are round squares in the character panel, dimmed when your grid gives them nothing to do; hovering shows details. The button below them lights up when you can afford one.
 
-**Where they show:** during a run, active synergies are round squares (tag code and count, e.g. Sl2) in the character panel; hovering shows details. The **Synergies** button there (and the top-bar chip on phones) opens the chart: tags as rows with your count, counts 1–6 as columns, reached cards outlined green. In camp the **Synergies** button opens the same chart counted on your starting grid. Item details show each tag with your grid's count.
+**Prize weapons:** every 1×2 weapon and the 2×3 Giant's Cudgel. Rare or better, only found on enemies (or as an event reward or unlock), each with an effect that rewards a grid full of its type.
 
 ## 8. Meta progression (Camp)
 
-**None for now (2026-12-21, design note 23).** Every run starts from the same base: 100 Max HP, 5 gold, a 4-wide bench and a 3×3 grid. Camp Level, lifetime XP and loadout talents were removed (and before them, on 2026-12-19, materials, crafting, weapon levels and the upgrade trees; tagged `gear-trees` in git). The profile keeps only stats and where the free kit sits; old saves keep their layout and stats.
+**Renown and unlocks (design note 27).** A run pays 1 Renown per fight won, 1 more per elite and 5 for beating Lucifer, won or lost; Act 2 pays double. Every unlock costs 10 and can be bought in any order: three grid slots, a chance of bonus XP, four starting weapons, five starting shields and trinkets, and eight powerful items that then turn up as rewards and at merchants.
 
-**Landing screen:** the backpack (left, 6×6) holds every owned item; the Inferno panel sits in the middle with the starting grid below it; the right column has the Synergies button and the details of the selected item. Returning to camp after a run opens it fresh. Hovering an item previews its details; clicking the selected item keeps it selected. Drag items between the backpack and the starting grid.
+**Act 2** opens after beating Lucifer once and is picked at camp. Same map, with enemy HP and damage rising from +5% at the first step to +75% at the last.
 
-> **⚠ NEEDS WORK:** meta is thin and runs out quickly. No long-term goals (achievements, ascension or difficulty levels, new heroes).
+**Landing screen:** the backpack (left, 6×6) holds every owned item; the Act 1 and Act 2 cards sit in the middle with the starting grid below them; the right column has the Unlocks button, your Renown and the details of the selected item. Returning to camp after a run opens it fresh. Hovering an item previews its details; clicking the selected item keeps it selected. Drag items between the backpack and the starting grid; drops that would break the one weapon, one other item rule are refused.
+
+> **⚠ NEEDS WORK:** unlocks run out after about 200 Renown and there is one harder act. No achievements or new heroes yet.
 
 ## 9. UI and platform
 
-- Screens: landing screen (backpack, adventure and starting grid, synergy chart, item details, reset progress with a confirm step), board (map, shop, item details), loot popup, battle replay with end-of-fight recap, run summary.
+- Screens: landing screen (backpack, adventure and starting grid, unlocks, item details, reset progress with a confirm step), board (map, shop, item details), loot popup, battle replay with end-of-fight recap, run summary.
 - PC only (landscape, mouse). The portrait/phone layout was removed with note 24.
 - Saves automatically (PlayerPrefs); quitting mid-fight keeps the result.
 

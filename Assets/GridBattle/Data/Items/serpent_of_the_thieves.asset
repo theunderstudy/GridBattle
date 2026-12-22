@@ -17,20 +17,21 @@ MonoBehaviour:
   width: 1
   height: 2
   tags: 05000000090000000a00000004000000
-  rarity: 1
+  rarity: 2
   cooldownMs: 4000
-  price: 6
+  price: 9
   minAct: 1
   minCircle: 8
-  exclusive: 0
+  exclusive: 5
   shopCircle: -1
   usesPerBattle: 0
   consumable: 0
-  description: Deal 4 damage and apply 2 Poison.
+  description: Deal 5 damage and apply 2 Poison. When another Nature or Sulphur item
+    triggers, apply 1 Poison.
   effects:
   - trigger: 0
     action: 0
-    amount: 4
+    amount: 5
     ms: 0
     pct: 0
     target: 0
@@ -71,6 +72,31 @@ MonoBehaviour:
     triggerTag: 0
     filterTrigger2: 0
     triggerTag2: 0
+    threshold: 0
+    pierce: 0
+    grantedAction: 0
+    grantedAmount: 0
+    grantedMs: 0
+    grantedPct: 0
+    grantedTarget: 0
+  - trigger: 5
+    action: 4
+    amount: 1
+    ms: 0
+    pct: 0
+    target: 0
+    filterByTag: 0
+    targetTag: 0
+    filterByTag2: 0
+    targetTag2: 0
+    requireAdjacent: 0
+    adjacentTag: 0
+    excludeByTag: 0
+    excludeTag: 0
+    filterTrigger: 1
+    triggerTag: 9
+    filterTrigger2: 1
+    triggerTag2: 10
     threshold: 0
     pierce: 0
     grantedAction: 0

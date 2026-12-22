@@ -104,6 +104,15 @@ namespace GridBattle.UI
     public static class GridDraw
     {
         /// <summary>Size a container for a grid and fill it with background cells.</summary>
+        public static void Cells(VisualElement container, ItemGrid grid, float cell)
+        {
+            Cells(container, grid.width, grid.height, cell);
+            // Closed cells (a partly unlocked column) read as gaps: nothing can go there.
+            for (int x = 0, i = 0; x < grid.width; x++)
+                for (int y = 0; y < grid.height; y++, i++)
+                    if (grid.IsClosed(x, y)) container[i].AddToClassList("closed");
+        }
+
         public static void Cells(VisualElement container, int width, int height, float cell)
         {
             container.Clear();
@@ -122,7 +131,7 @@ namespace GridBattle.UI
         public static VisualElement Mini(ItemGrid grid, DefLookup getDef, float cell, System.Action<int> onTap = null)
         {
             var c = Ui.El("container mini");
-            Cells(c, grid.width, grid.height, cell);
+            Cells(c, grid, cell);
             for (int i = 0; i < grid.items.Count; i++)
             {
                 var p = grid.items[i];

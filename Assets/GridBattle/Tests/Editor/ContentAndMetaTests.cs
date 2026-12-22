@@ -106,7 +106,7 @@ namespace GridBattle.Tests
         {
             var wood = Loot.EligibleGeneral(Items.All, 1, 0).Select(d => d.Id).ToList();
             CollectionAssert.AreEquivalent(new[] { "pilgrims_staff", "thorn_of_the_dark_wood", "hunters_bow", "hunters_quiver", "pilgrims_buckler", "virgils_laurel",
-                "legion_gladius", "roman_scutum", "centurion_helm", "whetstone", "sparking_dagger", "infernal_gale", "rags" }, wood);
+                "legion_gladius", "roman_scutum", "centurion_helm", "whetstone", "infernal_gale", "rags" }, wood);
             CollectionAssert.AreEqual(wood, Loot.EligibleGeneral(Items.All, 1, 2).Select(d => d.Id).ToList(), "the dark wood, Limbo and Lust share a band");
             CollectionAssert.DoesNotContain(wood, "light_of_the_noble_castle");
             CollectionAssert.DoesNotContain(wood, "leopard_claw", "the beasts' parts drop from the beasts");
@@ -261,7 +261,8 @@ namespace GridBattle.Tests
 
     public class MetaTests
     {
-        private static readonly string[] Kit = { "pilgrims_staff", "pilgrims_buckler", "rags" };
+        private static readonly string[] Kit = { "pilgrims_staff", "pilgrims_buckler" };
+        private static readonly string[] Free = { "pilgrims_staff", "pilgrims_buckler", "rags" };
 
         [Test]
         public void EveryRunStartsFromTheSameBaseStats()
@@ -273,12 +274,12 @@ namespace GridBattle.Tests
         }
 
         [Test]
-        public void ANewProfileStartsWithThePilgrimsKitAndAnEmptyBackpack()
+        public void ANewProfileStartsWithThePilgrimsKitAndRagsInTheBackpack()
         {
             var m = Meta.New();
             CollectionAssert.AreEquivalent(Kit, Meta.Kit(m).Select(p => p.defId));
             var layout = Meta.Layout(m);
-            Assert.IsEmpty(layout.bench.items);
+            CollectionAssert.AreEqual(new[] { "rags" }, layout.bench.items.Select(p => p.defId));
             Assert.AreEqual((3, 3), (layout.grid.width, layout.grid.height));
             Assert.AreEqual((MetaData.BackpackWidth, MetaData.BackpackHeight), (layout.bench.width, layout.bench.height));
         }
@@ -288,11 +289,10 @@ namespace GridBattle.Tests
         {
             var m = Meta.New();
             var layout = Meta.Layout(m);
-            int staff = layout.grid.items.FindIndex(p => p.defId == "pilgrims_staff");
-            var moved = Board.TryMove(layout, new ItemRef(ContainerId.Grid, staff), ContainerId.Bench, 5, 0, Items.Lookup);
+            var moved = Meta.TryMove(layout, new ItemRef(ContainerId.Bench, 0), ContainerId.Grid, 2, 2, Items.Lookup);
             var m1 = Meta.SetLayout(m, moved.State);
-            CollectionAssert.AreEquivalent(new[] { "pilgrims_buckler", "rags" }, Meta.Kit(m1).Select(p => p.defId), "backpack items don't start runs");
-            Assert.IsTrue(Meta.Layout(m1).bench.items.Any(p => p.defId == "pilgrims_staff"));
+            CollectionAssert.AreEquivalent(new[] { "pilgrims_staff", "rags" }, Meta.Kit(m1).Select(p => p.defId), "Rags replaced the Buckler");
+            CollectionAssert.AreEqual(new[] { "pilgrims_buckler" }, Meta.Layout(m1).bench.items.Select(p => p.defId), "backpack items don't start runs");
 
             // A broken save (duplicates, unowned items, overlaps) is cleaned up: each owned item once.
             var broken = m.Clone();
@@ -300,7 +300,7 @@ namespace GridBattle.Tests
             broken.startGrid.Add(new PlacedItem("lions_fang", 2, 0));
             var fixedLayout = Meta.Layout(broken);
             var all = fixedLayout.grid.items.Concat(fixedLayout.bench.items).Select(p => p.defId).ToList();
-            CollectionAssert.AreEquivalent(Kit, all);
+            CollectionAssert.AreEquivalent(Free, all);
         }
 
         [Test]
@@ -318,8 +318,8 @@ namespace GridBattle.Tests
             Assert.IsTrue(kit.Any(p => p.defId == "pilgrims_buckler" && p.x == 0 && p.y == 0), "layout kept");
             Assert.IsTrue(kit.Any(p => p.defId == "pilgrims_staff" && p.x == 2 && p.y == 0));
             Assert.IsTrue(kit.All(p => p.Level == 1), "no weapon levels");
-            CollectionAssert.AreEquivalent(Kit, Meta.Layout(m).grid.items.Concat(Meta.Layout(m).bench.items).Select(p => p.defId),
-                "crafted and unowned items are gone, the laurel is added");
+            CollectionAssert.AreEquivalent(Free, Meta.Layout(m).grid.items.Concat(Meta.Layout(m).bench.items).Select(p => p.defId),
+                "crafted and unowned items are gone, the free items are added");
             var saved = UnityEngine.JsonUtility.ToJson(m);
             foreach (var gone in new[] { "materials", "gearNodes", "gearLevels", "gearUnlocks", "lifetimeXp" }) StringAssert.DoesNotContain(gone, saved);
             var v4 = Meta.Migrate(UnityEngine.JsonUtility.FromJson<MetaState>("{\"version\":4,\"lifetimeXp\":30,\"stats\":{\"runs\":2,\"wins\":0,\"bestAct\":1}}"));
@@ -339,12 +339,12 @@ namespace GridBattle.Tests
             m.backpack = new List<PlacedItem>();
             var layout = Meta.Layout(m);
             CollectionAssert.AreEquivalent(Kit, layout.grid.items.Select(p => p.defId), "the Pilgrim's kit is on the grid, not in the backpack");
-            Assert.IsEmpty(layout.bench.items);
+            CollectionAssert.AreEqual(new[] { "rags" }, layout.bench.items.Select(p => p.defId));
             Assert.AreEqual(Kit.Length, Meta.Kit(m).Length);
         }
 
         [Test]
-        public void FinishedRunsBankStatsOnceAndChangeNothingElse()
+        public void FinishedRunsBankStatsAndRenownOnceAndUnlockNothingByThemselves()
         {
             var run = Run.New(1);
             run.stats.fightsWon = 5;
@@ -354,9 +354,10 @@ namespace GridBattle.Tests
             Assert.IsTrue(settled.settled);
             var (again, _) = Meta.SettleRun(meta, settled);
             Assert.AreEqual(1, again.stats.runs, "banked once");
+            Assert.AreEqual((5, 5, 5), (again.renown, again.renownEarned, settled.renownEarned), "1 Renown for each fight won, even in a lost run");
             var setupA = Meta.RunSetup(before, Items.All);
             var setupB = Meta.RunSetup(again, Items.All);
-            Assert.AreEqual((setupA.BaseMaxHp, setupA.StartGold, setupA.GridWidth), (setupB.BaseMaxHp, setupB.StartGold, setupB.GridWidth), "no meta progression");
+            Assert.AreEqual((setupA.BaseMaxHp, setupA.StartGold, setupA.GridWidth), (setupB.BaseMaxHp, setupB.StartGold, setupB.GridWidth), "Renown does nothing until it is spent");
         }
 
         [Test]

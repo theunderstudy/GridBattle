@@ -61,7 +61,7 @@ namespace GridBattle.Tests
             // The collar (1x2 at the top left) touches Charon's Oar (Demonic) beside it and Rain of Filth (Sulphur) below.
             var r = Fight(FighterW("A", 100, 3, ("cerberus_collar", 0, 0), ("charons_oar", 1, 0), ("rain_of_filth", 0, 2)), Dummy());
             int collar = Uid(r, 0, "cerberus_collar");
-            Assert.AreEqual(9, Damage(r, 1).First(e => e.Kind == DamageKind.Hit && e.SourceUid == collar).Amount);
+            Assert.AreEqual(12, Damage(r, 1).First(e => e.Kind == DamageKind.Hit && e.SourceUid == collar).Amount);
         }
 
         // ---------------- new mechanics ----------------
@@ -71,7 +71,7 @@ namespace GridBattle.Tests
         {
             var r = Fight(Fighter("A", 100, ("minotaur_horn", 0, 0)), Fighter("B", 1000, ("centurion_helm", 0, 0)));
             var hit = Damage(r, 1).First(e => e.Kind == DamageKind.Hit);
-            Assert.AreEqual((4000, 6, 0), (hit.T, hit.Amount, hit.Blocked));
+            Assert.AreEqual((4000, 11, 0), (hit.T, hit.Amount, hit.Blocked), "8, and +3 because the horn is Piercing itself");
             Assert.IsTrue(Items.Get("minotaur_horn").Effects[0].Action.Pierce);
         }
 
@@ -82,7 +82,7 @@ namespace GridBattle.Tests
             var shatter = r.Events.First(e => e.Type == SimEventType.Shatter);
             Assert.AreEqual((9000, 1, 15), (shatter.T, shatter.Side, shatter.Amount));
             var hit = Damage(r, 1).First(e => e.Kind == DamageKind.Hit);
-            Assert.AreEqual((9000, 45, 0), (hit.T, hit.Amount, hit.Blocked), "nothing left to block the blow");
+            Assert.AreEqual((9000, 60, 0), (hit.T, hit.Amount, hit.Blocked), "nothing left to block the blow");
         }
 
         [Test]
@@ -170,14 +170,14 @@ namespace GridBattle.Tests
         [Test]
         public void TheMessengersWandShieldsCleansesAndPierces()
         {
-            // The Tomb Brand burns the wand's owner at 5s, so there is something to cleanse when the wand fires at 6s.
+            // The Tomb Brand burns the wand's owner at 5s, so there is something to cleanse when the wand fires at 5.3s (it is Holy, so its own 15% speed helps it too).
             var r = Fight(Fighter("A", 100, ("messengers_wand", 0, 0)), Fighter("B", 1000, ("centurion_helm", 0, 0), ("tomb_brand", 1, 0)));
             var shield = r.Events.First(e => e.Type == SimEventType.Shield && e.Side == 0);
-            Assert.AreEqual((6000, 15), (shield.T, shield.Amount));
-            Assert.IsTrue(r.Events.Any(e => e.Type == SimEventType.Cleanse && e.Side == 0 && e.T == 6000));
-            Assert.IsFalse(Damage(r, 0).Any(e => e.Kind == DamageKind.Burn && e.T > 6000 && e.T < 10000), "the burn is gone until the brand hits again");
+            Assert.AreEqual((5300, 20), (shield.T, shield.Amount));
+            Assert.IsTrue(r.Events.Any(e => e.Type == SimEventType.Cleanse && e.Side == 0 && e.T == 5300));
+            Assert.IsFalse(Damage(r, 0).Any(e => e.Kind == DamageKind.Burn && e.T > 5300 && e.T < 10000), "the burn is gone until the brand hits again");
             var hit = Damage(r, 1).First(e => e.Kind == DamageKind.Hit);
-            Assert.AreEqual((6, 0), (hit.Amount, hit.Blocked));
+            Assert.AreEqual((10, 0), (hit.Amount, hit.Blocked));
         }
 
         [Test]

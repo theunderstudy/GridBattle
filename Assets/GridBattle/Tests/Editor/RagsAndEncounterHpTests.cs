@@ -72,7 +72,7 @@ namespace GridBattle.Tests
         [Test]
         public void ScaledHpMatchesTheFirstStepOfEachCircle()
         {
-            Assert.AreEqual(30, Run.ScaledEnemyHp(0, EnemyTier.Normal), "the dark wood, step 1");
+            Assert.AreEqual(20, Run.ScaledEnemyHp(0, EnemyTier.Normal), "the dark wood, step 1");
             Assert.Greater(Run.ScaledEnemyHp(9, EnemyTier.Boss), Run.ScaledEnemyHp(9, EnemyTier.Normal));
         }
     }

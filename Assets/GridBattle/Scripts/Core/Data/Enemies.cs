@@ -95,8 +95,8 @@ namespace GridBattle
         {
             // ---------------- the dark wood (circle 0): the three beasts ----------------
             E("leopard", "The Leopard", EnemyTier.Normal, 0, "Quick claws",
-                S("leopard_claw", "hunters_bow", "she_wolf_hide"),
-                (3, L(P("leopard_claw", 0, 0), P("leopard_claw", 1, 0)))),
+                S("leopard_claw", "whetstone", "she_wolf_hide"),
+                (3, L(P("leopard_claw", 0, 0), P("whetstone", 1, 0)))),
             E("lion", "The Lion", EnemyTier.Normal, 0, "Fang & buckler",
                 S("lions_fang", "pilgrims_buckler", "leopard_claw"),
                 (3, L(P("lions_fang", 0), P("pilgrims_buckler", 1, 0)))),
@@ -119,8 +119,8 @@ namespace GridBattle
 
             // ---------------- circle 3: Gluttony ----------------
             E("cerberus", "Cerberus", EnemyTier.Normal, 3, "Three heads",
-                S("cerberus_collar", "rain_of_filth", "centurion_helm", "leopard_claw"),
-                (3, L(P("cerberus_collar", 0, 0), P("rain_of_filth", 1, 0), P("centurion_helm", 1, 1), P("cerberus_collar", 2, 0)))),
+                S("cerberus_collar", "rain_of_filth", "centurion_helm", "lions_fang"),
+                (3, L(P("cerberus_collar", 0, 0), P("centurion_helm", 0, 2), P("rain_of_filth", 1, 0), P("lions_fang", 2)))),
 
             // ---------------- circle 4: Greed ----------------
             E("plutus", "Plutus", EnemyTier.Normal, 4, "Boulders & hoards",
@@ -143,14 +143,14 @@ namespace GridBattle
 
             // ---------------- circle 7: Violence (width 4) ----------------
             E("minotaur", "The Minotaur", EnemyTier.Normal, 7, "Horns",
-                S("minotaur_horn", "lions_fang", "pilgrims_buckler", "centurion_helm"),
-                (4, L(P("minotaur_horn", 0, 0), P("centurion_helm", 0, 2), P("lions_fang", 1), P("pilgrims_buckler", 2, 0), P("minotaur_horn", 3, 0)))),
+                S("minotaur_horn", "lions_fang", "pilgrims_buckler", "centurion_helm", "she_wolf_hide"),
+                (4, L(P("minotaur_horn", 0, 0), P("centurion_helm", 0, 2), P("lions_fang", 1), P("pilgrims_buckler", 2, 0), P("she_wolf_hide", 3, 0)))),
             E("centaur", "Centaur of Phlegethon", EnemyTier.Normal, 7, "Bows",
                 S("chirons_longbow", "hunters_bow", "hunters_quiver", "lions_fang"),
                 (4, L(P("chirons_longbow", 0, 0), P("hunters_quiver", 0, 2), P("lions_fang", 2), P("hunters_bow", 3)))),
             E("harpy", "Harpy", EnemyTier.Normal, 7, "Talons & boughs",
                 S("harpy_talons", "bleeding_bough", "she_wolf_hide", "thorn_of_the_dark_wood"),
-                (4, L(P("harpy_talons", 0, 0), P("harpy_talons", 1, 0), P("bleeding_bough", 2), P("she_wolf_hide", 3, 0)))),
+                (4, L(P("harpy_talons", 0, 0), P("thorn_of_the_dark_wood", 1), P("bleeding_bough", 2), P("she_wolf_hide", 3, 0)))),
             E("capaneus", "Capaneus", EnemyTier.Normal, 7, "Defiance under fire",
                 S("capaneus_blade", "rain_of_fire", "desert_sands", "sparking_dagger", "centurion_helm"),
                 (4, L(P("capaneus_blade", 0), P("rain_of_fire", 1, 0), P("desert_sands", 1, 1), P("sparking_dagger", 2, 0), P("centurion_helm", 3, 0)))),
@@ -165,8 +165,8 @@ namespace GridBattle
                 (5, L(P("malebranche_hook", 0), P("barbariccias_trumpet", 1, 0), P("pitch_of_malebolge", 1, 2), P("bolgia_falchion", 2),
                     P("sulphur_gem", 3, 0), P("malebranche_hook", 4)))),
             E("thief", "Thief", EnemyTier.Normal, 8, "Serpents & flame",
-                S("serpent_of_the_thieves", "sparking_dagger", "sulphur_gem", "tongue_of_flame", "leaden_cloak"),
-                (5, L(P("serpent_of_the_thieves", 0, 0), P("sulphur_gem", 0, 2), P("serpent_of_the_thieves", 1, 0), P("sparking_dagger", 2, 0),
+                S("serpent_of_the_thieves", "sparking_dagger", "sulphur_gem", "tongue_of_flame", "leaden_cloak", "pitch_of_malebolge"),
+                (5, L(P("serpent_of_the_thieves", 0, 0), P("sulphur_gem", 0, 2), P("pitch_of_malebolge", 1, 0), P("sparking_dagger", 2, 0),
                     P("tongue_of_flame", 3, 0), P("leaden_cloak", 4, 0)))),
 
             // ---------------- circle 9: Treachery (width 5) ----------------
@@ -175,7 +175,7 @@ namespace GridBattle
                 (5, L(P("giants_cudgel", 0), P("nimrods_horn", 2, 0), P("centurion_helm", 2, 2), P("chirons_longbow", 3, 0), P("frost_of_antenora", 3, 2)))),
             E("traitor", "Traitor of Cocytus", EnemyTier.Normal, 9, "Ice shards",
                 S("shard_of_cocytus", "frozen_tears_of_ptolomea", "frost_of_antenora", "bolgia_falchion", "leaden_cloak"),
-                (5, L(P("shard_of_cocytus", 0, 0), P("frozen_tears_of_ptolomea", 0, 2), P("shard_of_cocytus", 1, 0), P("frost_of_antenora", 1, 2),
+                (5, L(P("shard_of_cocytus", 0, 0), P("frozen_tears_of_ptolomea", 0, 2), P("frozen_tears_of_ptolomea", 1, 0), P("frost_of_antenora", 1, 2),
                     P("bolgia_falchion", 2), P("leaden_cloak", 3, 0), P("centurion_helm", 3, 2)))),
             E("lucifer", "Lucifer", EnemyTier.Boss, 9, "The frozen king",
                 S("breath_of_lucifer", "crown_of_three_faces", "frozen_tears_of_ptolomea", "shard_of_cocytus", "frost_of_antenora", "centurion_helm"),

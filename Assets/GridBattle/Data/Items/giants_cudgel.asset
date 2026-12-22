@@ -17,20 +17,21 @@ MonoBehaviour:
   width: 2
   height: 3
   tags: 0000000002000000
-  rarity: 2
+  rarity: 3
   cooldownMs: 9000
-  price: 10
+  price: 14
   minAct: 1
   minCircle: 0
   exclusive: 1
   shopCircle: -1
   usesPerBattle: 0
   consumable: 0
-  description: Shatter 15 enemy Block, then deal 45 damage.
+  description: Shatter 30 enemy Block, then deal 60 damage. When another Blunt item
+    triggers, charge this by 1.5s.
   effects:
   - trigger: 0
     action: 18
-    amount: 15
+    amount: 30
     ms: 0
     pct: 0
     target: 0
@@ -55,7 +56,7 @@ MonoBehaviour:
     grantedTarget: 0
   - trigger: 0
     action: 0
-    amount: 45
+    amount: 60
     ms: 0
     pct: 0
     target: 0
@@ -69,6 +70,31 @@ MonoBehaviour:
     excludeTag: 0
     filterTrigger: 0
     triggerTag: 0
+    filterTrigger2: 0
+    triggerTag2: 0
+    threshold: 0
+    pierce: 0
+    grantedAction: 0
+    grantedAmount: 0
+    grantedMs: 0
+    grantedPct: 0
+    grantedTarget: 0
+  - trigger: 5
+    action: 8
+    amount: 0
+    ms: 1500
+    pct: 0
+    target: 3
+    filterByTag: 0
+    targetTag: 0
+    filterByTag2: 0
+    targetTag2: 0
+    requireAdjacent: 0
+    adjacentTag: 0
+    excludeByTag: 0
+    excludeTag: 0
+    filterTrigger: 1
+    triggerTag: 2
     filterTrigger2: 0
     triggerTag2: 0
     threshold: 0

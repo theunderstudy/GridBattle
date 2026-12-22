@@ -22,22 +22,23 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 7ae40eb799c2ced4982ecccf1f2b2688, type: 2}
   - {fileID: 11400000, guid: 56abdb61994535b4eb11cab8fcfcde83, type: 2}
   - {fileID: 11400000, guid: 7973cd1b3c925fc419663a86ed41483a, type: 2}
-  - {fileID: 11400000, guid: 6bd81a3af54863843a0cd831d5a3aab2, type: 2}
+  - {fileID: 11400000, guid: dd3dd11032271cd40becb9177198e4eb, type: 2}
   loadouts:
   - width: 3
     items:
     - item: {fileID: 11400000, guid: 7ae40eb799c2ced4982ecccf1f2b2688, type: 2}
       x: 0
       y: 0
+    - item: {fileID: 11400000, guid: 7973cd1b3c925fc419663a86ed41483a, type: 2}
+      x: 0
+      y: 2
     - item: {fileID: 11400000, guid: 56abdb61994535b4eb11cab8fcfcde83, type: 2}
       x: 1
       y: 0
-    - item: {fileID: 11400000, guid: 7973cd1b3c925fc419663a86ed41483a, type: 2}
-      x: 1
-      y: 1
-    - item: {fileID: 11400000, guid: 7ae40eb799c2ced4982ecccf1f2b2688, type: 2}
+    - item: {fileID: 11400000, guid: dd3dd11032271cd40becb9177198e4eb, type: 2}
       x: 2
       y: 0
   extraLoot: []
   body: 1
+  hp: 0
   members: []

@@ -17,20 +17,21 @@ MonoBehaviour:
   width: 1
   height: 2
   tags: 000000000100000002000000
-  rarity: 2
+  rarity: 3
   cooldownMs: 7000
-  price: 9
+  price: 14
   minAct: 1
   minCircle: 0
   exclusive: 1
   shopCircle: -1
   usesPerBattle: 0
   consumable: 0
-  description: Deal 6 damage. Haste all your Ranged items for 2s.
+  description: Deal 8 damage. Haste all your Ranged items for 2s. All your Ranged
+    items deal +3 damage.
   effects:
   - trigger: 0
     action: 0
-    amount: 6
+    amount: 8
     ms: 0
     pct: 0
     target: 0
@@ -57,6 +58,31 @@ MonoBehaviour:
     action: 5
     amount: 0
     ms: 2000
+    pct: 0
+    target: 5
+    filterByTag: 1
+    targetTag: 1
+    filterByTag2: 0
+    targetTag2: 0
+    requireAdjacent: 0
+    adjacentTag: 0
+    excludeByTag: 0
+    excludeTag: 0
+    filterTrigger: 0
+    triggerTag: 0
+    filterTrigger2: 0
+    triggerTag2: 0
+    threshold: 0
+    pierce: 0
+    grantedAction: 0
+    grantedAmount: 0
+    grantedMs: 0
+    grantedPct: 0
+    grantedTarget: 0
+  - trigger: 4
+    action: 10
+    amount: 3
+    ms: 0
     pct: 0
     target: 5
     filterByTag: 1

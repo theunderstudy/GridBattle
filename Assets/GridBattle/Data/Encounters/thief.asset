@@ -24,6 +24,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: a9cdca7a6db1f0941add8d44bb8e5526, type: 2}
   - {fileID: 11400000, guid: 19a10ff86dd016942a98808b0540c0ad, type: 2}
   - {fileID: 11400000, guid: 9fd2efdfe7173d341804469056cd8db0, type: 2}
+  - {fileID: 11400000, guid: ad056695f92a3194ca82be19a60217c9, type: 2}
   loadouts:
   - width: 5
     items:
@@ -33,7 +34,7 @@ MonoBehaviour:
     - item: {fileID: 11400000, guid: a9cdca7a6db1f0941add8d44bb8e5526, type: 2}
       x: 0
       y: 2
-    - item: {fileID: 11400000, guid: d7187512522442e47b2d1320841e834c, type: 2}
+    - item: {fileID: 11400000, guid: ad056695f92a3194ca82be19a60217c9, type: 2}
       x: 1
       y: 0
     - item: {fileID: 11400000, guid: fdddd06f8bc6dc54ab5b158d42cc3d80, type: 2}
@@ -46,3 +47,6 @@ MonoBehaviour:
       x: 4
       y: 0
   extraLoot: []
+  body: 0
+  hp: 0
+  members: []

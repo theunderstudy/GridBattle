@@ -34,6 +34,7 @@ Notes 1–12 were approved and built on 2026-12-15 (note 5 with curve A, note 7 
 | 24 | **3D battle scene, hidden enemy grids, group encounters; PC only.** Fights play on a 3D stage of primitive models (player left beside their grid, enemies right). Enemy grids are hidden but fight as before; what they do shows on the models, and Freeze/Slow on them tints the model. Group encounters (Wolf Pack, Harpy Flock) give each enemy its own grid and one shared HP pool. Portrait/phone layout, safe areas and phone-only buttons removed. | Built | Balance of groups not tuned |
 | 25 | **Tag Sim editor tool.** GridBattle > Tag Sim plays the adventure with a bot for every set of three tags (560 sets from 16 tags), the same few seeds per set. The bot ranks items by how many of its tags they list, buys tag items, rests and heals when low, swaps out low-priority items and packs its grid for the best total. Results: wins and steps by tag and by set, sortable; pick a set for its runs and a run for its steps and grid. | Built | 2026-12-22 |
 | 26 | **Harder fights.** Two early fight rows (a second Dark Wood row, a Limbo row; 16 rows in all), enemy HP +5 per row for the first 6 rows then +15 per row (was +5 everywhere), map enemies deal +20% damage. | Built | Early rosters repeat; Wolf Pack the big wall |
+| 27 | **Talent tree, Renown unlocks, Act 2 and prize weapons.** A talent tree learned with XP from fights replaces tag synergies (More HP, then bows, blades and shields; six of its slots are rolled each run). Runs start with one weapon and one shield or trinket. Renown is back and buys unlocks at one flat price. Beating Lucifer opens Act 2, the same descent about twice as hard. All 1x2 weapons and the Giant's Cudgel left the player pool and became stronger, rarer enemy drops. | Built | 2026-12-22; Act 2 only tested with the bot |
 
 **Bot runs before and after (8 seeds; the bot never shops, so this is rough):** fights won 28 → 29, gold left at death 155 → 135. Run strength looks similar for a bot that doesn't buy; the bigger effect will be on players who shop, merge and reroll. Needs a real playtest.
 
@@ -1314,3 +1315,52 @@ From the user's three chart screenshots. **No meta progression for now.**
 
 **Follow-up (2026-12-22): Wolf Pack HP lowered.** The Wolf Pack has a fixed 75 HP (Enemies.cs `WithHp` and `hp: 75` on its asset), down from 110 (two She-Wolves at 55 at Lust). Tag Sim (12 seeds): 87 wins of 6720 (1.3%, up from 74). The Wolf Pack still kills the most runs (1568, down from 1893): its two grids both attack at +20%, so HP alone only goes so far. Next: She-Wolf 855, Cerberus 741, Charon 728.
 
+## 27. Talent tree, Renown unlocks, Act 2 and prize weapons — Built (2026-12-22)
+
+**Ask:** replace the tag talents with the sketched skill tree (XP from fights; slots with several options pick one at random per run); choose one weapon and one other item to start with by drag and drop; meta unlocks at a fixed cost, bought with Renown, in any order; an Act 2 after beating the first, "the same act with everything 2x harder"; take 3x2 items and 2x1 weapons out of the player pool and make them powerful rare enemy drops.
+
+**Answers:** Act 2 is picked at camp. All twelve 1x2 weapons change, plus the 2x3 Giant's Cudgel. Bought grid slots fill a 4th column. The powerful unlocks are existing rare items.
+
+**Talents** (`Talents.cs`, `TalentPanel.cs`). XP per win: 1 fight, 2 elite, 3 boss. Everything resets with the run. A talent can be learned when an arrow from an owned one points to it. Costs by column: 1, 1, 2, 2, 3 XP.
+
+| Branch | 1 | 2 (random) | 3 (random) | 4 |
+|---|---|---|---|---|
+| Start | More HP: +15 Max HP | | | |
+| Bows | Quickdraw: Ranged weapons 20% faster | Eagle Eye: +20% crit · Heavy Draw: +3 damage · Steady Aim: 50% faster with exactly one Ranged weapon | Pinning Shot: crits slow an item 2s · Volley: charge adjacent Ranged items 0.5s · Covering Fire: 3 Block per shot | Deadeye: triple-damage crits |
+| Blades | Bonus Blade Damage: +2 | Keen Edge: +20% crit · Shield Drill: weapons haste Shield items 0.5s · Armour Drill: Physical weapons haste Defensive items 0.5s | Martial Law: with no Elemental or Nature items, non-weapons charge a random weapon 1s · Parry: weapons give 2 Block · Shield Breaker: Physical weapons deal double damage to Block | Dancing Blades: haste adjacent Slashing weapons 0.5s |
+| Shields | Bonus Shield Gain: +2 Block | Thorns: 3 damage to attackers while you have Block · Bristling Guard: weapons +1 damage per Defensive item · Cleansing Guard: Shield items remove 5 Poison and 5 Bleed | Warded Shield: Elemental damage to Block halved · Tempered Shield: Physical damage to Block halved · Concussive Guard: Shield items slow all enemy items 0.5s | Shield Wall: +50% Block next to another Defensive item |
+
+- The column 2 slots link up and down between branches, and so do the column 3 slots.
+- Armour Drill covers every Defensive item: no Armour item has a cooldown, so hasting only Armour would do nothing.
+
+**Starting loadout.** Exactly one weapon and one item that isn't a weapon. Dropping a new weapon on the grid sends the old one to the backpack; anything else that breaks the rule is refused. The default is the Staff and the Buckler, with Rags in the backpack.
+
+**Renown and unlocks** (`MetaData.cs`, `UnlockPanel.cs`). 1 Renown per fight won, 1 more per elite, 5 for beating Lucifer, paid win or lose; double in Act 2. Every unlock costs 10.
+- Grid slot x3: opens a cell of a 4th column, top down.
+- Quick Study: 30% chance of 1 bonus XP per win.
+- Starting weapons: Legion Gladius, Hunter's Bow, Thorn of the Dark Wood, Tomb Brand. Starting items: Roman Scutum, Centurion Helm, Hunter's Quiver, Whetstone, Virgil's Laurel.
+- Powerful items added to rewards and merchants: Lucia's Light, Beatrice's Veil, Medusa's Gaze, Fury's Lash, Capaneus' Blade, Breath of Lucifer, Crown of Three Faces, Ray of the Empyrean. Each general slot has a 3% chance per unlocked item to be one of them, up to 15%.
+
+**Act 2** ("The Inferno, Again"). Same map and enemies. Enemy HP and damage both get +5% at the first step, rising evenly to +75% at Lucifer: 1.1 times as hard at the start, 3 times at the end, twice on average. A flat bonus made the first fight impossible for a starting kit. Profiles with a win already have it open.
+
+**Prize weapons.** Rare or better, never in the general pool. When a reward roll lands on one it really drops 40% of the time.
+- Leopard Claw, Harpy Talons, Shard of Cocytus, Cerberus Collar and the Giant's Cudgel charge when another item of their type triggers (Slashing; Nature; Ice; Demonic or Sulphur; Blunt).
+- Sparking Dagger, Messenger's Wand and Ray of the Empyrean speed up all Lightning or Holy items.
+- Minotaur Horn and Nimrod's Horn give all Piercing or Ranged items +3 damage.
+- Geryon's Sting and Tongue of Flame make all Piercing or Ranged items apply 1 more Poison or Burn. Serpent of the Thieves adds Poison when Nature or Sulphur items trigger.
+- The Leopard, Cerberus, Minotaur, Harpy, Thief and Traitor boards lost duplicate prizes so those fights didn't get harder.
+
+**Balance.** Two starting items and no synergies made the first fight far deadlier, so base Max HP went from 100 to 120 and early enemy HP now starts at 20 and grows 7 a row for 6 rows (was 30 and 5; the same at Lust). Bot results, 560 tag sets:
+
+| Profile | Wins | Average steps cleared (of 16) |
+|---|---|---|
+| Before this change | 0.8% | 4.6 |
+| Act 1, new profile | 0.8% | 5.9 |
+| Act 1, every unlock | 4.8% | 7.5 |
+| Act 2, every unlock | under 0.1% | 4.3 |
+
+- The bot plays random tag sets, so these compare difficulty; they don't predict a player's win rate.
+- Starting with a trinket instead of a shield is much riskier: Staff and Whetstone lost the first fight about two times in three.
+- Tag Sim has an Act picker and an "All unlocks" toggle, and shows each run's talents.
+- Saves: run version 10 drops a run in progress; profile version 6 keeps stats and layout.
+- Tests: ProgressionTests (talents, loadout, unlocks, Act 2, prizes). SynergyTests removed.

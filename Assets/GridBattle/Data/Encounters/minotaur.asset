@@ -23,6 +23,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: dd3dd11032271cd40becb9177198e4eb, type: 2}
   - {fileID: 11400000, guid: c0ea99e293b580f4cb6f8707e36ad11f, type: 2}
   - {fileID: 11400000, guid: 7973cd1b3c925fc419663a86ed41483a, type: 2}
+  - {fileID: 11400000, guid: 9c18aa75c81e71041846d588d3d770fd, type: 2}
   loadouts:
   - width: 4
     items:
@@ -38,9 +39,10 @@ MonoBehaviour:
     - item: {fileID: 11400000, guid: c0ea99e293b580f4cb6f8707e36ad11f, type: 2}
       x: 2
       y: 0
-    - item: {fileID: 11400000, guid: d0d06675366f6fb428b254d789fb88d8, type: 2}
+    - item: {fileID: 11400000, guid: 9c18aa75c81e71041846d588d3d770fd, type: 2}
       x: 3
       y: 0
   extraLoot: []
   body: 2
+  hp: 0
   members: []

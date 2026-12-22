@@ -29,7 +29,7 @@ MonoBehaviour:
     - item: {fileID: 11400000, guid: d8f3c65dfe4fcca4da006b26dd95f3df, type: 2}
       x: 0
       y: 0
-    - item: {fileID: 11400000, guid: d8f3c65dfe4fcca4da006b26dd95f3df, type: 2}
+    - item: {fileID: 11400000, guid: 677bb07482f5a664e94b0b2948841546, type: 2}
       x: 1
       y: 0
     - item: {fileID: 11400000, guid: 797af558c4518ec49a05e25c91a92df4, type: 2}
@@ -40,4 +40,5 @@ MonoBehaviour:
       y: 0
   extraLoot: []
   body: 3
+  hp: 0
   members: []

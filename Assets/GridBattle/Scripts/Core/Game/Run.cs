@@ -42,11 +42,12 @@ namespace GridBattle
 
     public static class Run
     {
-        /// <summary>Run save format; 9 since two early steps were added (2026-12-22), so older saves are dropped.</summary>
-        public const int Version = 9;
+        /// <summary>Run save format; 10 since the talent tree replaced tag synergies (2026-12-22), so older saves are dropped.</summary>
+        public const int Version = 10;
         /// <summary>Act 1, the Inferno, is the whole game for now; later acts are where the power keeps scaling.</summary>
         public const int Acts = 1;
-        public const int BaseMaxHp = 100;
+        /// <summary>Was 100 until 2026-12-22: runs now start with two items instead of three.</summary>
+        public const int BaseMaxHp = 120;
         public const int BenchWidth = 4;
         /// <summary>Fraction of max HP healed after every win.</summary>
         public const double PostWinHeal = 0.1;
@@ -98,13 +99,13 @@ namespace GridBattle
         /// <summary>Growing the grid also grows the character: + max HP (and current HP).</summary>
         public const int GrowthMaxHp = 20;
         private const double BossFill = 0.75;
-        private const int EnemyHpBase = 30;
+        private const int EnemyHpBase = 20;
         /// <summary>Enemy HP gained per map step after the early rows (was 5 everywhere until 2026-12-22).</summary>
         public const int EnemyHpPerStep = 15;
         /// <summary>The first rows (the Dark Wood to Lust) grow enemy HP gently, so the opening fights stay fair.</summary>
-        public const int EarlyHpRows = 6, EnemyHpPerEarlyStep = 5;
+        public const int EarlyHpRows = 6, EnemyHpPerEarlyStep = 7;
 
-        /// <summary>Unscaled enemy HP at a step: +5 per row through the early rows, +15 per row after.</summary>
+        /// <summary>Unscaled enemy HP at a step: 20, +7 per row through the early rows, +15 per row after.</summary>
         public static int BaseEnemyHpAt(int progress) =>
             EnemyHpBase + EnemyHpPerEarlyStep * Math.Min(progress, EarlyHpRows) + EnemyHpPerStep * Math.Max(0, progress - EarlyHpRows);
         /// <summary>Map enemies deal this much more damage (+20% since 2026-12-22).</summary>
@@ -179,9 +180,19 @@ namespace GridBattle
             ItemPool = null,
         };
 
+        /// <summary>A starting grid: <paramref name="width"/> full columns, then a column with only its top cells open.</summary>
+        public static ItemGrid StarterGrid(int width, int extraCells)
+        {
+            extraCells = Math.Max(0, Math.Min(Board.GridHeight, extraCells));
+            var g = new ItemGrid(width + (extraCells > 0 ? 1 : 0), Board.GridHeight);
+            if (extraCells > 0) for (int y = extraCells; y < Board.GridHeight; y++) g.closed.Add(width * Board.GridHeight + y);
+            return g;
+        }
+
         public static BoardState StarterBoard(RunSetup setup)
         {
             var b = Board.Create(setup.GridWidth, setup.BenchWidth);
+            b.grid = StarterGrid(setup.GridWidth, setup.ExtraCells);
             foreach (var i in setup.Kit) b.grid.items.Add(i.Clone());
             return b;
         }
@@ -210,8 +221,10 @@ namespace GridBattle
                 map = GenerateMap(seed),
                 phase = RunPhase.Map,
                 gold = setup.StartGold,
-                mods = new RunMods { postWinHeal = setup.PostWinHeal, goldPerWinBonus = setup.GoldPerWinBonus },
+                mods = new RunMods { postWinHeal = setup.PostWinHeal, goldPerWinBonus = setup.GoldPerWinBonus, bonusXpPct = setup.BonusXpPct },
                 itemPool = setup.ItemPool?.ToList() ?? new List<string>(),
+                powerItems = setup.PowerItems?.ToList() ?? new List<string>(),
+                talentsOffered = Talents.Roll(seed),
             };
         }
 
@@ -278,7 +291,7 @@ namespace GridBattle
             Hp = run.hp,
             BaseMaxHp = run.baseMaxHp,
             Grid = run.board.grid,
-            Synergies = true,
+            Talents = run.talents,
         };
 
         public static int MaxHp(RunState run, DefLookup getDef) => Battle.Preview(PlayerFighter(run), getDef).MaxHp;
@@ -286,14 +299,28 @@ namespace GridBattle
         /// <summary>How far into the run a step is (0-based over the whole map), for enemy HP and grid fill.</summary>
         private static int Progress(RunState run) => (run.act - 1) * StepsPerAct + run.step;
 
-        public static int EnemyHp(RunState run, EnemyTier tier)
+        /// <summary>Rises steadily through the whole descent, more so in a harder adventure.</summary>
+        public static int EnemyHp(RunState run, EnemyTier tier) => ForAdventure(run, JsMath.Round(BaseEnemyHpAt(Progress(run)) * TierHp(tier)));
+
+        /// <summary>The adventure's + % on enemy HP and damage at the run's current step.</summary>
+        public static int AdventurePct(RunState run)
         {
-            // Rises steadily through the whole descent.
-            return JsMath.Round(BaseEnemyHpAt(Progress(run)) * TierHp(tier));
+            var a = Adventures.Get(run.adventure);
+            return a.EnemyPctFirst + JsMath.Round((a.EnemyPctLast - a.EnemyPctFirst) * Math.Min(run.step, StepsPerAct - 1) / (double)(StepsPerAct - 1));
         }
 
+        private static int ForAdventure(RunState run, int hp)
+        {
+            int pct = AdventurePct(run);
+            return pct == 0 ? hp : JsMath.Round(hp * (100 + pct) / 100.0);
+        }
+
+        /// <summary>+ % on enemy hits in this run: the map's own bonus times the adventure's.</summary>
+        public static int EnemyDamagePctFor(RunState run) =>
+            JsMath.Round((100 + EnemyDamagePct) * (100 + AdventurePct(run)) / 100.0) - 100;
+
         /// <summary>An enemy's HP in a run: its fixed HP if it has one, else the map's scaling.</summary>
-        public static int EnemyHp(RunState run, EnemyDef def) => def.Hp > 0 ? def.Hp : EnemyHp(run, def.Tier);
+        public static int EnemyHp(RunState run, EnemyDef def) => def.Hp > 0 ? ForAdventure(run, def.Hp) : EnemyHp(run, def.Tier);
 
         /// <summary>What the map's scaling gives an enemy of this tier on the first Act 1 step of its circle (for the editor).</summary>
         public static int ScaledEnemyHp(int circle, EnemyTier tier)
@@ -339,10 +366,10 @@ namespace GridBattle
                 x0 += grid.width + 1;
             }
             int width = Math.Max(1, x0 - 1);
-            if (def.IsGroup && def.Hp > 0) hp = def.Hp;
+            if (def.IsGroup && def.Hp > 0) hp = ForAdventure(run, def.Hp);
             return new FighterInput
             {
-                Name = def.Name, Hp = hp, BaseMaxHp = hp, StartFull = true, DamagePct = EnemyDamagePct,
+                Name = def.Name, Hp = hp, BaseMaxHp = hp, StartFull = true, DamagePct = EnemyDamagePctFor(run),
                 Grid = new ItemGrid(width, Board.GridHeight, items), Members = info.ToArray(),
             };
         }
@@ -432,6 +459,10 @@ namespace GridBattle
             next.stats.goldEarned += reward;
             if (def.Tier == EnemyTier.Elite) next.stats.elitesWon++;
             if (def.Tier == EnemyTier.Boss) next.stats.bossesWon++;
+            next.lastXpBonus = run.mods.bonusXpPct > 0 && new Rng(Seeds.Derive(run.seed, node.id, "xp")).Chance(run.mods.bonusXpPct);
+            next.lastXp = XpForWin(def.Tier) + (next.lastXpBonus ? 1 : 0);
+            next.xp += next.lastXp;
+            next.xpEarned += next.lastXp;
 
             // Consumables that fired are used up for the rest of the run.
             next.lastConsumed = UsedUp(result);
@@ -455,7 +486,7 @@ namespace GridBattle
             }
 
             next.loot = Loot.Roll(Seeds.Derive(run.seed, node.id, "loot"), run.act, CircleOf(run), def.Tier, def.Name,
-                enemy.Grid.items.Select(i => i.defId), pool, def.ExtraLoot);
+                enemy.Grid.items.Select(i => i.defId), pool, def.ExtraLoot, run.powerItems);
             // Growth is automatic: a new column on the right and more Max HP.
             bool grows = Board.CanGrow(run.board) && (GrowsAt(run.act, run.step) || (node.type == NodeType.Boss && run.act < Acts));
             if (grows) ApplyGrowth(next);
@@ -544,6 +575,30 @@ namespace GridBattle
         public static RunState DiscardItem(RunState run, ItemRef r, DefLookup getDef) => SetBoard(run, Board.RemoveItem(run.board, r), getDef);
 
         // ---------------------------------------------------------------------------
+        // Talents
+        // ---------------------------------------------------------------------------
+
+        /// <summary>XP for beating a fight, before any bonus.</summary>
+        public static int XpForWin(EnemyTier tier) => tier == EnemyTier.Normal ? 1 : tier == EnemyTier.Elite ? 2 : 3;
+
+        public static Talents.Failure CanLearn(RunState run, string talentId) =>
+            IsOver(run) ? Talents.Failure.Unknown : Talents.CanLearn(talentId, run.talentsOffered, run.talents, run.xp);
+
+        /// <summary>Whether there's any talent to learn right now.</summary>
+        public static bool AnyTalentAffordable(RunState run) => run.talentsOffered.Any(id => CanLearn(run, id) == Talents.Failure.None);
+
+        /// <summary>Learn a talent for its slot's XP. More HP also gives that HP now. Unchanged if it can't be learned.</summary>
+        public static RunState LearnTalent(RunState run, string talentId)
+        {
+            if (CanLearn(run, talentId) != Talents.Failure.None) return run;
+            var next = run.Clone();
+            next.xp -= Talents.SlotOf(talentId).Cost;
+            next.talents.Add(talentId);
+            next.hp += Talents.ForBattle(new[] { talentId }).MaxHp;
+            return next;
+        }
+
+        // ---------------------------------------------------------------------------
         // Gold and selling
         // ---------------------------------------------------------------------------
 
@@ -575,7 +630,7 @@ namespace GridBattle
             uint seed = Seeds.Derive(run.seed, nodeId, "shop", 0);
             int bump = ShopPricePerAct * (run.act - 1);
             var shop = new ShopState { nodeId = nodeId };
-            foreach (var id in Loot.RollShopItems(seed, run.act, CircleOf(run), pool, ShopItemCount, Template(run).Bias))
+            foreach (var id in Loot.RollShopItems(seed, run.act, CircleOf(run), pool, ShopItemCount, Template(run).Bias, run.powerItems))
                 shop.items.Add(new ShopItem { defId = id, price = getDef(id).Price + bump });
             return shop;
         }

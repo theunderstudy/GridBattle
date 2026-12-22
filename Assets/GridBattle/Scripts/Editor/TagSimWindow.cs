@@ -34,6 +34,8 @@ namespace GridBattle.EditorTools
 
         [SerializeField] private int _seeds = 12;
         [SerializeField] private int _firstSeed = 1;
+        [SerializeField] private string _adventure = Adventures.Inferno;
+        [SerializeField] private bool _allUnlocks;
         [SerializeField] private List<Tag> _excluded = new List<Tag>();
         [SerializeField] private List<SetResult> _results = new List<SetResult>();
         [SerializeField] private SortKey _sort = SortKey.Rank;
@@ -89,12 +91,18 @@ namespace GridBattle.EditorTools
             var first = new IntegerField("First seed") { value = _firstSeed, style = { width = 120 } };
             first.labelElement.style.minWidth = 65;
             first.RegisterValueChangedCallback(e => { _firstSeed = Mathf.Max(1, e.newValue); first.SetValueWithoutNotify(_firstSeed); });
+            var names = Adventures.All.Select(a => a.ActNames[0]).ToList();
+            var act = new DropdownField(names, Mathf.Max(0, Array.FindIndex(Adventures.All, a => a.Id == _adventure))) { tooltip = "Which adventure the bot plays", style = { width = 80 } };
+            act.RegisterValueChangedCallback(e => _adventure = Adventures.All[names.IndexOf(e.newValue)].Id);
+            var unlocks = new Toggle("All unlocks") { value = _allUnlocks, tooltip = "Start runs from a profile that has bought everything at camp: 3 grid slots, bonus XP and the powerful items", style = { marginLeft = 6, marginRight = 6 } };
+            unlocks.labelElement.style.minWidth = 0;
+            unlocks.RegisterValueChangedCallback(e => _allUnlocks = e.newValue);
             _runButton = new Button(StartAll) { text = "Run all sets" };
             _stopButton = new Button(Stop) { text = "Stop" };
             var csv = new Button(CopyCsv) { text = "Copy CSV" };
             _progress = new ProgressBar { style = { flexGrow = 1, minWidth = 120, marginLeft = 6 } };
             _status = new Label { style = { marginLeft = 6, color = Dim } };
-            bar.Add(seeds); bar.Add(first); bar.Add(_runButton); bar.Add(_stopButton); bar.Add(csv); bar.Add(_progress);
+            bar.Add(seeds); bar.Add(first); bar.Add(act); bar.Add(unlocks); bar.Add(_runButton); bar.Add(_stopButton); bar.Add(csv); bar.Add(_progress);
             root.Add(bar);
             root.Add(_status);
 
@@ -180,6 +188,7 @@ namespace GridBattle.EditorTools
                 for (int k = 0; k < _seeds; k++)
                     _queue.Enqueue((s, (uint)(_firstSeed + k)));
             _total = _queue.Count;
+            _setup = SetupFor(_adventure, _allUnlocks);
             _set = _run = _step = -1;
             _filter.Clear();
             _clock = Stopwatch.StartNew();
@@ -197,6 +206,16 @@ namespace GridBattle.EditorTools
 
         private bool Running => _queue != null;
 
+        private RunSetup _setup;
+
+        /// <summary>What a run takes from the camp: a new profile, or one that has bought every unlock.</summary>
+        private static RunSetup SetupFor(string adventure, bool allUnlocks)
+        {
+            var meta = Meta.New();
+            if (allUnlocks) meta.unlocks = MetaData.Unlocks.SelectMany(u => Enumerable.Repeat(u.Id, u.Max)).ToList();
+            return Meta.RunSetup(meta, Items.All, adventure);
+        }
+
         private void Tick()
         {
             if (_queue == null) { EditorApplication.update -= Tick; return; }
@@ -207,7 +226,7 @@ namespace GridBattle.EditorTools
                 var (set, seed) = _queue.Dequeue();
                 var tags = _results[set].tags;
                 BotRun r;
-                try { r = TagBot.Play(seed, tags, Items.Lookup, all); }
+                try { r = TagBot.Play(seed, tags, Items.Lookup, all, _setup); }
                 catch (Exception e) { r = new BotRun { Tags = tags, Seed = seed, DiedAt = "Error: " + e.Message }; UnityEngine.Debug.LogException(e); }
                 _results[set].runs.Add(r);
             }
@@ -446,6 +465,11 @@ namespace GridBattle.EditorTools
             _detail.Add(new Label("Gold border = has one of the bot's tags. ^ marks = merge level. Click a step to see its grid.") { style = { color = Dim, fontSize = 11, marginBottom = 8 } });
 
             // Timeline
+            if (r.Talents != null && r.Talents.Count > 0)
+            {
+                _detail.Add(new Label("TALENTS") { style = { unityFontStyleAndWeight = FontStyle.Bold, color = new Color(.75f, .75f, .75f), marginBottom = 2 } });
+                _detail.Add(new Label(string.Join("  →  ", r.Talents)) { style = { whiteSpace = WhiteSpace.Normal, marginBottom = 8 } });
+            }
             _detail.Add(new Label("STEPS") { style = { unityFontStyleAndWeight = FontStyle.Bold, color = new Color(.75f, .75f, .75f), marginBottom = 2 } });
             for (int i = 0; i < r.Steps.Count; i++) _detail.Add(StepRow(r, i));
         }

@@ -34,6 +34,15 @@ namespace GridBattle
         /// <summary>Chance that the last general slot shows a teaser item instead (only from TeaserMinCircle down).</summary>
         public static double TeaserChance(EnemyTier t) => t == EnemyTier.Normal ? 0.08 : t == EnemyTier.Elite ? 0.25 : 0;
         public const int TeaserMinCircle = 6;
+
+        /// <summary>
+        /// Chance that a general reward or merchant slot is one of the power items the profile unlocked: 3% for each
+        /// unlocked, up to 15%. Unlocking more mostly adds variety, not a flood.
+        /// </summary>
+        public static double PowerItemChance(int unlocked) => Math.Min(0.15, 0.03 * unlocked);
+
+        /// <summary>When a roll for enemy gear lands on a prize (1x2 weapons, the Giant's Cudgel), the chance it really drops.</summary>
+        public const double PrizeDropChance = 0.4;
         private static int TeaserWeight(Rarity r) => r == Rarity.Rare ? 4 : r == Rarity.Epic ? 2 : r == Rarity.Legendary ? 1 : 0;
 
         /// <summary>Rarity weights for later acts (index = act - 2). Act 1 uses the player's drop table (DropTables).</summary>
@@ -76,6 +85,16 @@ namespace GridBattle
             return Rarity.Common;
         }
 
+        /// <summary>A power item for this slot, or null (always, with none unlocked; no random number is used then).</summary>
+        private static ItemDef RollPower(Rng rng, List<ItemDef> powers, ICollection<string> taken)
+        {
+            if (powers.Count == 0 || rng.Next() >= PowerItemChance(powers.Count)) return null;
+            return rng.Pick(powers.Where(d => !taken.Contains(d.Id)).ToList());
+        }
+
+        private static List<ItemDef> PowerDefs(List<ItemDef> pool, IEnumerable<string> ids) =>
+            (ids ?? Enumerable.Empty<string>()).Select(id => pool.FirstOrDefault(d => d.Id == id)).Where(d => d != null).ToList();
+
         /// <summary>Rarities with no eligible items fall back to the next lower one.</summary>
         private static ItemDef RollGeneral(Rng rng, int[] weights, List<ItemDef> items, ICollection<string> exclude)
         {
@@ -91,7 +110,8 @@ namespace GridBattle
         /// Merchant stock: the circle's special wares first (ShopCircle), then distinct general-table items. With a
         /// bias, half the slots prefer items carrying one of those tags (the circle's local stock).
         /// </summary>
-        public static List<string> RollShopItems(uint seed, int act, int circle, IEnumerable<ItemDef> pool, int count, IReadOnlyList<Tag> bias = null)
+        public static List<string> RollShopItems(uint seed, int act, int circle, IEnumerable<ItemDef> pool, int count, IReadOnlyList<Tag> bias = null,
+            IEnumerable<string> powerItems = null)
         {
             var rng = new Rng(seed);
             var all = pool.ToList();
@@ -99,9 +119,12 @@ namespace GridBattle
             var weights = RarityWeights(act, circle);
             var taken = new List<string>();
             if (act <= 1) foreach (var d in all) if (d.ShopCircle == circle && !taken.Contains(d.Id)) taken.Add(d.Id);
+            var powers = PowerDefs(all, powerItems);
             var biased = bias != null && bias.Count > 0 ? general.Where(d => bias.Any(t => d.HasTag(t))).ToList() : new List<ItemDef>();
             while (taken.Count < count)
             {
+                var power = RollPower(rng, powers, taken);
+                if (power != null) { taken.Add(power.Id); continue; }
                 bool useBias = biased.Count > 0 && rng.Chance(50);
                 var d = (useBias ? RollGeneral(rng, weights, biased, taken) : null) ?? RollGeneral(rng, weights, general, taken);
                 if (d == null) break;
@@ -111,7 +134,7 @@ namespace GridBattle
         }
 
         public static List<LootOffer> Roll(uint seed, int act, int circle, EnemyTier tier, string enemyName, IEnumerable<string> enemyGear,
-            IEnumerable<ItemDef> pool, IEnumerable<string> extraLoot = null)
+            IEnumerable<ItemDef> pool, IEnumerable<string> extraLoot = null, IEnumerable<string> powerItems = null)
         {
             var rng = new Rng(seed);
             var all = pool.ToList();
@@ -120,6 +143,7 @@ namespace GridBattle
             var gear = enemyGear.Distinct().ToList(); // keeps first-seen order, like a JS Set
             var offers = new List<LootOffer>();
             var taken = new List<string>();
+            var powers = PowerDefs(all, powerItems);
 
             foreach (var id in extraLoot ?? Enumerable.Empty<string>())
             {
@@ -133,6 +157,7 @@ namespace GridBattle
                 var options = gear.Where(id => !taken.Contains(id)).ToList();
                 var id = rng.Pick(options);
                 if (id == null) return false;
+                if ((all.FirstOrDefault(d => d.Id == id)?.IsPrize ?? false) && rng.Next() >= PrizeDropChance) return false;
                 offers.Add(new LootOffer { defId = id, droppedBy = enemyName });
                 taken.Add(id);
                 return true;
@@ -141,6 +166,13 @@ namespace GridBattle
             while (offers.Count < Offers)
             {
                 if (rng.Next() < EnemyDropChance(tier) && TakeGear()) continue;
+                var power = RollPower(rng, powers, taken);
+                if (power != null)
+                {
+                    offers.Add(new LootOffer { defId = power.Id });
+                    taken.Add(power.Id);
+                    continue;
+                }
                 var d = RollGeneral(rng, weights, general, taken);
                 if (d == null) break;
                 offers.Add(new LootOffer { defId = d.Id });

@@ -17,16 +17,17 @@ MonoBehaviour:
   width: 1
   height: 2
   tags: 0000000003000000
-  rarity: 0
+  rarity: 1
   cooldownMs: 2000
-  price: 3
+  price: 6
   minAct: 1
   minCircle: 0
   exclusive: 5
   shopCircle: -1
   usesPerBattle: 0
   consumable: 0
-  description: Deal 3 damage. 15% crit chance.
+  description: Deal 3 damage. 25% crit chance. When another Slashing item triggers,
+    charge this by 0.5s.
   effects:
   - trigger: 0
     action: 0
@@ -57,7 +58,7 @@ MonoBehaviour:
     action: 12
     amount: 0
     ms: 0
-    pct: 15
+    pct: 25
     target: 3
     filterByTag: 0
     targetTag: 0
@@ -69,6 +70,31 @@ MonoBehaviour:
     excludeTag: 0
     filterTrigger: 0
     triggerTag: 0
+    filterTrigger2: 0
+    triggerTag2: 0
+    threshold: 0
+    pierce: 0
+    grantedAction: 0
+    grantedAmount: 0
+    grantedMs: 0
+    grantedPct: 0
+    grantedTarget: 0
+  - trigger: 5
+    action: 8
+    amount: 0
+    ms: 500
+    pct: 0
+    target: 3
+    filterByTag: 0
+    targetTag: 0
+    filterByTag2: 0
+    targetTag2: 0
+    requireAdjacent: 0
+    adjacentTag: 0
+    excludeByTag: 0
+    excludeTag: 0
+    filterTrigger: 1
+    triggerTag: 3
     filterTrigger2: 0
     triggerTag2: 0
     threshold: 0

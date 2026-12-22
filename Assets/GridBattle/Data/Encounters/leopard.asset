@@ -20,7 +20,7 @@ MonoBehaviour:
   theme: Quick claws
   pool:
   - {fileID: 11400000, guid: 6bd81a3af54863843a0cd831d5a3aab2, type: 2}
-  - {fileID: 11400000, guid: 32634a165336a6b4ebad16752afb68f0, type: 2}
+  - {fileID: 11400000, guid: 183b20edaf0e8f4468dc17dc9720d4bf, type: 2}
   - {fileID: 11400000, guid: 9c18aa75c81e71041846d588d3d770fd, type: 2}
   loadouts:
   - width: 3
@@ -28,9 +28,10 @@ MonoBehaviour:
     - item: {fileID: 11400000, guid: 6bd81a3af54863843a0cd831d5a3aab2, type: 2}
       x: 0
       y: 0
-    - item: {fileID: 11400000, guid: 6bd81a3af54863843a0cd831d5a3aab2, type: 2}
+    - item: {fileID: 11400000, guid: 183b20edaf0e8f4468dc17dc9720d4bf, type: 2}
       x: 1
       y: 0
   extraLoot: []
   body: 1
+  hp: 0
   members: []

@@ -66,6 +66,7 @@ namespace GridBattle.UI
                 var stats = El("enc-stats");
                 stats.Add(Lbl($"HP {Battle.Preview(enemy, getDef).MaxHp}", "chip enc-hp")); // full HP, item bonuses included
                 stats.Add(Lbl($"+{Run.GoldForWin(def.Tier, act) + (run.mods?.goldPerWinBonus ?? 0)} gold", "chip enc-gold"));
+                stats.Add(Lbl($"+{Run.XpForWin(def.Tier)} XP", "chip enc-xp"));
                 root.Add(stats);
                 var prev = El("enemy-preview");
                 prev.Add(GridDraw.EnemyMini(enemy, getDef, miniCell, idx => h.InspectEnemyItem(enemy, idx)));
@@ -112,6 +113,7 @@ namespace GridBattle.UI
             root.Add(head);
             var stats = El("enc-stats");
             stats.Add(Lbl($"+{Run.GoldForWin(def.Tier, act) + (run.mods?.goldPerWinBonus ?? 0)} gold", "chip enc-gold"));
+            stats.Add(Lbl(run.lastXpBonus ? $"+{run.lastXp} XP · bonus!" : $"+{run.lastXp} XP", "chip enc-xp"));
             root.Add(stats);
             var grid = El("enemy-preview defeated");
             grid.Add(GridDraw.EnemyMini(enemy, getDef, miniCell, idx => h.InspectEnemyItem(enemy, idx)));
@@ -120,46 +122,39 @@ namespace GridBattle.UI
             return true;
         }
 
-        /// <summary>Mouse over / off a synergy square in the character panel: the controller shows its details.</summary>
-        public static Action<SynergyStatus> SynergyHovered;
-        public static Action SynergyUnhovered;
+        /// <summary>Mouse over / off a talent square in the character panel: the controller shows its details.</summary>
+        public static Action<string> TalentHovered;
+        public static Action TalentUnhovered;
 
-        private static string Initials(string name)
-        {
-            var words = name.Split(new[] { ' ', '-' }, StringSplitOptions.RemoveEmptyEntries);
-            return words.Length >= 2 ? $"{char.ToUpperInvariant(words[0][0])}{char.ToUpperInvariant(words[1][0])}" : name.Substring(0, Math.Min(2, name.Length));
-        }
-
-        /// <summary>Two-letter code for a tag on synergy squares.</summary>
-        public static string TagCode(Tag t) => t == Tag.Demonic ? "Dm" : t == Tag.Defensive ? "Df" : t.ToString().Substring(0, 2);
-
-        /// <summary>A synergy in a details panel: its tag and count, what it does, and whether your grid has it.</summary>
-        public static void SynergyDetails(VisualElement root, SynergyStatus s)
+        /// <summary>A learned talent in the details panel: what it does, and whether it's working with the grid.</summary>
+        public static void TalentDetails(VisualElement root, string id, RunState run, DefLookup getDef)
         {
             root.Clear();
-            var d = s.Def;
-            var icon = Lbl(TagCode(d.Tag) + d.Count, "d-icon synergy-icon fam-" + TagRules.Family(d.Tag).ToLowerInvariant());
-            root.Add(El("d-head", icon, El("d-title", Lbl($"{d.Tag} {d.Count}", "d-name"), Lbl($"Synergy · {d.Count} {d.Tag} items", "rarity-label muted"))));
-            root.Add(Lbl(d.Text, "wrap d-desc"));
-            root.Add(Lbl(s.Active ? $"Active: you have {s.Have} {d.Tag} items." : $"Inactive: you have {s.Have} of {d.Count} {d.Tag} items.",
-                "wrap skill-status " + (s.Active ? "on" : "off")));
-            root.Add(Lbl("Only tags printed on an item count.", "muted wrap"));
+            var t = Talents.Get(id);
+            var branch = Talents.SlotOf(id).Branch;
+            root.Add(El("d-head", Lbl(TalentPanel.Initials(t.Name), "d-icon talent-icon branch-" + branch.ToString().ToLowerInvariant()),
+                El("d-title", Lbl(t.Name, "d-name"), Lbl(TalentPanel.BranchName(branch), "rarity-label muted"))));
+            root.Add(Lbl(t.Text, "wrap d-desc"));
+            var (active, why) = Talents.Status(id, run.board.grid, getDef);
+            if (!active) root.Add(Lbl(why, "wrap skill-status off"));
+            root.Add(Lbl("Click to open the talent tree.", "muted wrap"));
         }
 
         /// <summary>
-        /// Character panel: portrait, HP, the synergies your grid has switched on (re-checked whenever the grid
-        /// changes), and the Synergies button. openSynergies opens the chart.
+        /// Character panel: portrait, HP, the talents learned this run (dimmed when the grid gives them nothing to do),
+        /// and the button that opens the tree, lit while there's a talent to learn.
         /// </summary>
-        public static void CharacterInfo(VisualElement root, RunState run, DefLookup getDef, Action openSynergies = null)
+        public static void CharacterInfo(VisualElement root, RunState run, DefLookup getDef, Action<string> openTalents = null)
         {
             root.Clear();
             var kit = MetaData.Pilgrim;
             int max = Run.MaxHp(run, getDef);
             int hp = Math.Max(0, run.hp);
+            bool ready = Run.AnyTalentAffordable(run);
 
             // Placeholder portrait until there's character art.
             var portrait = El("char-portrait", Lbl("⚔", "char-portrait-icon"));
-            var who = El("char-who", Lbl(kit.Name, "char-name"), Lbl($"{Run.StepLabel(run)} · Step {run.step + 1} of {Run.StepsPerAct}", "muted char-sub"));
+            var who = El("char-who", Lbl(kit.Name, "char-name"), Lbl((run.adventure == Adventures.Inferno ? "" : Adventures.ActName(run.adventure, run.act) + " · ") + $"{Run.StepLabel(run)} · Step {run.step + 1} of {Run.StepsPerAct}", "muted wrap char-sub"));
             root.Add(El("char-head", portrait, who));
 
             var bar = El("char-hp-bar");
@@ -171,22 +166,23 @@ namespace GridBattle.UI
             bar.Add(Lbl($"{hp} / {max} HP", "char-hp-text"));
             root.Add(bar);
 
-            // Active synergies as squares in rows from the bottom, in chart order.
-            var active = Synergies.Status(run.board.grid, getDef).Where(x => x.Active).ToList();
+            // Learned talents as squares in rows from the bottom, in the order learned.
             var list = El("char-skill-list");
             var squares = new List<VisualElement>();
-            if (active.Count == 0)
-                list.Add(Lbl("No synergies yet. Put 2 items with the same tag in your grid.", "muted wrap char-skill-empty"));
-            foreach (var st in active)
+            if (run.talents.Count == 0)
+                list.Add(Lbl("No talents yet. Win fights for XP, then learn them from the tree.", "muted wrap char-skill-empty"));
+            foreach (var id in run.talents)
             {
-                var d = st.Def;
-                var sq = El("char-skill-sq synergy fam-" + TagRules.Family(d.Tag).ToLowerInvariant() + (d.Inert ? " inert" : ""));
-                sq.Add(Lbl(TagCode(d.Tag) + d.Count, "csq-glyph"));
-                sq.tooltip = $"{d.Tag} {d.Count}: {d.Text}";
-                var cur = st;
-                if (openSynergies != null) sq.RegisterCallback<ClickEvent>(_ => openSynergies());
-                sq.RegisterCallback<PointerEnterEvent>(e => { if (e.pointerType == PointerType.mouse) SynergyHovered?.Invoke(cur); });
-                sq.RegisterCallback<PointerLeaveEvent>(e => { if (e.pointerType == PointerType.mouse) SynergyUnhovered?.Invoke(); });
+                var t = Talents.Get(id);
+                if (t == null) continue;
+                var (active, why) = Talents.Status(id, run.board.grid, getDef);
+                var sq = El("char-skill-sq talent branch-" + Talents.SlotOf(id).Branch.ToString().ToLowerInvariant() + (active ? "" : " inert"));
+                sq.Add(Lbl(TalentPanel.Initials(t.Name), "csq-glyph"));
+                sq.tooltip = $"{t.Name}: {t.Text}" + (active ? "" : " " + why);
+                var cur = id;
+                if (openTalents != null) sq.RegisterCallback<ClickEvent>(_ => openTalents(cur));
+                sq.RegisterCallback<PointerEnterEvent>(e => { if (e.pointerType == PointerType.mouse) TalentHovered?.Invoke(cur); });
+                sq.RegisterCallback<PointerLeaveEvent>(e => { if (e.pointerType == PointerType.mouse) TalentUnhovered?.Invoke(); });
                 squares.Add(sq);
             }
             if (squares.Count > 0)
@@ -210,57 +206,13 @@ namespace GridBattle.UI
                 list.RegisterCallback<GeometryChangedEvent>(e => Layout(e.newRect.width));
             }
             root.Add(list);
-            if (openSynergies != null)
+            if (openTalents != null)
             {
-                var btn = Btn(active.Count > 0 ? $"Synergies · {active.Count} active" : "Synergies", "char-skills-btn", () => openSynergies());
-                btn.tooltip = "See every tag bonus and how close you are";
+                var btn = Btn(ready ? $"★ Learn a talent · {run.xp} XP" : $"Talents · {run.xp} XP", "char-skills-btn" + (ready ? " ready" : ""), () => openTalents(null));
+                btn.tooltip = ready ? "You have enough XP to learn a talent" : "Win fights to earn XP";
+                if (ready) Breathe(btn);
                 root.Add(El("char-skills", btn));
             }
-        }
-
-        /// <summary>
-        /// The synergy chart (design note 23): tags as rows, item counts 1–6 as columns, each bonus as a card. Each row
-        /// shows how many items in <paramref name="grid"/> have that tag; cards you've reached light up.
-        /// </summary>
-        public static VisualElement SynergyChart(ItemGrid grid, DefLookup getDef, string selected, Action<string> select, Action close)
-        {
-            var status = Synergies.Status(grid, getDef).ToDictionary(x => x.Def.Id);
-            var counts = Synergies.Counts(grid, getDef);
-            var chart = El("panel synergy-chart");
-            var headBar = El("section-head", Lbl("Synergies", "section-title"),
-                Lbl("Bonuses for items with the same tag in your grid. Only tags printed on an item count.", "muted wrap synergy-sub"));
-            if (close != null) headBar.Add(Btn("Close  ✕", "synergy-close", close));
-            chart.Add(headBar);
-            var scroll = new ScrollView(ScrollViewMode.Vertical);
-            scroll.AddToClassList("synergy-scroll");
-            var head = El("synergy-row synergy-head");
-            head.Add(Lbl("Tag", "synergy-tag-head"));
-            for (int c = 1; c <= Synergies.MaxCount; c++) head.Add(Lbl(c.ToString(), "synergy-col-head"));
-            scroll.Add(head);
-            foreach (var tag in TagRules.All)
-            {
-                var row = El("synergy-row");
-                int have = counts[tag];
-                var tagCell = El("synergy-tag fam-" + TagRules.Family(tag).ToLowerInvariant() + (have > 0 ? " has" : ""),
-                    Lbl(tag.ToString(), "synergy-tag-name"), Lbl(have.ToString(), "synergy-tag-count"));
-                tagCell.tooltip = $"{have} items in your grid have the {tag} tag";
-                row.Add(tagCell);
-                for (int c = 1; c <= Synergies.MaxCount; c++)
-                {
-                    var def = Synergies.All.FirstOrDefault(x => x.Tag == tag && x.Count == c);
-                    if (def == null) { row.Add(El("synergy-card empty")); continue; }
-                    var st = status[def.Id];
-                    var card = El("synergy-card " + (st.Active ? "active" : have > 0 ? "near" : "off") + (def.Inert ? " inert" : "") + (selected == def.Id ? " selected" : ""));
-                    card.Add(Lbl(def.Text, "wrap synergy-text"));
-                    card.tooltip = st.Active ? "Active" : $"{have} / {c} {tag} items";
-                    string id = def.Id;
-                    if (select != null) card.RegisterCallback<ClickEvent>(_ => select(id));
-                    row.Add(card);
-                }
-                scroll.Add(row);
-            }
-            chart.Add(scroll);
-            return chart;
         }
 
         // ---------------------------------------------------------------------------
@@ -360,9 +312,6 @@ namespace GridBattle.UI
             root.Add(Lbl("Tap an item to inspect it. Drag items to rearrange your character and bench.", "muted wrap"));
         }
 
-        /// <summary>Tag counts of the grid in view (set by the controller each render; null on the landing screen).</summary>
-        public static System.Collections.Generic.Dictionary<Tag, int> TagCounts;
-
         /// <summary>Inspector for any item. p gives effective stats when the item sits in a grid.</summary>
         /// <param name="headAction">Optional control anchored to the right of the name (the Sell button).</param>
         public static void ItemDetails(VisualElement root, ItemDef def, ItemPreview p, string note = null, int level = 1, VisualElement headAction = null)
@@ -377,13 +326,9 @@ namespace GridBattle.UI
             var chips = El("chips");
             foreach (var t in def.Tags)
             {
-                // With a grid in view, each tag shows how many grid items have it (synergy counts).
-                int n = 0;
-                bool counted = TagCounts != null && TagCounts.TryGetValue(t, out n);
-                var chip = Lbl(counted ? $"{t} · {n}" : t.ToString(), "chip tag-chip fam-" + TagRules.Family(t).ToLowerInvariant());
-                if (counted) chip.tooltip = $"{n} items in your grid have the {t} tag";
-                chips.Add(chip);
+                chips.Add(Lbl(t.ToString(), "chip tag-chip fam-" + TagRules.Family(t).ToLowerInvariant()));
             }
+            if (def.IsPrize) chips.Add(Lbl("Prize weapon", "chip buffed"));
             if (def.Exclusive == Exclusivity.Teaser) chips.Add(Lbl("From beyond the Inferno", "chip buffed"));
             else if (def.Exclusive == Exclusivity.Elite) chips.Add(Lbl("Elite gear", "chip"));
             else if (def.Exclusive == Exclusivity.Boss) chips.Add(Lbl("Boss gear", "chip"));
@@ -537,6 +482,8 @@ namespace GridBattle.UI
             Stat("Bosses", run.stats.bossesWon);
             Stat("Circle reached", Run.CircleOf(run), true);
             card.Add(stats);
+            card.Add(Lbl($"+{run.renownEarned} Renown to spend at camp", "summary-renown"));
+            if (won && run.adventure == Adventures.Inferno) card.Add(Lbl("Act 2 is open: pick it at camp for a harder descent.", "summary-unlock"));
             card.Add(Lbl("FINAL BUILD", "zone-label"));
             card.Add(GridDraw.Mini(run.board.grid, getDef, miniCell));
             card.Add(Btn("Continue to camp", "primary wide", onContinue));
@@ -549,21 +496,18 @@ namespace GridBattle.UI
 
         public sealed class HubHandlers
         {
-            /// <summary>Erase the saved layout and stats. Asked to confirm first.</summary>
+            /// <summary>Erase the whole profile. Asked to confirm first.</summary>
             public Action ResetProgress;
             public Action<string> StartAdventure;
             /// <summary>Build a drag-and-drop view over the starting grid (Grid) and backpack (Bench) elements.</summary>
             public Func<VisualElement, VisualElement, BoardView> MakeBoard;
-            /// <summary>Open or close the synergy chart; select a synergy in it.</summary>
-            public Action ToggleSynergies;
-            public Action<string> SelectSynergy;
+            public Action OpenUnlocks;
         }
 
-        /// <summary>What's selected on the landing screen: an owned item on the board, or a synergy in the chart.</summary>
+        /// <summary>What's selected on the landing screen: an owned item on the board.</summary>
         public sealed class HubSelection
         {
             public ItemRef? Owned;
-            public string Synergy;
         }
 
         /// <summary>Hub grid cell size: a 6-wide backpack fits the left column, and 1×1 tiles keep their initials.</summary>
@@ -577,12 +521,10 @@ namespace GridBattle.UI
         }
 
         /// <summary>
-        /// Landing screen. Left: the backpack of owned items. Centre: adventures, then the Pilgrim's starting grid;
-        /// the synergy chart opens in the overlay. Right: the Synergies button, then details of the selected
-        /// item or synergy. Drag items between the backpack and starting grid.
+        /// Landing screen. Left: the backpack of owned items. Centre: adventures, then the Pilgrim's starting grid (one
+        /// weapon and one other item). Right: Renown and the Unlocks button, then details of the selected item.
         /// </summary>
-        public static void Hub(VisualElement root, MetaState meta, string message, DefLookup getDef, HubSelection sel,
-            bool synergiesOpen, HubHandlers h)
+        public static void Hub(VisualElement root, MetaState meta, string message, DefLookup getDef, HubSelection sel, HubHandlers h)
         {
             // Reuse the scroll view so re-rendering (dragging) keeps the scroll position.
             var scroll = root.Q<ScrollView>(className: "hub-scroll");
@@ -609,45 +551,51 @@ namespace GridBattle.UI
             left.Add(El("hub-grid-wrap", packEl));
             cols.Add(left);
 
-            // ---- adventures and the starting grid (the synergy chart opens over the screen) ----
+            // ---- adventures and the starting grid ----
             var mid = El("landing-col adventure-col");
             var hero = El("panel start-panel");
-            hero.Add(El("section-head", Lbl(MetaData.Pilgrim.Name, "hs-name"), Lbl("Starting grid: what you begin each run with", "muted")));
+            hero.Add(El("section-head", Lbl(MetaData.Pilgrim.Name, "hs-name"), Lbl("Take one weapon and one shield or trinket", "muted")));
             hero.Add(El("hub-grid-wrap", startEl));
+            hero.Add(Lbl("Drag from the backpack to swap.", "muted start-hint"));
             cols.Add(mid);
 
-            // ---- synergies button, then details ----
+            // ---- renown and unlocks, then details ----
             var right = El("landing-col upgrade-col");
-            right.Add(Btn(synergiesOpen ? "Close synergies  ✕" : "★  Synergies", "forge-btn" + (synergiesOpen ? " open" : ""), () => h.ToggleSynergies()));
+            bool ready = Meta.AnyUnlockAffordable(meta);
+            var unlocks = Btn(ready ? "★  Unlocks" : "Unlocks", "forge-btn" + (ready ? " ready" : ""), () => h.OpenUnlocks());
+            right.Add(unlocks);
+            right.Add(Lbl($"{meta.renown} Renown", "hub-renown"));
             var details = El("panel details hub-details");
             right.Add(details);
-            if (!synergiesOpen) right.Add(ResetRow(h));
+            right.Add(ResetRow(h));
             cols.Add(right);
 
             // The board view renders both grids and handles dragging between them.
             var view = h.MakeBoard(startEl, packEl);
 
+            var adventures = El("adventure-row");
+            foreach (var a in Adventures.All)
             {
-                foreach (var a in Adventures.All)
-                {
-                    string id = a.Id;
-                    var card = El("panel adventure-card available");
-                    card.Add(Lbl("♣", "adv-art"));
-                    card.Add(Lbl(a.Name, "adv-name"));
-                    card.Add(Lbl(string.Join("  ·  ", a.ActNames), "adv-acts"));
-                    card.Add(Lbl(a.Description, "muted wrap adv-desc"));
-                    card.Add(Btn("Embark ▶", "primary adv-go", () => h.StartAdventure(id)));
-                    mid.Add(card);
-                }
-                mid.Add(hero);
+                string id = a.Id;
+                bool open = Meta.IsAdventureOpen(meta, id);
+                var card = El("panel adventure-card " + (open ? "available" : "locked") + (string.IsNullOrEmpty(a.UnlockedBy) ? "" : " act2"));
+                card.Add(Lbl(a.Name, "adv-name"));
+                card.Add(Lbl(string.Join("  ·  ", a.ActNames) + (meta.cleared.Contains(id) ? "  ·  beaten" : ""), "adv-acts"));
+                card.Add(Lbl(a.Description, "muted wrap adv-desc"));
+                var go = Btn(open ? "Embark ▶" : "Beat Lucifer to open", "primary adv-go", () => h.StartAdventure(id));
+                go.SetEnabled(open);
+                card.Add(go);
+                adventures.Add(card);
             }
+            mid.Add(adventures);
+            mid.Add(hero);
 
             wrap.Add(cols);
             scroll.Add(wrap);
 
-            HubDetails(details, meta, view.State, getDef, sel, h);
+            HubDetails(details, view.State, getDef, sel);
             // After a hover preview, the controller puts the selection's details back with this.
-            details.userData = (Action)(() => HubDetails(details, meta, view.State, getDef, sel, h));
+            details.userData = (Action)(() => HubDetails(details, view.State, getDef, sel));
         }
 
         /// <summary>"Reset progress" that asks for a second click (with Cancel) before erasing anything.</summary>
@@ -674,7 +622,7 @@ namespace GridBattle.UI
                 Ui.Show(cancel, false);
                 Ui.Show(warn, false);
             });
-            warn = Lbl("Layout and stats. This can't be undone.", "reset-warn");
+            warn = Lbl("Renown, unlocks, layout and stats. This can't be undone.", "reset-warn");
             Ui.Show(cancel, false);
             Ui.Show(warn, false);
             row.Add(reset);
@@ -683,25 +631,21 @@ namespace GridBattle.UI
             return row;
         }
 
-        /// <summary>Details of the selected landing-screen item or synergy.</summary>
-        private static void HubDetails(VisualElement root, MetaState meta, BoardState layout, DefLookup getDef, HubSelection sel, HubHandlers h)
+        /// <summary>Details of the selected landing-screen item.</summary>
+        private static void HubDetails(VisualElement root, BoardState layout, DefLookup getDef, HubSelection sel)
         {
             root.Clear();
             var owned = sel?.Owned.HasValue == true ? Board.GetItem(layout, sel.Owned.Value) : null;
             if (owned != null)
             {
+                var def = ItemLevels.ForItem(owned, getDef);
                 bool inGrid = sel.Owned.Value.Container == ContainerId.Grid;
-                ItemDetails(root, ItemLevels.ForItem(owned, getDef), null,
-                    inGrid ? "In your starting grid." : "In your backpack. Drag it into your starting grid to take it on runs.", owned.Level);
+                string role = def.DealsDamage ? "weapon" : "shield or trinket";
+                ItemDetails(root, def, null, inGrid ? $"Your starting {role}." : $"Drag it onto your starting grid to make it your {role}.", owned.Level);
                 return;
             }
-            if (sel?.Synergy != null)
-            {
-                var s = Synergies.Status(layout.grid, getDef).FirstOrDefault(t => t.Def.Id == sel.Synergy);
-                if (s.Def != null) { SynergyDetails(root, s); return; }
-            }
             root.Add(Lbl("Item details", "section-title"));
-            root.Add(Lbl("Click an item to see it here. Drag items between your backpack and starting grid.", "muted wrap hub-hint"));
+            root.Add(Lbl("Click an item to see it here.", "muted wrap hub-hint"));
         }
     }
 }

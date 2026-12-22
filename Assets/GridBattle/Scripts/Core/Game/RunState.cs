@@ -69,6 +69,8 @@ namespace GridBattle
         public double postWinHeal;
         /// <summary>Extra gold per win.</summary>
         public int goldPerWinBonus;
+        /// <summary>Chance (0..100) of 1 bonus XP from each fight.</summary>
+        public int bonusXpPct;
         public RunMods Clone() => (RunMods)MemberwiseClone();
     }
 
@@ -101,6 +103,19 @@ namespace GridBattle
         public string adventure = Adventures.Inferno;
         /// <summary>Item ids allowed in this run's shop and general loot table (empty = every item).</summary>
         public List<string> itemPool = new List<string>();
+        /// <summary>Enemy-only and Divine items the profile added to this run's rewards and merchants.</summary>
+        public List<string> powerItems = new List<string>();
+        /// <summary>XP to spend on talents, and all the XP earned this run.</summary>
+        public int xp, xpEarned;
+        /// <summary>XP from the last fight, bonus included, for the reward screen; and whether the bonus came up.</summary>
+        public int lastXp;
+        public bool lastXpBonus;
+        /// <summary>The talent each slot of the tree holds this run (<see cref="Talents.Slots"/> order).</summary>
+        public List<string> talentsOffered = new List<string>();
+        /// <summary>Ids of the talents learned.</summary>
+        public List<string> talents = new List<string>();
+        /// <summary>Renown this run paid out, once settled.</summary>
+        public int renownEarned;
         /// <summary>Set once the run's stats have been banked in the profile.</summary>
         public bool settled;
         /// <summary>Consumables used up in the last fight (names), for the recap.</summary>
@@ -128,6 +143,14 @@ namespace GridBattle
             mods = mods.Clone(),
             adventure = adventure,
             itemPool = itemPool.ToList(),
+            powerItems = powerItems.ToList(),
+            xp = xp,
+            xpEarned = xpEarned,
+            lastXp = lastXp,
+            lastXpBonus = lastXpBonus,
+            talentsOffered = talentsOffered.ToList(),
+            talents = talents.ToList(),
+            renownEarned = renownEarned,
             settled = settled,
             lastConsumed = new List<string>(lastConsumed ?? new List<string>()),
         };
@@ -141,6 +164,11 @@ namespace GridBattle
         public int StartGold;
         public int BenchWidth;
         public int GridWidth;
+        /// <summary>Single cells unlocked in a 4th column (0–3).</summary>
+        public int ExtraCells;
+        public int BonusXpPct;
+        /// <summary>Enemy-only items added to the general rewards; null = none.</summary>
+        public List<string> PowerItems;
         public double PostWinHeal;
         public int GoldPerWinBonus;
         /// <summary>Null = every item.</summary>

@@ -19,18 +19,19 @@ MonoBehaviour:
   tags: 00000000040000000a000000
   rarity: 2
   cooldownMs: 4000
-  price: 9
+  price: 10
   minAct: 1
   minCircle: 0
   exclusive: 1
   shopCircle: -1
   usesPerBattle: 0
   consumable: 0
-  description: Deal 5 damage and apply 2 Poison.
+  description: Deal 6 damage and apply 1 Poison. All your Piercing items (this one
+    too) apply 1 more Poison when they fire.
   effects:
   - trigger: 0
     action: 0
-    amount: 5
+    amount: 6
     ms: 0
     pct: 0
     target: 0
@@ -55,7 +56,7 @@ MonoBehaviour:
     grantedTarget: 0
   - trigger: 0
     action: 4
-    amount: 2
+    amount: 1
     ms: 0
     pct: 0
     target: 0
@@ -78,3 +79,28 @@ MonoBehaviour:
     grantedMs: 0
     grantedPct: 0
     grantedTarget: 0
+  - trigger: 4
+    action: 14
+    amount: 0
+    ms: 0
+    pct: 0
+    target: 5
+    filterByTag: 1
+    targetTag: 4
+    filterByTag2: 0
+    targetTag2: 0
+    requireAdjacent: 0
+    adjacentTag: 0
+    excludeByTag: 0
+    excludeTag: 0
+    filterTrigger: 0
+    triggerTag: 0
+    filterTrigger2: 0
+    triggerTag2: 0
+    threshold: 0
+    pierce: 0
+    grantedAction: 4
+    grantedAmount: 1
+    grantedMs: 0
+    grantedPct: 0
+    grantedTarget: 1

@@ -60,7 +60,7 @@ namespace GridBattle.Tests
         public void SignatureGearDropsOnlyFromTheFightsThatCarryIt()
         {
             var signature = Items.All.Where(d => d.Exclusive == Exclusivity.Signature).ToList();
-            Assert.AreEqual(14, signature.Count);
+            Assert.AreEqual(18, signature.Count);
             foreach (var d in signature)
             {
                 var wearers = Enemies.All.Where(e => e.Loadouts.Values.Any(l => l.Any(p => p.defId == d.Id))).Select(e => e.Id).ToList();

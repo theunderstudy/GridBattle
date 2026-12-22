@@ -1386,39 +1386,81 @@ Label {
 .forge-btn.ready.glow { background-color: #5a4318; border-color: #ffe29a; }
 .forge-tab.ready { color: #f0c060; }
 
-/* Tag synergies (design note 23): the chart (camp and run overlay), character-panel squares and tag chips. */
-.modal.synergies { max-width: 1180px; width: 96%; height: 92%; padding: 14px; }
-.synergy-chart { flex-grow: 1; min-height: 0; border-color: #b8862f; border-width: 2px; padding: 12px; }
-.synergy-chart .section-head { flex-direction: row; align-items: center; flex-wrap: wrap; }
-.synergy-sub { flex-grow: 1; flex-shrink: 1; font-size: var(--font-small); margin-left: 10px; }
-.synergy-close { min-width: 90px; height: 34px; }
-.synergy-scroll { flex-grow: 1; min-height: 0; }
-.synergy-row { flex-direction: row; margin-bottom: 4px; flex-shrink: 0; }
-.synergy-head { margin-bottom: 6px; }
-.synergy-tag-head { width: 112px; flex-shrink: 0; font-size: 12px; -unity-font-style: bold; color: var(--muted); }
-.synergy-col-head { flex-grow: 1; flex-basis: 0; font-size: 13px; -unity-font-style: bold; color: var(--accent); -unity-text-align: middle-center; margin-right: 4px; }
-.synergy-tag { width: 112px; flex-shrink: 0; flex-direction: row; align-items: center; justify-content: space-between; padding: 4px 8px; margin-right: 4px; border-radius: 8px; opacity: 0.6; }
-.synergy-tag.has { opacity: 1; }
-.synergy-tag-name { font-size: 13px; -unity-font-style: bold; }
-.synergy-tag-count { font-size: 15px; -unity-font-style: bold; color: #fff; min-width: 22px; -unity-text-align: middle-right; }
+/* Tag colour families: chips and tiles. */
 .fam-physical { background-color: var(--cat-physical); }
 .fam-elemental { background-color: var(--cat-elemental); }
 .fam-divine { background-color: var(--cat-divine); }
 .fam-defensive { background-color: var(--cat-defensive); }
-.synergy-card { flex-grow: 1; flex-basis: 0; min-height: 52px; margin-right: 4px; padding: 4px 6px; border-radius: 8px; border-width: 1px; border-color: #3a3f4d; background-color: var(--panel-2); justify-content: center; }
-.synergy-card.empty { background-color: rgba(0,0,0,0); border-color: rgba(0,0,0,0); }
-.synergy-card:hover { border-color: #6a6f80; }
-.synergy-card.off { opacity: 0.45; }
-.synergy-card.near { opacity: 0.8; }
-.synergy-card.active { border-color: var(--good); border-width: 2px; background-color: #23352a; }
-.synergy-card.selected { border-color: var(--accent); }
-.synergy-card.inert .synergy-text { color: var(--muted); -unity-font-style: italic; }
-.synergy-text { font-size: 11px; }
-.char-skill-sq.synergy { width: 36px; height: 36px; border-width: 1px; border-color: rgba(255,255,255,0.35); border-radius: 18px; }
-.char-skill-sq.synergy .csq-glyph { font-size: 11px; -unity-font-style: bold; color: #fff; }
-.char-skill-sq.synergy.inert { opacity: 0.5; }
-.synergy-icon { -unity-text-align: middle-center; color: #fff; font-size: 14px; }
 .tag-chip { color: #fff; }
+
+/* Talents (design note 27): the tree overlay and the learned squares. Bows green, blades red, shields steel. */
+.modal.talents { max-width: 1360px; height: auto; }
+.talents .skills-canvas { height: 520px; flex-grow: 0; flex-shrink: 1; margin: 0 0 10px 0; }
+.talents .skills-sub, .unlocks .skills-sub { max-width: 640px; flex-shrink: 1; }
+.talent-node.skill-node { padding: 7px 9px; border-width: 2px; border-left-width: 6px; }
+.talent-node.locked { opacity: 0.55; }
+.talent-node.branch-root { border-left-color: #e8c34a; }
+.talent-node.branch-bows { border-left-color: #4fae5c; }
+.talent-node.branch-blades { border-left-color: #d9534f; }
+.talent-node.branch-shields { border-left-color: #9aa3b5; }
+.talent-head { flex-shrink: 0; flex-direction: row; align-items: flex-start; justify-content: space-between; align-self: stretch; margin-bottom: 3px; }
+.talent-head .skill-name { flex-shrink: 1; font-size: 14px; }
+.talent-cost { font-size: 12px; -unity-font-style: bold; color: var(--muted); margin-left: 6px; flex-shrink: 0; }
+.talent-node.buyable .talent-cost { color: var(--accent); }
+.talent-node.owned .talent-cost { color: var(--good); }
+.talent-text { font-size: 11px; color: #c4c7d1; -unity-text-align: upper-left; }
+.talent-title { font-size: 18px; -unity-font-style: bold; }
+.talent-details { flex-shrink: 0; flex-direction: row; align-items: center; min-height: 104px; padding: 12px 16px; border-radius: 10px; background-color: var(--panel-2); }
+.talent-details-text { flex-grow: 1; flex-shrink: 1; margin-right: 16px; }
+.talent-details-text > * { margin-bottom: 4px; }
+.talent-rolled { font-size: var(--font-small); }
+.talent-buy { align-items: center; flex-shrink: 0; }
+.talent-learn { min-width: 170px; height: 44px; }
+.talent-need { font-size: var(--font-small); margin-top: 4px; }
+.talent-learned { color: var(--good); -unity-font-style: bold; font-size: var(--font-label); }
+.branch-text-bows { color: #7fd18a; }
+.branch-text-blades { color: #f08a86; }
+.branch-text-shields { color: #c3cbdb; }
+.char-skill-sq.talent { width: 36px; height: 36px; border-width: 1px; border-color: rgba(255,255,255,0.35); border-radius: 18px; }
+.char-skill-sq.talent .csq-glyph { font-size: 11px; -unity-font-style: bold; color: #fff; }
+.char-skill-sq.talent.inert { opacity: 0.45; }
+.char-skill-sq.branch-root, .talent-icon.branch-root { background-color: #7a5f1c; }
+.char-skill-sq.branch-bows, .talent-icon.branch-bows { background-color: #2f6b38; }
+.char-skill-sq.branch-blades, .talent-icon.branch-blades { background-color: #8a3230; }
+.char-skill-sq.branch-shields, .talent-icon.branch-shields { background-color: #535c6e; }
+.talent-icon { -unity-text-align: middle-center; color: #fff; font-size: 14px; }
+
+/* Cells of a partly unlocked column that aren't open. */
+.cell.closed { background-color: rgba(0,0,0,0); border-color: rgba(0,0,0,0); }
+
+/* Camp: Renown, unlocks and the adventure cards. */
+.hub-renown { font-size: var(--font-label); -unity-font-style: bold; color: var(--accent); -unity-text-align: middle-center; }
+.start-hint { font-size: var(--font-small); -unity-text-align: middle-center; }
+.adventure-row { flex-direction: row; align-items: stretch; margin-bottom: 12px; }
+.adventure-row .adventure-card { flex-grow: 1; flex-basis: 0; margin: 0 12px 0 0; padding: 18px; }
+.adventure-row .adventure-card.act2 { margin-right: 0; }
+.adventure-row .adv-name { font-size: 24px; white-space: normal; -unity-text-align: middle-center; }
+.adventure-row .adv-desc { flex-grow: 1; }
+.adventure-row .adv-go { min-width: 160px; }
+.adventure-card.act2.available { border-color: #8a3a34; background-color: #261717; }
+.adventure-card.act2 .adv-acts { color: #f0a39c; }
+.adventure-card.locked { opacity: 0.65; }
+.adventure-card.locked .adv-go { font-size: var(--font-small); }
+.unlock-list { flex-grow: 1; flex-basis: 0; margin-right: 12px; }
+.unlock-row { flex-direction: row; flex-wrap: wrap; margin-bottom: 6px; }
+.unlock-card { width: 186px; min-height: 112px; margin: 0 8px 8px 0; padding: 9px 10px; border-radius: 8px; border-width: 2px; border-color: var(--line);
+    background-color: var(--panel-2); align-items: flex-start; justify-content: flex-start; }
+.unlock-card.buyable { border-color: var(--accent); }
+.unlock-card.owned { border-color: var(--good); background-color: #222b22; }
+.unlock-card.selected { border-color: #ffffff; }
+.unlock-name { font-size: 14px; -unity-font-style: bold; white-space: normal; -unity-text-align: upper-left; margin-bottom: 3px; }
+.unlock-text { font-size: 11px; color: #c4c7d1; -unity-text-align: upper-left; flex-grow: 1; margin-bottom: 5px; }
+.unlock-cost { font-size: 12px; -unity-font-style: bold; color: var(--muted); }
+.unlock-card.buyable .unlock-cost { color: var(--accent); }
+.unlock-card.owned .unlock-cost { color: var(--good); }
+.unlocks .skills-details { width: 320px; }
+.summary-renown { color: var(--accent); -unity-font-style: bold; font-size: var(--font-label); }
+.summary-unlock { color: var(--good); -unity-font-style: bold; white-space: normal; -unity-text-align: middle-center; }
 
 /* Group encounter previews: each enemy's own grid under its name. */
 .enemy-group { align-items: center; }

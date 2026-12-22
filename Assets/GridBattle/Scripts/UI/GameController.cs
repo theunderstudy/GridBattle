@@ -32,7 +32,6 @@ namespace GridBattle.UI
         private bool _inHub;
         private string _hubMsg = "";
         private Panels.HubSelection _hubSel = new Panels.HubSelection();
-        private bool _hubSynergiesOpen;
         private Button _benchSell;
         private ItemRef? _selected;
         private int _pathSel;
@@ -51,9 +50,12 @@ namespace GridBattle.UI
         private VisualElement _boardScreen, _summaryScreen, _hubScreen;
         private Label _devMsg;
         private VisualElement _path, _details;
-        /// <summary>The synergy chart overlay is open (during a run), and which synergy is selected in it.</summary>
-        private bool _synOpen;
-        private string _synSel;
+        /// <summary>The talent tree overlay is open (during a run), and which talent is selected in it.</summary>
+        private bool _talentsOpen;
+        private string _talentSel;
+        /// <summary>The Unlocks overlay is open at camp, and which unlock is selected in it.</summary>
+        private bool _unlocksOpen;
+        private string _unlockSel;
         // Hover preview: the details panel showing a moused-over item, and the tile that put it there.
         private VisualElement _hoverTarget;
         private Tile _hoverTile;
@@ -229,8 +231,8 @@ namespace GridBattle.UI
             _details.userData = (Action)RenderDetails;
             Tile.Hovered = ShowHover;
             Tile.Unhovered = EndHover;
-            Panels.SynergyHovered = ShowSynergyHover;
-            Panels.SynergyUnhovered = EndSynergyHover;
+            Panels.TalentHovered = ShowTalentHover;
+            Panels.TalentUnhovered = EndTalentHover;
             _devTools = BuildDevTools();
             _mapView = new MapView();
 
@@ -308,6 +310,7 @@ namespace GridBattle.UI
             var buttons = El("dev-buttons",
                 _growLeft, _growRight,
                 Btn("Random item → bench", null, DevRandomItem),
+                Btn("+5 XP", null, () => { var n = _run.Clone(); n.xp += 5; Commit(n); Render(); }),
                 Btn("Full heal", null, () => { Commit(WithHp(_run, Run.MaxHp(_run, GetDef))); Render(); }),
                 Btn("Abandon run", null, () => { Commit(Run.Abandon(_run)); Render(); }));
             _devMsg = Lbl("", "dev-msg");
@@ -405,26 +408,20 @@ namespace GridBattle.UI
             if (_inHub)
             {
                 Panels.HideOverlay(_overlay);
-                Panels.TagCounts = null;
-                Panels.Hub(_hubScreen, _meta, _hubMsg, GetDef, _hubSel, _hubSynergiesOpen, new Panels.HubHandlers
+                Panels.Hub(_hubScreen, _meta, _hubMsg, GetDef, _hubSel, new Panels.HubHandlers
                 {
-                    ToggleSynergies = () => { _hubSynergiesOpen = !_hubSynergiesOpen; if (_hubSel.Synergy != null) _hubSel = new Panels.HubSelection(); _hubMsg = ""; Render(); },
-                    SelectSynergy = id => { _hubSel = new Panels.HubSelection { Synergy = id }; _hubMsg = ""; Render(); },
+                    OpenUnlocks = () => { _unlocksOpen = true; _unlockSel = null; _hubMsg = ""; Render(); },
                     StartAdventure = StartNewRun,
                     MakeBoard = MakeHubBoard,
                     ResetProgress = ResetProgress,
                 });
-                if (_hubSynergiesOpen)
-                {
-                    Show(_overlay, true);
-                    var modal = El("modal synergies");
-                    var chart = Panels.SynergyChart(Meta.Layout(_meta, GetDef).grid, GetDef, _hubSel.Synergy,
-                        id => { _hubSel = new Panels.HubSelection { Synergy = id }; Render(); },
-                        () => { _hubSynergiesOpen = false; Render(); });
-                    chart.Add(Lbl("Counted on your starting grid here, and on your current grid during a run.", "muted wrap forge-hint"));
-                    modal.Add(chart);
-                    _overlay.Add(modal);
-                }
+                if (_unlocksOpen)
+                    UnlockPanel.Show(_overlay, _meta, _unlockSel, GetDef, new UnlockPanel.Handlers
+                    {
+                        Select = id => { _unlockSel = id; Render(); },
+                        Buy = id => ApplyMeta(Meta.BuyUnlock(_meta, id)),
+                        Close = () => { _unlocksOpen = false; Render(); },
+                    });
                 ShowScreen(ScreenId.Hub);
                 return;
             }
@@ -437,7 +434,6 @@ namespace GridBattle.UI
             }
 
             ShowScreen(ScreenId.Board);
-            Panels.TagCounts = Synergies.Counts(_run.board.grid, GetDef);
             if (_selected.HasValue && Board.GetItem(_run.board, _selected.Value) == null) _selected = null;
             _board.Render(_run.board, _selected, _cell, Battle.Preview(Run.PlayerFighter(_run), GetDef));
             if (_growFrom.HasValue && !_inBattle)
@@ -445,7 +441,7 @@ namespace GridBattle.UI
                 AnimateGrowth(_growFrom.Value);
                 _growFrom = null;
             }
-            Panels.CharacterInfo(_charInfo, _run, GetDef, OpenSynergies);
+            Panels.CharacterInfo(_charInfo, _run, GetDef, OpenTalents);
             RenderDetails();
 
 
@@ -483,14 +479,13 @@ namespace GridBattle.UI
             }
 
             Panels.HideOverlay(_overlay);
-            if (_synOpen && !Run.IsOver(_run))
-            {
-                Show(_overlay, true);
-                var modal = El("modal synergies");
-                modal.Add(Panels.SynergyChart(_run.board.grid, GetDef, _synSel, id => { _synSel = id; Render(); },
-                    () => { _synOpen = false; Render(); }));
-                _overlay.Add(modal);
-            }
+            if (_talentsOpen)
+                TalentPanel.Show(_overlay, _run, _talentSel, GetDef, new TalentPanel.Handlers
+                {
+                    Select = id => { _talentSel = id; Render(); },
+                    Learn = id => { Commit(Run.LearnTalent(_run, id)); _talentSel = id; Render(); },
+                    Close = () => { _talentsOpen = false; Render(); },
+                });
             bool canGrow = Board.CanGrow(_run.board);
             _growLeft.SetEnabled(canGrow);
             _growRight.SetEnabled(canGrow);
@@ -508,24 +503,24 @@ namespace GridBattle.UI
             _hoverTile = t;
         }
 
-        /// <summary>Mousing over a synergy square shows it in the details panel until the pointer leaves.</summary>
-        private void ShowSynergyHover(SynergyStatus st)
+        /// <summary>Mousing over a talent square shows it in the details panel until the pointer leaves.</summary>
+        private void ShowTalentHover(string id)
         {
             if (_inBattle || _inHub || _details == null || !(_details.userData is Action)) return;
-            Panels.SynergyDetails(_details, st);
+            Panels.TalentDetails(_details, id, _run, GetDef);
             _details.AddToClassList("hover-preview");
-            _synHover = true;
+            _talentHover = true;
         }
 
-        private void EndSynergyHover()
+        private void EndTalentHover()
         {
-            if (!_synHover) return;
-            _synHover = false;
+            if (!_talentHover) return;
+            _talentHover = false;
             _details.RemoveFromClassList("hover-preview");
             if (_details.userData is Action restore) restore();
         }
 
-        private bool _synHover;
+        private bool _talentHover;
 
         private void EndHover(Tile t)
         {
@@ -537,10 +532,11 @@ namespace GridBattle.UI
             if (target.userData is Action restore) restore();
         }
 
-        private void OpenSynergies()
+        private void OpenTalents(string id)
         {
             if (_inBattle || _run == null || Run.IsOver(_run)) return;
-            _synOpen = true;
+            _talentsOpen = true;
+            _talentSel = id;
             Render();
         }
 
@@ -647,7 +643,7 @@ namespace GridBattle.UI
         /// <summary>Landing-screen board: the starting grid and backpack, with drag and drop between them.</summary>
         private BoardView MakeHubBoard(VisualElement startEl, VisualElement packEl)
         {
-            var view = new BoardView(startEl, packEl, _dragLayer, GetDef);
+            var view = new BoardView(startEl, packEl, _dragLayer, GetDef) { Move = Meta.TryMove };
             var layout = Meta.Layout(_meta, GetDef);
             if (_hubSel.Owned.HasValue && Board.GetItem(layout, _hubSel.Owned.Value) == null) _hubSel = new Panels.HubSelection();
             view.Moved += result =>
@@ -672,7 +668,6 @@ namespace GridBattle.UI
             SaveMeta();
             ClearRun();
             _hubSel = new Panels.HubSelection();
-            _hubSynergiesOpen = false;
             _hubMsg = "Progress reset.";
             Render();
         }
@@ -712,7 +707,7 @@ namespace GridBattle.UI
             Commit(r.Run);
             Panels.HideOverlay(_overlay);
             _inBattle = true;
-            _synOpen = false;
+            _talentsOpen = false;
             ShowScreen(ScreenId.Battle);
             int widthBefore = _run.board.grid.width - (r.Grew ? 1 : 0);
             _battle.Play(r.Result, new[] { r.Player, r.Enemy }, _battleCell, () =>
@@ -730,7 +725,9 @@ namespace GridBattle.UI
 
         public void StartNewRun(string adventure)
         {
+            if (!Meta.IsAdventureOpen(_meta, adventure)) return;
             _inHub = false;
+            _unlocksOpen = false;
             Commit(Run.New(Seeds.Random(), Meta.RunSetup(_meta, Items.All, adventure)));
             _selected = null;
             _inspectEnemy = null;
@@ -743,11 +740,11 @@ namespace GridBattle.UI
         {
             _inHub = true;
             _hubMsg = "";
-            // Camp opens fresh after a run: nothing in the details panel, synergies closed.
+            // Camp opens fresh after a run: nothing in the details panel, overlays closed.
             _hubSel = new Panels.HubSelection();
-            _hubSynergiesOpen = false;
-            _synOpen = false;
-            _synSel = null;
+            _unlocksOpen = false;
+            _talentsOpen = false;
+            _talentSel = null;
             ClearRun();
             Render();
         }

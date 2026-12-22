@@ -41,10 +41,19 @@ namespace GridBattle
         public static bool CanPlace(ItemGrid grid, PlacedItem item, DefLookup getDef, int ignoreIndex = -1)
         {
             var r = RectOf(item, getDef);
-            if (!InBounds(r, grid.width, grid.height)) return false;
+            if (!InBounds(r, grid.width, grid.height) || OnClosedCell(grid, r)) return false;
             for (int i = 0; i < grid.items.Count; i++)
                 if (i != ignoreIndex && Overlaps(r, RectOf(grid.items[i], getDef))) return false;
             return true;
+        }
+
+        private static bool OnClosedCell(ItemGrid grid, CellRect r)
+        {
+            if (grid.closed == null || grid.closed.Count == 0) return false;
+            for (int x = r.X; x < r.X + r.W; x++)
+                for (int y = r.Y; y < r.Y + r.H; y++)
+                    if (grid.IsClosed(x, y)) return true;
+            return false;
         }
 
         public static List<string> ValidateGrid(ItemGrid grid, DefLookup getDef)
@@ -57,6 +66,8 @@ namespace GridBattle
                 var r = rects[i];
                 if (!InBounds(r, grid.width, grid.height))
                     errors.Add($"{grid.items[i].defId} at ({r.X},{r.Y}) is out of bounds");
+                else if (OnClosedCell(grid, r))
+                    errors.Add($"{grid.items[i].defId} at ({r.X},{r.Y}) is on a closed cell");
                 for (int j = i + 1; j < rects.Count; j++)
                     if (Overlaps(r, rects[j])) errors.Add($"{grid.items[i].defId} overlaps {grid.items[j].defId}");
             }
@@ -74,6 +85,7 @@ namespace GridBattle
         {
             var g = new ItemGrid { width = grid.width + 1, height = grid.height };
             foreach (var p in grid.items) g.items.Add(left ? p.At(p.x + 1, p.y) : p.Clone());
+            if (grid.closed != null) foreach (int c in grid.closed) g.closed.Add(left ? c + grid.height : c);
             return g;
         }
 

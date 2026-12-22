@@ -51,6 +51,14 @@ namespace GridBattle
             }
         }
 
+        /// <summary>Hits from items with Physical, Ranged, Blunt, Slashing or Piercing are Physical hits.</summary>
+        public static bool IsPhysicalHit(ItemDef d) =>
+            d.HasTag(Tag.Physical) || d.HasTag(Tag.Ranged) || d.HasTag(Tag.Blunt) || d.HasTag(Tag.Slashing) || d.HasTag(Tag.Piercing);
+
+        /// <summary>Hits from items with Elemental, Fire, Ice, Lightning, Nature or Sulphur are Elemental hits.</summary>
+        public static bool IsElementalHit(ItemDef d) =>
+            d.HasTag(Tag.Elemental) || d.HasTag(Tag.Fire) || d.HasTag(Tag.Ice) || d.HasTag(Tag.Lightning) || d.HasTag(Tag.Nature) || d.HasTag(Tag.Sulphur);
+
         /// <summary>Items that can hurt the enemy on their own (what "weapon" used to mean).</summary>
         public static bool DealsDamage(ItemDef d) =>
             d.Effects != null && d.Effects.Any(e => e.Trigger != Trigger.Passive && e.Action.Type == ActionType.Damage &&
@@ -199,6 +207,11 @@ namespace GridBattle
         /// <summary>Can hurt the enemy on its own.</summary>
         public bool DealsDamage => TagRules.DealsDamage(this);
         public bool IsExclusive => Exclusive != Exclusivity.None;
+        /// <summary>
+        /// A prize: the 1x2 weapons and anything as big as 2x3. Strong enough to build around, never in the player's
+        /// general table, and dropped less often than an enemy's other gear.
+        /// </summary>
+        public bool IsPrize => W * H >= 6 || (W == 1 && H == 2 && DealsDamage);
     }
 
     [Serializable]
@@ -223,6 +236,11 @@ namespace GridBattle
         public int width;
         public int height;
         public List<PlacedItem> items = new List<PlacedItem>();
+        /// <summary>Cells that can't be used (a partly unlocked column), as x * height + y. Usually empty.</summary>
+        public List<int> closed = new List<int>();
+
+        public bool IsClosed(int x, int y) => closed != null && closed.Contains(x * height + y);
+        public int OpenCells => width * height - (closed?.Count ?? 0);
 
         public ItemGrid() { }
         public ItemGrid(int width, int height, IEnumerable<PlacedItem> items = null)
@@ -231,7 +249,7 @@ namespace GridBattle
             this.height = height;
             if (items != null) foreach (var i in items) this.items.Add(i.Clone());
         }
-        public ItemGrid Clone() => new ItemGrid(width, height, items);
+        public ItemGrid Clone() => new ItemGrid(width, height, items) { closed = new List<int>(closed ?? new List<int>()) };
     }
 
     [Serializable]
@@ -259,8 +277,8 @@ namespace GridBattle
         public bool StartFull;
         public ItemGrid Grid;
         public FighterBuffs Buffs;
-        /// <summary>Tag synergies from this grid apply (the player; enemies get none for now).</summary>
-        public bool Synergies;
+        /// <summary>Ids of the talents this fighter has learned (the player's; null = none).</summary>
+        public List<string> Talents;
         /// <summary>+ % on every damage action this fighter's items deal (map enemies get <see cref="Run.EnemyDamagePct"/>).</summary>
         public int DamagePct;
         /// <summary>

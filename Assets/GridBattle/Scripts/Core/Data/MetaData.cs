@@ -12,7 +12,7 @@ namespace GridBattle
         public PlacedItem[] Items;
     }
 
-    public enum UnlockKind { GridCell, StartWeapon, StartItem, BonusXp, PowerItem }
+    public enum UnlockKind { GridCell, StartWeapon, StartItem, BonusXp, PowerItem, BenchRow, BenchColumn, LootReroll }
 
     /// <summary>Something Renown buys at camp. Every unlock costs <see cref="MetaData.UnlockCost"/>, in any order.</summary>
     public sealed class UnlockDef
@@ -56,7 +56,8 @@ namespace GridBattle
         public const int RenownPerFight = 1, RenownPerElite = 1, RenownForWin = 5;
         /// <summary>Chance of 1 bonus XP per fight once Quick Study is unlocked.</summary>
         public const int BonusXpPct = 30;
-        public const string GridCell = "grid_cell", QuickStudy = "quick_study";
+        public const string GridCell = "grid_cell", QuickStudy = "quick_study",
+            BenchRow = "bench_row", BenchColumn = "bench_column", LootReroll = "loot_reroll";
 
         private static UnlockDef Gear(UnlockKind kind, string item) => new UnlockDef { Id = "start_" + item, Kind = kind, ItemId = item };
         private static UnlockDef Power(string item) => new UnlockDef { Id = "power_" + item, Kind = UnlockKind.PowerItem, ItemId = item };
@@ -67,6 +68,12 @@ namespace GridBattle
                 Text = "Opens one more cell of a 4th column in your starting grid, from the top down." },
             new UnlockDef { Id = QuickStudy, Kind = UnlockKind.BonusXp, Name = "Quick Study",
                 Text = "Each fight you win has a 30% chance to give 1 bonus XP." },
+            new UnlockDef { Id = BenchRow, Kind = UnlockKind.BenchRow, Name = "Deeper bench",
+                Text = "One more row of bench space on every run." },
+            new UnlockDef { Id = BenchColumn, Kind = UnlockKind.BenchColumn, Name = "Wider bench",
+                Text = "One more column of bench space on every run." },
+            new UnlockDef { Id = LootReroll, Kind = UnlockKind.LootReroll, Name = "Reward reroll", Max = 3,
+                Text = "Swap a fight's rewards for new ones, one more time. Rest sites refill your rerolls." },
 
             Gear(UnlockKind.StartWeapon, "legion_gladius"),
             Gear(UnlockKind.StartWeapon, "hunters_bow"),

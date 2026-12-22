@@ -110,7 +110,12 @@ namespace GridBattle
                         step.Enemy = fight.Enemy.Name;
                         step.Won = fight.Result.Winner == Sides.Player;
                         run = fight.Run;
-                        if (run.phase == RunPhase.Loot) run = TakeLoot(run, tags, getDef, step);
+                        if (run.phase == RunPhase.Loot)
+                        {
+                            // Rerolls go on rewards with none of the wanted tags.
+                            while (Run.CanRerollLoot(run) && !run.loot.Any(o => getDef(o.defId).Tags.Any(tags.Contains))) run = Run.RerollLoot(run, getDef, pool);
+                            run = TakeLoot(run, tags, getDef, step);
+                        }
                         break;
                 }
                 run = Arrange(run, tags, getDef, step);

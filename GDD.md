@@ -33,7 +33,7 @@ Only one hero for now: **the Pilgrim** (Dante). Starts a run with exactly one we
 ## 4. Board
 
 - **Character grid:** starts 3×3, grows to at most 7×3 (2 columns during the act, plus tiles from camp grid slots and Extra Tile talents). Only items here fight.
-- **Bench:** 4×3 storage, inactive in combat.
+- **Bench:** 4×3 storage, inactive in combat. Camp unlocks add a row and a column (up to 5×4).
 - Items are rectangles (1×1 up to 2×3). Drag to move; dropping onto a single item of the right size swaps them.
 - **Growth:** winning at the Gate of Dis and beating Geryon each add a column on the right automatically (animated), which also grants +20 Max HP. A run that wins ends at least 5 wide.
 
@@ -131,13 +131,13 @@ Learned during a run with XP from fights, from a tree opened in the character pa
 
 ## 8. Meta progression (Camp)
 
-**Renown and unlocks (design note 27).** A run pays 1 Renown per fight won, 1 more per elite and 5 for beating Lucifer, won or lost; Act 2 pays double. Every unlock costs 10 and can be bought in any order: three grid slots, a chance of bonus XP, four starting weapons, five starting shields and trinkets, and eight powerful items that then turn up as rewards and at merchants.
+**Renown and unlocks (design note 27).** A run pays 1 Renown per fight won, 1 more per elite and 5 for beating Lucifer, won or lost; Act 2 pays double. Every unlock costs 10 and can be bought in any order: three grid slots, a chance of bonus XP, a bench row, a bench column, three reward rerolls (refilled at rest sites; design note 33), four starting weapons, five starting shields and trinkets, and eight powerful items that then turn up as rewards and at merchants.
 
 **Act 2** (The Inferno, Again) appears at camp after beating Lucifer once. Same map, with enemy HP and damage rising from +5% at the first step to +75% at the last.
 
 **Landing screen:** the backpack (left, 6×6) holds every owned item; the Inferno card (and Act 2's once it's earned) sits in the middle with the starting grid below them; the right column has the Unlocks button, your Renown and the details of the selected item. Returning to camp after a run opens it fresh. Hovering an item previews its details; clicking the selected item keeps it selected. Drag items between the backpack and the starting grid; drops that would break the one weapon, one other item rule are refused.
 
-> **⚠ NEEDS WORK:** unlocks run out after about 200 Renown and there is one harder act. No achievements or new heroes yet.
+> **⚠ NEEDS WORK:** unlocks run out after about 260 Renown and there is one harder act. No achievements or new heroes yet.
 
 ## 9. UI and platform
 

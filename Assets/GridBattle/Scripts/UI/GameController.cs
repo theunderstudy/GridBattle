@@ -354,9 +354,15 @@ namespace GridBattle.UI
 
         private void UpdateLayout()
         {
+            if (MeasureLayout() && !_inBattle) Render();
+        }
+
+        /// <summary>Fit the cell sizes and columns to the window and the run's grid and bench. True if a cell size changed.</summary>
+        private bool MeasureLayout()
+        {
             var content = _app.contentRect;
             float w = content.width, h = content.height;
-            if (float.IsNaN(w) || w <= 0 || h <= 0) return;
+            if (float.IsNaN(w) || w <= 0 || h <= 0) return false;
             int benchW = Math.Max(_run?.board.bench.width ?? Run.BenchWidth, Run.BenchWidth);
             // The right column is fixed; the left one is as wide as the bench. The bottom dock (character grid)
             // takes at most ~36% of the height, so the map and encounter above keep most of the screen.
@@ -375,7 +381,7 @@ namespace GridBattle.UI
             _cell = cell;
             _battleCell = battleCell;
             _miniCell = mini;
-            if (changed && !_inBattle) Render();
+            return changed;
         }
 
         // ---------------------------------------------------------------------------
@@ -404,6 +410,7 @@ namespace GridBattle.UI
         public void Render()
         {
             if (_run == null) return;
+            MeasureLayout(); // a new run can have a bigger bench
             RenderGold();
             if (_inHub)
             {
@@ -630,6 +637,7 @@ namespace GridBattle.UI
         {
             Inspect = i => { _lootInspect = i; _lootMsg = ""; _selected = null; _inspectEnemy = null; _shopInspect = null; Render(); },
             Take = TakeLoot,
+            Reroll = () => { Commit(Run.RerollLoot(_run, GetDef, Run.Pool(_run, Items.All))); _lootInspect = null; _lootMsg = ""; Render(); },
             Pass = () => { Commit(Run.PassLoot(_run)); _lootInspect = null; _lootMsg = ""; Render(); },
             Dragger = i => new RewardDragger(_board, _run.loot[i].defId,
                 () => { _lootInspect = i; _lootMsg = ""; _selected = null; _inspectEnemy = null; _shopInspect = null; Render(); },

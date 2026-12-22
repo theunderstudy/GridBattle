@@ -16,7 +16,7 @@ namespace GridBattle.UI
 
         private static readonly (string title, UnlockKind[] kinds)[] Sections =
         {
-            ("The Pilgrim", new[] { UnlockKind.GridCell, UnlockKind.BonusXp }),
+            ("The Pilgrim", new[] { UnlockKind.GridCell, UnlockKind.BonusXp, UnlockKind.BenchRow, UnlockKind.BenchColumn, UnlockKind.LootReroll }),
             ("Starting weapons", new[] { UnlockKind.StartWeapon }),
             ("Starting shields and trinkets", new[] { UnlockKind.StartItem }),
             ("Powerful items: adds them to your rewards and merchants", new[] { UnlockKind.PowerItem }),

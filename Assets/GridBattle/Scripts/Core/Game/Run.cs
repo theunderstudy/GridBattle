@@ -218,6 +218,7 @@ namespace GridBattle
         public static BoardState StarterBoard(RunSetup setup)
         {
             var b = Board.Create(setup.GridWidth, setup.BenchWidth);
+            b.bench = new ItemGrid(setup.BenchWidth, setup.BenchHeight);
             b.grid = StarterGrid(setup.GridWidth, setup.ExtraCells);
             foreach (var i in setup.Kit) b.grid.items.Add(i.Clone());
             return b;
@@ -251,6 +252,8 @@ namespace GridBattle
                 itemPool = setup.ItemPool?.ToList() ?? new List<string>(),
                 powerItems = setup.PowerItems?.ToList() ?? new List<string>(),
                 talentsOffered = Talents.Roll(seed),
+                rerolls = setup.LootRerolls,
+                maxRerolls = setup.LootRerolls,
             };
         }
 
@@ -535,6 +538,7 @@ namespace GridBattle
             Took(next, run, node ?? CurrentStep(run)?.choices.FirstOrDefault(c => c.type == NodeType.Rest));
             next.hp = Math.Min(max, run.hp + JsMath.Round(max * RestHeal));
             next.stats.rests++;
+            next.rerolls = next.maxRerolls;
             AdvanceStep(next);
             return next;
         }
@@ -578,6 +582,39 @@ namespace GridBattle
             next.loot.Clear();
             next.phase = RunPhase.Map;
             return (next, placed.Ref);
+        }
+
+        public static bool CanRerollLoot(RunState run) => run.phase == RunPhase.Loot && run.rerolls > 0 && run.loot.Count > 0 && FoughtNode(run) != null;
+
+        /// <summary>The fight whose rewards are being chosen (the step has already moved on). Null if there isn't one.</summary>
+        private static MapNode FoughtNode(RunState run)
+        {
+            int prev = (run.act - 1) * StepsPerAct + run.step - 1;
+            if (prev < 0 || prev >= run.map.Count) return null;
+            var choices = run.map[prev].choices;
+            return run.lastChoice >= 0 && run.lastChoice < choices.Count && choices[run.lastChoice].HasEnemy ? choices[run.lastChoice] : null;
+        }
+
+        /// <summary>
+        /// Spend a reroll on a fresh set of rewards from the same fight. Nothing on offer comes back, except a reward
+        /// that fight always gives. Unchanged if there are no rerolls left.
+        /// </summary>
+        public static RunState RerollLoot(RunState run, DefLookup getDef, IEnumerable<ItemDef> pool)
+        {
+            if (!CanRerollLoot(run)) return run;
+            var node = FoughtNode(run);
+            int prev = (run.act - 1) * StepsPerAct + run.step - 1;
+            var at = run.Clone();
+            at.act = prev / StepsPerAct + 1;
+            at.step = prev % StepsPerAct;
+            var def = Enemies.Get(node.enemyId);
+            var enemy = EnemyFor(at, node, getDef);
+            var shown = new HashSet<string>(run.loot.Select(o => o.defId));
+            var next = run.Clone();
+            next.loot = Loot.Roll(Seeds.Derive(run.seed, node.id, "reroll", run.rerolls), at.act, CircleOf(at), def.Tier, def.Name,
+                enemy.Grid.items.Select(i => i.defId).Where(id => !shown.Contains(id)), pool.Where(d => !shown.Contains(d.Id)), def.ExtraLoot, run.powerItems);
+            next.rerolls--;
+            return next;
         }
 
         /// <summary>Pass on the rewards: take nothing (no gold either).</summary>

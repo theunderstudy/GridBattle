@@ -371,6 +371,61 @@ namespace GridBattle.Tests
         }
 
         [Test]
+        public void BenchUnlocksAddARowAndAColumn()
+        {
+            (int, int) Bench(params string[] buy) { var b = Run.New(1, Meta.RunSetup(Rich(buy), Items.All)).board.bench; return (b.width, b.height); }
+            Assert.AreEqual((4, 3), Bench());
+            Assert.AreEqual((4, 4), Bench("bench_row"));
+            Assert.AreEqual((5, 3), Bench("bench_column"));
+            Assert.AreEqual((5, 4), Bench("bench_row", "bench_column", "bench_row", "bench_column"), "one of each");
+            var run = Run.New(1, Meta.RunSetup(Rich("bench_row", "bench_column"), Items.All));
+            Assert.IsTrue(GridMath.CanPlace(run.board.bench, new PlacedItem("rags", 4, 3), Items.Lookup));
+            run.board.bench.items.Add(new PlacedItem("rags", 4, 3));
+            var back = UnityEngine.JsonUtility.FromJson<RunState>(UnityEngine.JsonUtility.ToJson(Run.SetBoard(run, Board.Grow(run.board, false), Items.Lookup)));
+            Assert.AreEqual((5, 4, 1), (back.board.bench.width, back.board.bench.height, back.board.bench.items.Count), "kept when the grid grows and in the save");
+        }
+
+        [Test]
+        public void RerollsSwapTheRewardsAndRefillOnlyAtRestSites()
+        {
+            Assert.AreEqual(0, Run.New(1, Meta.RunSetup(Rich(), Items.All)).maxRerolls);
+            var setup = Meta.RunSetup(Rich("loot_reroll", "loot_reroll", "loot_reroll", "loot_reroll"), Items.All);
+            Assert.AreEqual(3, setup.LootRerolls, "sold three times");
+            setup.BaseMaxHp = 100000;
+            for (uint seed = 1; seed <= 10; seed++)
+            {
+                var run = Run.New(seed, setup);
+                Assert.AreSame(run, Run.RerollLoot(run, Items.Lookup, Items.All), "no rewards on the map");
+                while (true)
+                {
+                    var cur = Run.CurrentStep(run);
+                    var rest = cur.choices.FirstOrDefault(n => n.type == NodeType.Rest);
+                    if (rest != null) { run = Run.Rest(run, Items.Lookup, rest); Assert.AreEqual(3, run.rerolls, "refilled"); break; }
+                    var node = cur.choices[0];
+                    if (node.type == NodeType.Shop) { int had = run.rerolls; run = Run.LeaveShop(Run.EnterShop(run, node, Items.All, Items.Lookup)); Assert.AreEqual(had, run.rerolls, "not at a merchant"); continue; }
+                    run = Run.ResolveFight(run, node, Items.Lookup, Items.All, false).Run;
+                    if (run.rerolls > 0)
+                    {
+                        var next = Run.RerollLoot(run, Items.Lookup, Items.All);
+                        Assert.AreEqual((run.rerolls - 1, run.gold, run.hp, run.step, RunPhase.Loot), (next.rerolls, next.gold, next.hp, next.step, next.phase));
+                        Assert.AreEqual(run.loot.Count, next.loot.Count, $"seed {seed} step {run.step}");
+                        CollectionAssert.IsEmpty(next.loot.Select(o => o.defId).Intersect(run.loot.Select(o => o.defId)), "all new");
+                        CollectionAssert.AreEqual(next.loot.Select(o => o.defId), Run.RerollLoot(run, Items.Lookup, Items.All).loot.Select(o => o.defId), "same after a reload");
+                        run = next;
+                    }
+                    else Assert.AreSame(run, Run.RerollLoot(run, Items.Lookup, Items.All), "none left");
+                    run = Run.PassLoot(run);
+                }
+            }
+            // An event reward stays on offer.
+            var wrath = Run.New(3, setup);
+            int at = wrath.map.FindIndex(s => s.choices.Any(c => c.enemyId == "phlegyas"));
+            wrath.step = at;
+            var won = Run.ResolveFight(wrath, wrath.map[at].choices.First(c => c.enemyId == "phlegyas"), Items.Lookup, Items.All, false).Run;
+            Assert.IsTrue(Run.RerollLoot(won, Items.Lookup, Items.All).loot.Any(o => o.defId == "messengers_wand"));
+        }
+
+        [Test]
         public void GridSlotsOpenTheFourthColumnFromTheTopAndSurviveGrowth()
         {
             Assert.AreEqual(9, Meta.Layout(Rich()).grid.OpenCells);

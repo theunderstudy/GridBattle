@@ -40,6 +40,7 @@ Notes 1–12 were approved and built on 2026-12-15 (note 5 with curve A, note 7 
 | 30 | **Extra Tile talents; Act 2 hidden until earned.** Each branch gains a 2 XP talent that adds a tile to the grid. The Inferno, Again only shows at camp once the Inferno has been beaten. | Built | 2026-12-22 |
 | 31 | **Difficulty scales 15% faster.** Enemy HP growth per row is 15% higher; the first fight is unchanged. | Built | 2026-12-22 |
 | 32 | **22 new encounters and free lane changes.** Every circle has enough enemies that none repeats within a run, and rows of two always link both ways across. | Built | 2026-12-22; The Hypocrite, Bertran and the circle 9 normals are on the easy side |
+| 33 | **Bench and reroll unlocks.** Renown buys a bench row, a bench column and up to three reward rerolls, refilled at rest sites. | Built | 2026-12-23; more unlocks to fill about 260 Renown |
 
 **Bot runs before and after (8 seeds; the bot never shops, so this is rough):** fights won 28 → 29, gold left at death 155 → 135. Run strength looks similar for a bot that doesn't buy; the bigger effect will be on players who shop, merge and reroll. Needs a real playtest.
 
@@ -1457,3 +1458,13 @@ Spreading the old HP curve over 32 rows instead (same Lucifer, half the growth p
 - They use existing items and scale with the map like the others. All are in `Enemies.cs` and as Encounter assets, so they can be changed in the Encounter Editor.
 - Each was checked against its circle's existing enemies with the same bot grids. Hardest new ones: Nimrod and Ulysses (bot wins about 39% each). Existing outliers left alone: the Harpy Flock (5%), Geryon (10%) and the Wolf Pack (57%).
 - Bot (6 seeds, wins and average steps of 32): Act 1 new 0.7% to 0.3% (6.3 to 8.0), every unlock 2.2% to 3.2% (9.3 to 10.7). Act 2 every unlock 0.0% to 0.1% (5.2 to 7.8).
+
+## 33. Bench and reroll unlocks — Built (2026-12-23)
+
+**Ask:** "add a few new meta talents. one extra row of bench space and one extra column of bench space. reroll on fight rewards. can be unlocked 3 times. refreshed at rest sites."
+
+- Three new Renown unlocks at camp, 10 each like the rest: **Deeper bench** (4 rows instead of 3), **Wider bench** (5 columns instead of 4) and **Reward reroll** (up to 3 times).
+- Each Reward reroll bought is one reroll per stretch of the run. All of them are there at the start and come back at a rest site; merchants don't refill them.
+- A reroll replaces all the rewards of the fight just won, from the same enemy and depth. Nothing on offer comes back, except a reward the fight always gives (the Messenger's Wand). The result is fixed by the run's seed, so reloading doesn't change it.
+- They apply from the next run started.
+- The bot rerolls only when no reward has a wanted tag. With every unlock (6 seeds) its Act 1 wins go from 3.2% to 6.9% and average steps from 10.7 to 11.8 of 32.

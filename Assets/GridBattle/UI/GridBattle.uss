@@ -1118,7 +1118,10 @@ Label {
 
 /* rewards on one large grid */
 .loot-grid-wrap { align-items: center; margin-top: 4px; }
-.loot-take { min-height: 38px; padding: 0 14px; margin-right: 8px; }
+.loot-reroll { align-self: center; margin-top: 12px; }
+.loot-reroll:disabled { opacity: 0.45; }
+.loot-title, .loot-head .loot-skip { flex-shrink: 0; }
+.loot-take { flex-shrink: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-height: 38px; padding: 0 14px; margin-right: 8px; }
 .loot-take:disabled { opacity: 0.45; }
 /* ^^ : this item will merge into one you own */
 .item .upgrade-mark {

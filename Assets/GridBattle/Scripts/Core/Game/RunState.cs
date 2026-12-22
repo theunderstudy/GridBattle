@@ -116,6 +116,8 @@ namespace GridBattle
         public List<string> talents = new List<string>();
         /// <summary>Renown this run paid out, once settled.</summary>
         public int renownEarned;
+        /// <summary>Reward rerolls left, and what a rest site refills them to.</summary>
+        public int rerolls, maxRerolls;
         /// <summary>Set once the run's stats have been banked in the profile.</summary>
         public bool settled;
         /// <summary>Consumables used up in the last fight (names), for the recap.</summary>
@@ -152,6 +154,8 @@ namespace GridBattle
             talents = talents.ToList(),
             renownEarned = renownEarned,
             settled = settled,
+            rerolls = rerolls,
+            maxRerolls = maxRerolls,
             lastConsumed = new List<string>(lastConsumed ?? new List<string>()),
         };
     }
@@ -163,6 +167,9 @@ namespace GridBattle
         public int BaseMaxHp;
         public int StartGold;
         public int BenchWidth;
+        public int BenchHeight = Board.GridHeight;
+        /// <summary>Reward rerolls the run starts with and gets back at each rest site.</summary>
+        public int LootRerolls;
         public int GridWidth;
         /// <summary>Single cells unlocked in a 4th column (0–3).</summary>
         public int ExtraCells;

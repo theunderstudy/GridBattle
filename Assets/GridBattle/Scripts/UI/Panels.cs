@@ -48,6 +48,7 @@ namespace GridBattle.UI
                 int max = Run.MaxHp(run, getDef);
                 title.Add(Lbl("Rest", "title"));
                 title.Add(Lbl(isCurrent ? $"Heal 30% of Max HP (+{Math.Min(JsMath.Round(max * Run.RestHeal), max - run.hp)} HP)" : "Heal 30% of Max HP", "muted wrap"));
+                if (run.maxRerolls > 0) title.Add(Lbl($"Refills your reward rerolls ({run.rerolls} of {run.maxRerolls} left)", "muted wrap"));
             }
             else if (node.type == NodeType.Shop)
             {
@@ -408,7 +409,7 @@ namespace GridBattle.UI
         public sealed class LootHandlers
         {
             public Action<int> Inspect, Take;
-            public Action Pass;
+            public Action Pass, Reroll;
             /// <summary>Makes a reward tile draggable onto the board (tap inspects it).</summary>
             public Func<int, IManipulator> Dragger;
         }
@@ -452,6 +453,12 @@ namespace GridBattle.UI
                 x += def.W + 1;
             }
             card.Add(El("loot-grid-wrap", grid));
+            if (run.maxRerolls > 0)
+            {
+                var reroll = Btn(run.rerolls > 0 ? $"Reroll · {run.rerolls} left" : "No rerolls left · rest to refill", "loot-skip loot-reroll", () => h.Reroll());
+                reroll.SetEnabled(Run.CanRerollLoot(run));
+                card.Add(reroll);
+            }
             card.Add(Lbl(message ?? "", "loot-msg"));
             root.Add(card);
         }

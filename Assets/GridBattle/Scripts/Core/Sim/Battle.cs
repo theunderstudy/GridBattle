@@ -34,6 +34,8 @@ namespace GridBattle
         /// <summary>-1 = unlimited.</summary>
         public int UsesLeft;
         public bool LowHpArmed = true;
+        /// <summary>About to fire again from Double Strike (that shot can't double again).</summary>
+        public bool DoubleStrike;
         public List<ItemState> Adjacent = new List<ItemState>();
     }
 
@@ -44,6 +46,8 @@ namespace GridBattle
         public int Hp, MaxHp, Shield, Burn, Poison, Bleed;
         public List<ItemState> Items; // sorted left→right, top→bottom
         public int StartShield;
+        /// <summary>Lifesteal not yet healed, in hundredths of an HP (small hits add up).</summary>
+        public int LifestealCarry;
         /// <summary>Talents for this battle (empty for enemies).</summary>
         public TalentMods Talents = new TalentMods();
     }
@@ -144,7 +148,9 @@ namespace GridBattle
                     if (m.ShieldWallPct > 0 && i.Adjacent.Any(o => o.Def.HasTag(Tag.Defensive))) i.ShieldPct += m.ShieldWallPct;
                 }
                 if (!d.DealsDamage) continue;
-                i.BonusDamage += m.DamagePerDefensive * defensives;
+                i.BonusDamage += m.DamagePerDefensive * defensives + m.WeaponDamage;
+                i.CritPct += m.WeaponCritPct;
+                i.SpeedPct += m.WeaponSpeedPct;
                 if (d.HasTag(Tag.Slashing))
                 {
                     i.BonusDamage += m.BladeDamage;
@@ -400,6 +406,16 @@ namespace GridBattle
                 foreach (var e in foe.Def.Effects)
                     if (e.Trigger == Trigger.OnEnemyFire) Resolve(e, foe, item);
             TalentsOnFire(item);
+
+            // Double Strike: full again at once, so the second shot comes on the next tick.
+            bool again = item.DoubleStrike;
+            item.DoubleStrike = false;
+            int doubleStrike = Fighters[item.Side].Talents.DoubleStrikePct;
+            if (!again && doubleStrike > 0 && item.Def.DealsDamage && item.UsesLeft != 0 && _rng.Chance(doubleStrike))
+            {
+                item.DoubleStrike = true;
+                item.Progress = item.Cooldown;
+            }
         }
 
         /// <summary>Talents that react to one of your items firing.</summary>
@@ -491,7 +507,7 @@ namespace GridBattle
                     if (src.DamagePct != 0) amount = JsMath.Round(amount * (100 + src.DamagePct) / 100.0);
                     bool crit = src.CritPct > 0 && _rng.Chance(src.CritPct);
                     bool rangedCrit = crit && d.HasTag(Tag.Ranged);
-                    if (crit) amount *= rangedCrit && m.Deadeye ? 3 : 2;
+                    if (crit) amount = JsMath.Round(amount * ((rangedCrit && m.Deadeye ? 300 : 200) + m.CritDamagePct) / 100.0);
                     // How much Block each point of the hit eats: doubled by Shield Breaker, halved by the target's shields.
                     double toBlock = 1;
                     if (who == enemy)
@@ -500,12 +516,25 @@ namespace GridBattle
                         if ((enemy.Talents.HalfPhysicalToBlock && TagRules.IsPhysicalHit(d)) || (enemy.Talents.HalfElementalToBlock && TagRules.IsElementalHit(d))) toBlock /= 2;
                     }
                     bool thorns = who == enemy && enemy.Talents.Thorns > 0 && enemy.Shield > 0;
+                    int hpBefore = who.Hp;
                     DealDamage(who, amount, DamageKind.Hit, false, crit, src.Uid, a.Pierce ? amount : 0, toBlock);
+                    if (who == enemy && m.LifestealPct > 0)
+                    {
+                        owner.LifestealCarry += Math.Max(0, hpBefore - who.Hp) * m.LifestealPct;
+                        int heal = owner.LifestealCarry / 100;
+                        owner.LifestealCarry %= 100;
+                        if (heal > 0 && owner.Hp < owner.MaxHp) Heal(owner, heal, src.Uid);
+                    }
                     if (thorns) DealDamage(owner, enemy.Talents.Thorns, DamageKind.Thorns, false, false);
                     if (rangedCrit && who == enemy && m.PinningSlowMs > 0)
                     {
                         var pick = _rng.Pick(enemy.Items.Where(i => i.Cooldown > 0).ToList());
                         if (pick != null) ApplyItemAction(GameAction.Slow(m.PinningSlowMs), pick, src);
+                    }
+                    if (crit && who == enemy && m.CritStunMs > 0)
+                    {
+                        var pick = _rng.Pick(enemy.Items.Where(i => i.Cooldown > 0).ToList());
+                        if (pick != null) ApplyItemAction(GameAction.Freeze(m.CritStunMs), pick, src);
                     }
                     break;
                 }

@@ -35,6 +35,11 @@ Notes 1–12 were approved and built on 2026-12-15 (note 5 with curve A, note 7 
 | 25 | **Tag Sim editor tool.** GridBattle > Tag Sim plays the adventure with a bot for every set of three tags (560 sets from 16 tags), the same few seeds per set. The bot ranks items by how many of its tags they list, buys tag items, rests and heals when low, swaps out low-priority items and packs its grid for the best total. Results: wins and steps by tag and by set, sortable; pick a set for its runs and a run for its steps and grid. | Built | 2026-12-22 |
 | 26 | **Harder fights.** Two early fight rows (a second Dark Wood row, a Limbo row; 16 rows in all), enemy HP +5 per row for the first 6 rows then +15 per row (was +5 everywhere), map enemies deal +20% damage. | Built | Early rosters repeat; Wolf Pack the big wall |
 | 27 | **Talent tree, Renown unlocks, Act 2 and prize weapons.** A talent tree learned with XP from fights replaces tag synergies (More HP, then bows, blades and shields; six of its slots are rolled each run). Runs start with one weapon and one shield or trinket. Renown is back and buys unlocks at one flat price. Beating Lucifer opens Act 2, the same descent about twice as hard. All 1x2 weapons and the Giant's Cudgel left the player pool and became stronger, rarer enemy drops. | Built | 2026-12-22; Act 2 only tested with the bot |
+| 28 | **Bigger talent tree.** Each branch goes from 4 talents to 8, with small general bonuses between the main ones and a new last talent: Double Strike, Stunning Crits, Lifesteal. Links work both ways. Opposing talents never share a tree. | Built | 2026-12-22 |
+| 29 | **The act is twice as long.** 32 rows instead of 16, with the same enemy HP growth per row. | Built | 2026-12-22; enemies repeat, more encounters would help |
+| 30 | **Extra Tile talents; Act 2 hidden until earned.** Each branch gains a 2 XP talent that adds a tile to the grid. The Inferno, Again only shows at camp once the Inferno has been beaten. | Built | 2026-12-22 |
+| 31 | **Difficulty scales 15% faster.** Enemy HP growth per row is 15% higher; the first fight is unchanged. | Built | 2026-12-22 |
+| 32 | **22 new encounters and free lane changes.** Every circle has enough enemies that none repeats within a run, and rows of two always link both ways across. | Built | 2026-12-22; The Hypocrite, Bertran and the circle 9 normals are on the easy side |
 
 **Bot runs before and after (8 seeds; the bot never shops, so this is rough):** fights won 28 → 29, gold left at death 155 → 135. Run strength looks similar for a bot that doesn't buy; the bigger effect will be on players who shop, merge and reroll. Needs a real playtest.
 
@@ -1331,6 +1336,7 @@ From the user's three chart screenshots. **No meta progression for now.**
 | Shields | Bonus Shield Gain: +2 Block | Thorns: 3 damage to attackers while you have Block · Bristling Guard: weapons +1 damage per Defensive item · Cleansing Guard: Shield items remove 5 Poison and 5 Bleed | Warded Shield: Elemental damage to Block halved · Tempered Shield: Physical damage to Block halved · Concussive Guard: Shield items slow all enemy items 0.5s | Shield Wall: +50% Block next to another Defensive item |
 
 - The column 2 slots link up and down between branches, and so do the column 3 slots.
+- Opposing talents never share a tree: Steady Aim (exactly one Ranged weapon) and Volley (Ranged items side by side). If the roll lands on the second of a pair, that slot draws again from its other options. Add pairs to `Talents.Opposed`.
 - Armour Drill covers every Defensive item: no Armour item has a cooldown, so hasting only Armour would do nothing.
 
 **Starting loadout.** Exactly one weapon and one item that isn't a weapon. Dropping a new weapon on the grid sends the old one to the backpack; anything else that breaks the rule is refused. The default is the Staff and the Buckler, with Rags in the backpack.
@@ -1364,3 +1370,90 @@ From the user's three chart screenshots. **No meta progression for now.**
 - Tag Sim has an Act picker and an "All unlocks" toggle, and shows each run's talents.
 - Saves: run version 10 drops a run in progress; profile version 6 keeps stats and layout.
 - Tests: ProgressionTests (talents, loadout, unlocks, Act 2, prizes). SynergyTests removed.
+
+## 28. Bigger talent tree — Built (2026-12-22)
+
+**Ask:** "update the skill tree to this" (new sketch: small yellow steps between the main talents of note 27).
+
+| | 1 | 2 | 3 (random) | 4 | 5 | 6 (random) | 7 | 8 |
+|---|---|---|---|---|---|---|---|---|
+| Bows | Quickdraw | +5% crit chance | as note 27 | +5% attack speed | +5% attack speed | as note 27 | Deadeye | Double Strike: 10% chance to fire twice |
+| Blades | Bonus Blade Damage | +1 weapon damage | as note 27 | +10% crit damage | +10% crit damage | as note 27 | Dancing Blades | Stunning Crits: stun a random enemy item 1s |
+| Shields | Bonus Shield Gain | More HP: +15 | as note 27 | Free Healing: the merchant's heal is free | Second Wind: heal 10% more Max HP after a win | as note 27 | Shield Wall | Lifesteal: 5% of weapon damage to HP |
+
+- XP costs by column: 1, 1, 1, 2, 1, 1, 2, 3, 2 (More HP first). A branch costs 14 with More HP, the whole tree 40.
+- The small talents work for every weapon, not just the branch's type.
+- Colours: green for bows, red for blades, grey for shields, and one yellow for every generic talent (More HP and the small ones).
+- The new sketch has plain lines instead of arrows, so links work both ways: crossing to another branch lets you go back for the talents you skipped.
+- Crit damage adds to the multiplier: 2x becomes 2.1x, then 2.2x (Deadeye 3x becomes 3.2x).
+- Stun uses Freeze. A double strike comes 0.1s after the first shot and can't double again. Lifesteal counts only HP lost, not Block, and small hits add up.
+- Run save version 11: a run in progress is dropped.
+
+## 29. The act is twice as long — Built (2026-12-22)
+
+**Ask:** "double the length of the act keeping the same difficulty scaling".
+
+- 32 rows (were 16). Merchants: 4 fixed (were 2). Fight, merchant or rest rows: 2 (was 1). Elite rows: 5 (were 3). The full table is in GDD section 7.
+- **Scaling per row is unchanged:** enemy HP starts at 20, +7 a row for 6 rows, then +15 a row. A longer act therefore ends higher: the Furies 256 (were 139), Lucifer 656 (was 296). Act 2 still runs from +5% to +75%, spread over 32 rows.
+- The grid still grows twice, now after the last Heresy row (the Gate of Dis) and after Geryon.
+- Most circles have one or two encounters. When a circle's are used up, the map takes one from the circle above, and a lone fight is never the enemy from the row before.
+- The Wolf Pack keeps its fixed 75 HP, now well under what its rows would give it (77 to 92 for a single enemy).
+- XP, gold, loot and Renown per run roughly double for a full run (up to 32 XP before Lucifer).
+
+**Balance** (bot, 560 tag sets, 6 seeds; both columns include the tree from note 28):
+
+| Profile | 16 rows: wins, steps | 32 rows: wins, steps |
+|---|---|---|
+| Act 1, new | 1.4%, 6.3 | 1.8%, 7.4 |
+| Act 1, every unlock | 7.5%, 8.1 | 5.4%, 10.9 |
+| Act 2, new | 0.0%, 3.4 | 0.0%, 4.3 |
+| Act 2, every unlock | 0.5%, 4.6 | 0.3%, 6.3 |
+
+Spreading the old HP curve over 32 rows instead (same Lucifer, half the growth per row) was tried and made the act much easier: 7.4% and 20.6% in Act 1. Most deaths: Wolf Pack, the She-Wolf, the Harpy Flock, Cerberus.
+
+## 30. Extra Tile talents; Act 2 hidden until earned — Built (2026-12-22)
+
+**Ask:** "add 3 more talents across all trees right at the 2 cost mark to add a new tile to the grid"; "only show the inferno again once you've beaten the first run".
+
+- **Extra Tile** (2 XP) sits in every branch right after its first rolled talent, so branches are nine long. A whole branch then cost 16 XP and the whole tree 46.
+- Each opens the first closed cell of the grid (left to right, top down). With none closed it adds a new column with only its top cell open; the next Extra Tiles fill that column.
+- The grid maximum went from 6 to 7 columns (3 + 1 for camp grid slots + 2 grown in the act + 1 for these), so nobody loses an automatic column.
+- Coloured yellow with the other generic talents.
+- Camp shows only The Inferno until it's been beaten; then The Inferno, Again appears beside it. Profiles with an earlier win see both.
+- Run save version 12: a run in progress is dropped.
+- **Follow-up (2026-12-22): costs rise with distance.** 1 XP for the first three columns, then 2 for three, 3 for three and 4 for the last talent (`Talents.CostAt`). A whole branch costs 22 XP with More HP, the whole tree 64; a full run still gives up to 32 before Lucifer.
+- Bot results barely move (6 seeds, before the cost follow-up): Act 1 1.6% new and 5.5% with every unlock, Act 2 0.0% and 0.7%.
+
+## 31. Difficulty scales 15% faster — Built (2026-12-22)
+
+**Ask:** "have difficulty scale 15% more".
+
+- Enemy HP still starts at 20, but its growth per row is multiplied by 1.15 (`Run.EnemyHpGrowthPct`): about +8 a row for the first 6 rows, then about +17 (were 7 and 15).
+- Lust 86 (was 77), the Furies 291 (was 256), Lucifer 750 (was 656).
+- Unchanged: enemy damage (+20%), the Wolf Pack's fixed 75 HP, and Act 2's +5% to +75%, which multiplies the new HP.
+- Bot (6 seeds, wins and average steps of 32): Act 1 new 0.8% to 0.7% (6.8 to 6.3), every unlock 3.1% to 2.2% (9.8 to 9.3). Act 2 every unlock 0.1% to 0.0% (5.8 to 5.2).
+
+## 32. 22 new encounters and free lane changes — Built (2026-12-22)
+
+**Ask:** (map screenshot: She-Wolf above She-Wolf, two lanes that never meet) "add new fights so we can prevent these sorts of paths and have variety and the option to shift lanes".
+
+**Lanes:** between two rows of two, each node now links to both nodes of the next row. Rows of three still link to neighbours only.
+
+**No repeats:** each circle has at least as many normal and elite encounters as its rows have places, so no enemy appears twice in a run.
+
+| Circle | New encounters |
+|---|---|
+| 0 The Dark Wood | The Wild Boar, Poacher of the Wood, The Lost Pilgrim |
+| 1 Limbo | Hornets of the Vestibule, Hector of Troy, Penthesilea |
+| 2 Lust | Cleopatra |
+| 3 Gluttony | Ciacco the Hog |
+| 4 Greed | The Spendthrift |
+| 5 Wrath | Filippo Argenti |
+| 6 Heresy | Farinata, Demon of the Gate, Medusa (elite) |
+| 7 Violence | Pier della Vigna, The Usurer |
+| 8 Fraud | The Hypocrite, Ulysses, Bertran de Born, The Alchemist |
+| 9 Treachery | Count Ugolino, Bocca degli Abati, Nimrod (elite) |
+
+- They use existing items and scale with the map like the others. All are in `Enemies.cs` and as Encounter assets, so they can be changed in the Encounter Editor.
+- Each was checked against its circle's existing enemies with the same bot grids. Hardest new ones: Nimrod and Ulysses (bot wins about 39% each). Existing outliers left alone: the Harpy Flock (5%), Geryon (10%) and the Wolf Pack (57%).
+- Bot (6 seeds, wins and average steps of 32): Act 1 new 0.7% to 0.3% (6.3 to 8.0), every unlock 2.2% to 3.2% (9.3 to 10.7). Act 2 every unlock 0.0% to 0.1% (5.2 to 7.8).

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace GridBattle
 {
@@ -45,7 +46,8 @@ namespace GridBattle
     public static class Board
     {
         public const int GridHeight = 3;
-        public const int MaxGridWidth = 6;
+        /// <summary>3 to start, 1 for the camp's grid slots, 2 grown during the act and 1 for Extra Tile talents.</summary>
+        public const int MaxGridWidth = 7;
 
         public static BoardState Create(int gridWidth, int benchWidth) => new BoardState
         {
@@ -255,6 +257,20 @@ namespace GridBattle
             var next = state.Clone();
             var items = next.Get(r.Container).items;
             if (r.Index >= 0 && r.Index < items.Count) items.RemoveAt(r.Index);
+            return next;
+        }
+
+        /// <summary>
+        /// One more usable cell: the first closed one (left to right, top down), or else the top cell of a new column on
+        /// the right. Unchanged when the grid is as big as it gets.
+        /// </summary>
+        public static BoardState OpenTile(BoardState s)
+        {
+            bool full = s.grid.closed == null || s.grid.closed.Count == 0;
+            if (full && !CanGrow(s)) return s;
+            var next = new BoardState { grid = full ? GridMath.GrowGrid(s.grid, false) : s.grid.Clone(), bench = s.bench.Clone() };
+            if (full) for (int y = 1; y < next.grid.height; y++) next.grid.closed.Add((next.grid.width - 1) * next.grid.height + y);
+            else next.grid.closed.Remove(next.grid.closed.Min());
             return next;
         }
 

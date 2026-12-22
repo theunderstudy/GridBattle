@@ -113,13 +113,10 @@ namespace GridBattle.Tests
         [Test]
         public void EveryCircleHasEnoughEncountersToBuildAMap()
         {
-            foreach (var t in Run.Act1Steps)
-            {
-                int fights = t.Types.Count(n => n == NodeType.Fight), elites = t.Types.Count(n => n == NodeType.Elite), bosses = t.Types.Count(n => n == NodeType.Boss);
-                Assert.GreaterOrEqual(Enemies.All.Count(e => e.Tier == EnemyTier.Normal && e.Circle == t.Circle), fights, $"{t.Label} normals");
-                Assert.GreaterOrEqual(Enemies.All.Count(e => e.Tier == EnemyTier.Elite && e.Circle == t.Circle), elites, $"{t.Label} elites");
-                Assert.GreaterOrEqual(Enemies.All.Count(e => e.Tier == EnemyTier.Boss && e.Circle == t.Circle), bosses, $"{t.Label} boss");
-            }
+            // Enough for every row of the circle at once, so no enemy has to repeat within a run.
+            foreach (var circle in Run.Act1Steps.GroupBy(t => t.Circle))
+                foreach (var (type, tier) in new[] { (NodeType.Fight, EnemyTier.Normal), (NodeType.Elite, EnemyTier.Elite), (NodeType.Boss, EnemyTier.Boss) })
+                    Assert.GreaterOrEqual(Enemies.All.Count(e => e.Tier == tier && e.Circle == circle.Key), circle.Sum(t => t.Types.Count(n => n == type)), $"circle {circle.Key} {tier}");
             Assert.DoesNotThrow(() => Run.New(1));
         }
     }

@@ -1,0 +1,40 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 53e06cef765576e46bb11f58648aaa62, type: 3}
+  m_Name: cleopatra
+  m_EditorClassIdentifier: GridBattle.Content::GridBattle.Content.EnemyAsset
+  id: cleopatra
+  displayName: Cleopatra
+  tier: 0
+  acts: 01000000
+  circle: 2
+  theme: Asp & storm
+  pool:
+  - {fileID: 11400000, guid: 677bb07482f5a664e94b0b2948841546, type: 2}
+  - {fileID: 11400000, guid: de7f179a96615a145850ab663af57fa0, type: 2}
+  - {fileID: 11400000, guid: fdddd06f8bc6dc54ab5b158d42cc3d80, type: 2}
+  loadouts:
+  - width: 3
+    items:
+    - item: {fileID: 11400000, guid: 677bb07482f5a664e94b0b2948841546, type: 2}
+      x: 0
+      y: 0
+    - item: {fileID: 11400000, guid: de7f179a96615a145850ab663af57fa0, type: 2}
+      x: 1
+      y: 1
+    - item: {fileID: 11400000, guid: fdddd06f8bc6dc54ab5b158d42cc3d80, type: 2}
+      x: 2
+      y: 0
+  extraLoot: []
+  body: 0
+  hp: 0
+  members: []

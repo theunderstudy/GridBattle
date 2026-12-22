@@ -131,7 +131,7 @@ namespace GridBattle.UI
         {
             root.Clear();
             var t = Talents.Get(id);
-            var branch = Talents.SlotOf(id).Branch;
+            var branch = Talents.SlotOf(id).Look;
             root.Add(El("d-head", Lbl(TalentPanel.Initials(t.Name), "d-icon talent-icon branch-" + branch.ToString().ToLowerInvariant()),
                 El("d-title", Lbl(t.Name, "d-name"), Lbl(TalentPanel.BranchName(branch), "rarity-label muted"))));
             root.Add(Lbl(t.Text, "wrap d-desc"));
@@ -176,7 +176,7 @@ namespace GridBattle.UI
                 var t = Talents.Get(id);
                 if (t == null) continue;
                 var (active, why) = Talents.Status(id, run.board.grid, getDef);
-                var sq = El("char-skill-sq talent branch-" + Talents.SlotOf(id).Branch.ToString().ToLowerInvariant() + (active ? "" : " inert"));
+                var sq = El("char-skill-sq talent branch-" + Talents.SlotOf(id).Look.ToString().ToLowerInvariant() + (active ? "" : " inert"));
                 sq.Add(Lbl(TalentPanel.Initials(t.Name), "csq-glyph"));
                 sq.tooltip = $"{t.Name}: {t.Text}" + (active ? "" : " " + why);
                 var cur = id;
@@ -293,7 +293,7 @@ namespace GridBattle.UI
             int max = Run.MaxHp(run, getDef);
             int healAmt = Math.Min(JsMath.Round(max * Run.HealServicePct), max - run.hp);
             int healCost = Run.HealServiceCost(run);
-            var heal = Btn(shop.healUsed ? "Healed" : $"Heal +{healAmt} HP · {healCost} g", "svc", () => h.Heal());
+            var heal = Btn(shop.healUsed ? "Healed" : $"Heal +{healAmt} HP · {(healCost > 0 ? healCost + " g" : "free")}", "svc", () => h.Heal());
             heal.SetEnabled(!shop.healUsed && run.gold >= healCost && healAmt > 0);
             heal.AddToClassList("last");
             side.Add(Lbl("SERVICES", "zone-label"));
@@ -577,14 +577,12 @@ namespace GridBattle.UI
             foreach (var a in Adventures.All)
             {
                 string id = a.Id;
-                bool open = Meta.IsAdventureOpen(meta, id);
-                var card = El("panel adventure-card " + (open ? "available" : "locked") + (string.IsNullOrEmpty(a.UnlockedBy) ? "" : " act2"));
+                if (!Meta.IsAdventureOpen(meta, id)) continue; // a harder descent stays hidden until it's been earned
+                var card = El("panel adventure-card available" + (string.IsNullOrEmpty(a.UnlockedBy) ? "" : " act2"));
                 card.Add(Lbl(a.Name, "adv-name"));
                 card.Add(Lbl(string.Join("  ·  ", a.ActNames) + (meta.cleared.Contains(id) ? "  ·  beaten" : ""), "adv-acts"));
                 card.Add(Lbl(a.Description, "muted wrap adv-desc"));
-                var go = Btn(open ? "Embark ▶" : "Beat Lucifer to open", "primary adv-go", () => h.StartAdventure(id));
-                go.SetEnabled(open);
-                card.Add(go);
+                card.Add(Btn("Embark ▶", "primary adv-go", () => h.StartAdventure(id)));
                 adventures.Add(card);
             }
             mid.Add(adventures);

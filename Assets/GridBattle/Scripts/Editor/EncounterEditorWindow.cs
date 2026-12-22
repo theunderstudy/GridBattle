@@ -318,7 +318,7 @@ namespace GridBattle.EditorTools
             else if (members.Count > 0)
                 hint.text = $"0 = the members' HP added up: about {members.Sum(m => Scaled(m))} at circle {_enemy.circle} ({string.Join(" + ", members.Select(m => Scaled(m)))}).";
             else
-                hint.text = $"0 = scales with the map: about {Run.ScaledEnemyHp(_enemy.circle, _enemy.tier)} at circle {_enemy.circle}, +{Run.EnemyHpPerEarlyStep} per row for the first {Run.EarlyHpRows} rows, +{Run.EnemyHpPerStep} after ({_enemy.tier}: ×{(_enemy.tier == EnemyTier.Normal ? "1" : _enemy.tier == EnemyTier.Elite ? "1.3" : "1.5")}).";
+                hint.text = $"0 = scales with the map: about {Run.ScaledEnemyHp(_enemy.circle, _enemy.tier)} at circle {_enemy.circle}, +{Run.EnemyHpPerEarlyStep} per row for the first {Run.EarlyHpRows} rows, +{Run.EnemyHpPerStep} after, all ×{Run.EnemyHpGrowthPct / 100f:0.##} ({_enemy.tier}: ×{(_enemy.tier == EnemyTier.Normal ? "1" : _enemy.tier == EnemyTier.Elite ? "1.3" : "1.5")}).";
         }
 
         private int NextWidth()

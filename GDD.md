@@ -7,7 +7,7 @@
 
 ## 1. Pitch
 
-A short roguelike auto-battler. You arrange weapons, shields and trinkets on a small grid; fights play out on their own. Between fights you pick a path, take loot, shop, and merge duplicate items into stronger ones. A run is one act, Dante's Inferno (the dark wood and the nine circles), and takes about 10–15 minutes; beating it opens Act 2, the same descent about twice as hard. Fights give XP for a talent tree that lasts the run, and every run earns Renown to spend on permanent unlocks at camp.
+A short roguelike auto-battler. You arrange weapons, shields and trinkets on a small grid; fights play out on their own. Between fights you pick a path, take loot, shop, and merge duplicate items into stronger ones. A run is one act, Dante's Inferno (the dark wood and the nine circles), and takes about 20–30 minutes (estimated); beating it opens Act 2, the same descent about twice as hard. Fights give XP for a talent tree that lasts the run, and every run earns Renown to spend on permanent unlocks at camp.
 
 **Pillars**
 1. **The grid is the build.** Where an item sits matters: many items buff or trigger their neighbours.
@@ -17,7 +17,7 @@ A short roguelike auto-battler. You arrange weapons, shields and trinkets on a s
 ## 2. Core loop
 
 ```
-Landing screen (pick gear, upgrade weapons, choose an adventure) → Run: [ choose node → fight / shop / rest → loot (+ automatic growth) → rearrange ] × 16 steps down through the Inferno → Summary → Landing screen
+Landing screen (pick gear, upgrade weapons, choose an adventure) → Run: [ choose node → fight / shop / rest → loot (+ automatic growth) → rearrange ] × 32 steps down through the Inferno → Summary → Landing screen
 ```
 
 ## 3. The hero
@@ -32,10 +32,10 @@ Only one hero for now: **the Pilgrim** (Dante). Starts a run with exactly one we
 
 ## 4. Board
 
-- **Character grid:** starts 3×3, grows to at most 6×3. Only items here fight.
+- **Character grid:** starts 3×3, grows to at most 7×3 (2 columns during the act, plus tiles from camp grid slots and Extra Tile talents). Only items here fight.
 - **Bench:** 4×3 storage, inactive in combat.
 - Items are rectangles (1×1 up to 2×3). Drag to move; dropping onto a single item of the right size swaps them.
-- **Growth:** beating the act 1 elite and the act 1 and act 2 bosses adds a column on the right automatically (animated), which also grants +20 Max HP. A run that wins ends on a 6×3 grid.
+- **Growth:** winning at the Gate of Dis and beating Geryon each add a column on the right automatically (animated), which also grants +20 Max HP. A run that wins ends at least 5 wide.
 
 ## 5. Combat
 
@@ -73,31 +73,47 @@ Only one hero for now: **the Pilgrim** (Dante). Starts a run with exactly one we
 
 ## 7. Run structure
 
-One act, the Inferno: 16 rows from the dark wood down to Judecca (two early fight rows added on 2026-12-22).
+One act, the Inferno: 32 rows from the dark wood down to Judecca (16 until 2026-12-22, design note 29).
 
 | Row | Circle | Choices | Notes |
 |---|---|---|---|
-| 1 | 0 · The Dark Wood | Fight or fight | two of the three beasts (Leopard, Lion, She-Wolf) |
-| 2 | 0 · The Dark Wood · The Three Beasts | Fight or fight | the beasts again (only three at circle 0, so one repeats) |
-| 3 | 1 · Acheron & Limbo | Fight or fight | Charon, Virtuous Pagan |
-| 4 | 1 · Limbo · The Shades | Fight | Charon or the Virtuous Pagan again |
-| 5 | 1 · Limbo · The Noble Castle | Merchant | stock leans Physical and Defensive; always sells the Light of the Noble Castle |
-| 6 | 2 · Lust | Fight | Minos or the Wolf Pack (two She-Wolves sharing a fixed 75 HP) |
-| 7 | 3 · Gluttony | Fight | Cerberus |
-| 8 | 4 · Greed | Fight, merchant or rest | Plutus; stock leans Blunt and Defensive |
-| 9 | 5 · Wrath | Fight | Phlegyas; the Messenger's Wand is always offered after |
-| 10 | 6 · Heresy | Elite or fight | The Furies (elite), Heretic; **the grid grows** after this row (the gate of Dis) |
-| 11 | 7 · Violence | Fight or fight | Minotaur, Centaur of Phlegethon, Harpy, Capaneus (4 wide) |
-| 12 | 7 · The Abyss | Elite | Geryon (4 wide); **the grid grows** after |
-| 13 | 8 · Fraud | Fight or fight | Malebranche, Thief (5 wide) |
-| 14 | 9 · Treachery | Elite or fight | Ephialtes the Giant (elite), Traitor of Cocytus (5 wide) |
-| 15 | 9 · The Frozen Lake | Merchant | stock leans Ice and Defensive |
-| 16 | 9 · Judecca | Boss | Lucifer (5 wide) |
+| 1 | 0 · The Dark Wood | Fight or fight | two of Leopard, Lion, She-Wolf, Wild Boar, Poacher, Lost Pilgrim |
+| 2 | 0 · The Three Beasts | Fight or fight | two more of them |
+| 3 | 0 · The Barred Hill | Fight or fight | two more of them |
+| 4 | 1 · Acheron & Limbo | Fight or fight | Charon, Virtuous Pagan, Hornets, Hector, Penthesilea |
+| 5 | 1 · The Shades | Fight |  |
+| 6 | 1 · The Noble Castle | Merchant | Physical and Defensive stock; always sells the Light of the Noble Castle |
+| 7 | 1 · The Edge of the Storm | Fight or fight |  |
+| 8 | 2 · Lust | Fight | Minos, Cleopatra or the Wolf Pack (fixed 75 HP) |
+| 9 | 2 · The Black Wind | Fight or fight |  |
+| 10 | 3 · Gluttony | Fight | Cerberus or Ciacco |
+| 11 | 3 · The Foul Rain | Fight |  |
+| 12 | 4 · Greed | Fight, merchant or rest | Plutus or the Spendthrift; Blunt and Defensive stock |
+| 13 | 4 · The Great Weights | Fight |  |
+| 14 | 5 · Wrath | Fight | Phlegyas (always offers the Messenger's Wand) or Filippo Argenti |
+| 15 | 5 · The Styx | Fight |  |
+| 16 | 6 · Heresy | Elite or fight | The Furies or Medusa (elites); Heretic, Farinata, Demon of the Gate |
+| 17 | 6 · The Open Tombs | Fight, merchant or rest | Fire and Physical stock |
+| 18 | 6 · The Gate of Dis | Elite or fight | **the grid grows** after |
+| 19 | 7 · Violence | Fight or fight | Minotaur, Centaur, Harpy, Capaneus, Harpy Flock, Pier della Vigna, Usurer (4 wide) |
+| 20 | 7 · The Wood of Thorns | Fight or fight |  |
+| 21 | 7 · The Burning Sand | Fight or fight |  |
+| 22 | 7 · The Cliff's Edge | Merchant | Piercing and Ranged stock |
+| 23 | 7 · The Abyss | Elite | Geryon; **the grid grows** after |
+| 24 | 8 · Fraud | Fight or fight | Malebranche, Thief, Hypocrite, Ulysses, Bertran, Alchemist (5 wide) |
+| 25 | 8 · The Evil Ditches | Fight or fight |  |
+| 26 | 8 · The Broken Bridge | Merchant | Nature and Fire stock |
+| 27 | 8 · The Well of Giants | Fight or fight |  |
+| 28 | 9 · Treachery | Elite or fight | Ephialtes or Nimrod (elites); Traitor, Ugolino, Bocca (5 wide) |
+| 29 | 9 · Antenora | Fight |  |
+| 30 | 9 · Ptolomea | Elite or fight |  |
+| 31 | 9 · The Frozen Lake | Merchant | Ice and Defensive stock |
+| 32 | 9 · Judecca | Boss | Lucifer (5 wide) |
 
 - **Enemy grids are fixed by the map, not by the player:** circles 0–6 are fought 3 wide, circle 7 at 4, circles 8–9 at 5, always with the handcrafted loadout. Every enemy is handcrafted at its circle's width.
-- **Adventures:** only **The Inferno** so far. The map picks each row's enemies from that circle's roster by tier, never repeating within a row and preferring enemies not yet met.
+- **Adventures:** only **The Inferno** so far. The map picks each row's enemies from that circle's roster by tier, never repeating within a row and preferring enemies not yet met; every circle has enough that none repeats within a run (design note 32). Paths link nearby nodes, and between rows of two you can always change lanes.
 - **Encounter HP:** each encounter can have a fixed HP (Encounter Editor; 0 = scales with the map). A group's own HP replaces its members' sum.
-- **Enemies:** 21 (15 normal, 5 elite, Lucifer), each with a theme, a loot pool and (for Phlegyas) an event reward. Enemy HP is 20, +7 per row for the first 6 rows (the Dark Wood to Lust), +15 per row after, × tier (normal 1, elite 1.3, boss 1.5): 20 in the dark wood, 55 at Lust, 139 for the Furies, 296 for Lucifer before items (was +5 per row everywhere until 2026-12-22). Map enemies deal 20% more damage (rounded, before crits and Armour). Enemies start every fight at full HP, including +Max HP items. Their gear is shown before you fight.
+- **Enemies:** 43 (37 normal, 5 elite, Lucifer) and 2 groups, each with a theme, a loot pool and (for Phlegyas) an event reward. Enemy HP is 20, +7 per row for the first 6 rows (the Dark Wood and Limbo), +15 per row after, with that growth × 1.15 (design note 31), × tier (normal 1, elite 1.3, boss 1.5): 20 in the dark wood, 86 at Lust, 291 for the Furies, 750 for Lucifer before items (was +5 per row everywhere until 2026-12-22). Map enemies deal 20% more damage (rounded, before crits and Armour). Enemies start every fight at full HP, including +Max HP items. Their gear is shown before you fight.
 - **After a win:** heal 10% of Max HP and gain gold (4 / 7 / 10 by tier) and XP (1 / 2 / 3), then pick 1 of 3 loot items or pass for nothing. Each slot is the enemy's own gear (25% normal, 40% elite, 50% boss; a boss always offers at least one piece; prize weapons drop 40% as often as other gear) or an item from the drop table's band for the current circle, with that band's rarity weights (80/20 common/rare in the wood, 25/55/20 common/rare/epic in Cocytus). Event rewards fill the first slot; deep in Hell the last general slot may become a Divine teaser. Loot cards say "A gift from the Messenger of Heaven" or "A glimpse of what lies beyond".
 - **Rest:** heal 30% Max HP.
 - **Shop:** 5 items (fixed for the visit; no rerolls): the circle's specials first, then items from the drop table's band, half of them biased towards the merchant's tags. Heal 40% for a fee. Items sell for half their value at any time between fights.
@@ -107,7 +123,7 @@ One act, the Inferno: 16 rows from the dark wood down to Judecca (two early figh
 
 ## 7b. Talents (design note 27)
 
-Learned during a run with XP from fights, from a tree opened in the character panel. **More HP** opens three branches: **bows** (Ranged weapons), **blades** (Slashing weapons) and **shields** (Defensive items). Each branch has a fixed first and last talent and two slots in between that are rolled from three options at the start of the run. A talent can be learned when an arrow from one you own points to it; the middle slots also link to the branches above and below. Costs are 1, 1, 2, 2 and 3 XP by column. Talents reset when the run ends. The full list is in design note 27.
+Learned during a run with XP from fights, from a tree opened in the character panel. **More HP** opens three branches: **bows** (Ranged weapons), **blades** (Slashing weapons) and **shields** (Defensive items). Each branch has nine talents: two are rolled from three options at the start of the run, and small bonuses for all weapons, HP, healing or one more grid tile sit between the main ones. A talent can be learned when it's linked to one you own; the rolled ones also link to the branches above and below. Talents that work against each other (Steady Aim and Volley) never appear together. Costs rise from 1 XP near the start to 4 for the last talent. A whole branch costs 22 XP and a full run gives about 32. Talents reset when the run ends. The full list is in design notes 27, 28 and 30.
 
 **Where they show:** learned talents are round squares in the character panel, dimmed when your grid gives them nothing to do; hovering shows details. The button below them lights up when you can afford one.
 
@@ -117,9 +133,9 @@ Learned during a run with XP from fights, from a tree opened in the character pa
 
 **Renown and unlocks (design note 27).** A run pays 1 Renown per fight won, 1 more per elite and 5 for beating Lucifer, won or lost; Act 2 pays double. Every unlock costs 10 and can be bought in any order: three grid slots, a chance of bonus XP, four starting weapons, five starting shields and trinkets, and eight powerful items that then turn up as rewards and at merchants.
 
-**Act 2** opens after beating Lucifer once and is picked at camp. Same map, with enemy HP and damage rising from +5% at the first step to +75% at the last.
+**Act 2** (The Inferno, Again) appears at camp after beating Lucifer once. Same map, with enemy HP and damage rising from +5% at the first step to +75% at the last.
 
-**Landing screen:** the backpack (left, 6×6) holds every owned item; the Act 1 and Act 2 cards sit in the middle with the starting grid below them; the right column has the Unlocks button, your Renown and the details of the selected item. Returning to camp after a run opens it fresh. Hovering an item previews its details; clicking the selected item keeps it selected. Drag items between the backpack and the starting grid; drops that would break the one weapon, one other item rule are refused.
+**Landing screen:** the backpack (left, 6×6) holds every owned item; the Inferno card (and Act 2's once it's earned) sits in the middle with the starting grid below them; the right column has the Unlocks button, your Renown and the details of the selected item. Returning to camp after a run opens it fresh. Hovering an item previews its details; clicking the selected item keeps it selected. Drag items between the backpack and the starting grid; drops that would break the one weapon, one other item rule are refused.
 
 > **⚠ NEEDS WORK:** unlocks run out after about 200 Renown and there is one harder act. No achievements or new heroes yet.
 

@@ -54,7 +54,7 @@ namespace GridBattle.Tests
         [Test]
         public void TheInfernoIsHandcraftedAtTheWidthEachCircleIsFoughtAt()
         {
-            Assert.AreEqual(21, Enemies.All.Count(e => !e.IsGroup));
+            Assert.AreEqual(43, Enemies.All.Count(e => !e.IsGroup));
             foreach (var e in Enemies.All.Where(e => !e.IsGroup))
                 Assert.IsTrue(e.Loadouts.ContainsKey(Run.EnemyWidth(1, e.Circle)), $"{e.Id} has no {Run.EnemyWidth(1, e.Circle)}-wide loadout");
         }
@@ -132,6 +132,8 @@ namespace GridBattle.Tests
         [Test]
         public void MapPathsOnlyLinkNearbyNodes()
         {
+            // 2 → 2: always free to change lanes.
+            for (int a = 0; a < 2; a++) for (int b = 0; b < 2; b++) Assert.IsTrue(Run.Connected(a, 2, b, 2));
             // 2 → 3: left reaches left+middle, right reaches middle+right.
             Assert.IsTrue(Run.Connected(0, 2, 0, 3)); Assert.IsTrue(Run.Connected(0, 2, 1, 3)); Assert.IsFalse(Run.Connected(0, 2, 2, 3));
             Assert.IsFalse(Run.Connected(1, 2, 0, 3)); Assert.IsTrue(Run.Connected(1, 2, 2, 3));

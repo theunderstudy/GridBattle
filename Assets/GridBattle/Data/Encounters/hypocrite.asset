@@ -1,0 +1,52 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 53e06cef765576e46bb11f58648aaa62, type: 3}
+  m_Name: hypocrite
+  m_EditorClassIdentifier: GridBattle.Content::GridBattle.Content.EnemyAsset
+  id: hypocrite
+  displayName: The Hypocrite
+  tier: 0
+  acts: 01000000
+  circle: 8
+  theme: Lead & boulders
+  pool:
+  - {fileID: 11400000, guid: 9fd2efdfe7173d341804469056cd8db0, type: 2}
+  - {fileID: 11400000, guid: 7973cd1b3c925fc419663a86ed41483a, type: 2}
+  - {fileID: 11400000, guid: 49f217291ded70b499ecd09e9b535fec, type: 2}
+  - {fileID: 11400000, guid: de7f179a96615a145850ab663af57fa0, type: 2}
+  - {fileID: 11400000, guid: cc4b304421285dc4fab148007c7e15e5, type: 2}
+  - {fileID: 11400000, guid: c972d9b680be694408e90ca766ffaed5, type: 2}
+  loadouts:
+  - width: 5
+    items:
+    - item: {fileID: 11400000, guid: 9fd2efdfe7173d341804469056cd8db0, type: 2}
+      x: 0
+      y: 0
+    - item: {fileID: 11400000, guid: 7973cd1b3c925fc419663a86ed41483a, type: 2}
+      x: 0
+      y: 2
+    - item: {fileID: 11400000, guid: 49f217291ded70b499ecd09e9b535fec, type: 2}
+      x: 1
+      y: 0
+    - item: {fileID: 11400000, guid: de7f179a96615a145850ab663af57fa0, type: 2}
+      x: 1
+      y: 2
+    - item: {fileID: 11400000, guid: cc4b304421285dc4fab148007c7e15e5, type: 2}
+      x: 3
+      y: 0
+    - item: {fileID: 11400000, guid: c972d9b680be694408e90ca766ffaed5, type: 2}
+      x: 4
+      y: 0
+  extraLoot: []
+  body: 2
+  hp: 0
+  members: []

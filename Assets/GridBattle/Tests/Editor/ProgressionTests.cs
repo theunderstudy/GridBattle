@@ -16,14 +16,22 @@ namespace GridBattle.Tests
         [Test]
         public void TheTreeMatchesTheSketch()
         {
-            Assert.AreEqual(13, Talents.Slots.Length);
-            Assert.AreEqual(25, Talents.All.Length);
+            Assert.AreEqual(28, Talents.Slots.Length);
+            Assert.AreEqual(40, Talents.All.Length);
             CollectionAssert.AreEquivalent(Talents.All.Select(t => t.Id), Talents.Slots.SelectMany(s => s.Options), "every talent sits in exactly one slot");
             foreach (var b in new[] { TalentBranch.Bows, TalentBranch.Blades, TalentBranch.Shields })
-                CollectionAssert.AreEqual(new[] { 1, 3, 3, 1 }, Talents.Slots.Where(s => s.Branch == b).OrderBy(s => s.Column).Select(s => s.Options.Length), $"{b}: fixed, random, random, fixed");
-            foreach (var s in Talents.Slots)
-                foreach (var to in s.Opens.Select(Talents.Slot))
-                    if (to.Column == s.Column) CollectionAssert.Contains(to.Opens, s.Id, "links between branches go both ways");
+            {
+                var branch = Talents.Slots.Where(s => s.Branch == b).OrderBy(s => s.Column).ToList();
+                CollectionAssert.AreEqual(new[] { 1, 1, 3, 1, 1, 1, 3, 1, 1 }, branch.Select(s => s.Options.Length), $"{b}: columns 3 and 7 are rolled");
+                CollectionAssert.AreEqual(new[] { false, true, false, true, true, true, false, false, true }, branch.Select(s => s.Minor), $"{b}: the small steps");
+                for (int i = 0; i + 1 < branch.Count; i++) CollectionAssert.Contains(branch[i].Links, branch[i + 1].Id);
+            }
+            CollectionAssert.AreEqual(new[] { 1, 1, 1, 2, 2, 2, 3, 3, 3, 4 }, Talents.Slots.GroupBy(s => s.Column).OrderBy(g => g.Key).Select(g => g.Select(s => s.Cost).Distinct().Single()), "dearer the further out");
+            foreach (int column in new[] { 3, 7 })
+            {
+                CollectionAssert.Contains(Talents.Slot($"bows_{column}").Links, $"blades_{column}");
+                CollectionAssert.Contains(Talents.Slot($"blades_{column}").Links, $"shields_{column}");
+            }
         }
 
         [Test]
@@ -42,7 +50,44 @@ namespace GridBattle.Tests
         }
 
         [Test]
-        public void TalentsAreLearnedAlongTheArrowsForXp()
+        public void ARunNeverOffersOpposedTalents()
+        {
+            Assert.IsTrue(Talents.AreOpposed("steady_aim", "volley") && Talents.AreOpposed("volley", "steady_aim"));
+            int steady = 0, volley = 0;
+            for (uint seed = 1; seed <= 2000; seed++)
+            {
+                var offered = Talents.Roll(seed);
+                foreach (var (a, b) in Talents.Opposed)
+                    Assert.IsFalse(offered.Contains(a) && offered.Contains(b), $"seed {seed}: {a} and {b}");
+                if (offered.Contains("steady_aim")) steady++;
+                if (offered.Contains("volley")) volley++;
+            }
+            Assert.That(steady, Is.InRange(560, 780), "about a third");
+            Assert.That(volley, Is.InRange(350, 540), "about two ninths");
+        }
+
+        [Test]
+        public void OpposedTalentsAlwaysLeaveEverySlotAnOption()
+        {
+            foreach (var (a, b) in Talents.Opposed)
+                foreach (var id in new[] { a, b })
+                    Assert.Greater(Talents.SlotOf(id)?.Options.Length ?? 0, 1, $"{id} must be in a rolled slot");
+            var rolls = new List<List<string>> { new List<string>() };
+            foreach (var slot in Talents.Slots)
+            {
+                var next = new List<List<string>>();
+                foreach (var roll in rolls)
+                {
+                    var open = slot.Options.Where(o => !roll.Any(p => Talents.AreOpposed(p, o))).ToList();
+                    Assert.IsNotEmpty(open, $"{slot.Id} has nothing left after {string.Join(", ", roll)}");
+                    next.AddRange(open.Select(o => roll.Append(o).ToList()));
+                }
+                rolls = next;
+            }
+        }
+
+        [Test]
+        public void TalentsAreLearnedAlongTheLinksForXp()
         {
             var run = Run.New(1);
             string At(string slot) => run.talentsOffered[System.Array.FindIndex(Talents.Slots, s => s.Id == slot)];
@@ -55,10 +100,14 @@ namespace GridBattle.Tests
             Assert.AreEqual((19, max + 15, hp + 15), (run.xp, Run.MaxHp(run, Items.Lookup), run.hp));
             Assert.AreEqual(Talents.Failure.Owned, Run.CanLearn(run, "more_hp"));
             run = Run.LearnTalent(run, "quickdraw");
-            run = Run.LearnTalent(run, At("bows_2"));
-            Assert.AreEqual(Talents.Failure.None, Run.CanLearn(run, At("blades_2")), "across to the blades, without Bonus Blade Damage");
-            Assert.AreEqual(Talents.Failure.Locked, Run.CanLearn(run, At("shields_2")), "but not two branches over");
-            var other = Talents.Slot("bows_2").Options.First(o => o != At("bows_2"));
+            Assert.AreEqual(Talents.Failure.Locked, Run.CanLearn(run, At("bows_3")), "the small step comes first");
+            run = Run.LearnTalent(Run.LearnTalent(run, "crit_chance"), At("bows_3"));
+            Assert.AreEqual(Talents.Failure.None, Run.CanLearn(run, At("blades_3")), "across to the blades, without Bonus Blade Damage");
+            Assert.AreEqual(Talents.Failure.Locked, Run.CanLearn(run, At("shields_3")), "but not two branches over");
+            Assert.AreEqual(Talents.Failure.Locked, Run.CanLearn(run, "weapon_damage"));
+            run = Run.LearnTalent(run, At("blades_3"));
+            Assert.AreEqual(Talents.Failure.None, Run.CanLearn(run, "weapon_damage"), "links work backwards too");
+            var other = Talents.Slot("bows_3").Options.First(o => o != At("bows_3"));
             Assert.AreEqual(Talents.Failure.Unknown, Run.CanLearn(run, other), "the options that weren't rolled can't be learned");
         }
 
@@ -146,6 +195,113 @@ namespace GridBattle.Tests
             var slows = r.Events.Where(e => e.Type == SimEventType.ItemStatus && e.Status == ItemStatus.Slow && e.T == 5000).ToList();
             Assert.AreEqual(2, slows.Count(e => e.Side == 1 && e.Ms == 500), "both enemy items");
             Assert.IsFalse(r.Events.Any(e => e.Type == SimEventType.Damage && e.Side == 0 && e.Kind == DamageKind.Poison && e.T > 10000 && e.T < 10900), "the Poison from the thorn is gone at 10s");
+        }
+
+        [Test]
+        public void SmallStepsHelpEveryWeapon()
+        {
+            var f = H.Fighter("A", 100, ("hunters_bow", 0, 0), ("legion_gladius", 1, 0), ("pilgrims_buckler", 2, 0));
+            var plain = Enumerable.Range(0, 3).Select(i => At(f, i)).ToList();
+            With(f, "crit_chance", "attack_speed_1", "attack_speed_2", "weapon_damage", "more_hp", "more_hp_2");
+            for (int i = 0; i < 3; i++)
+            {
+                int on = i < 2 ? 1 : 0;
+                Assert.AreEqual((plain[i].CritPct + 5 * on, plain[i].SpeedPct + 10 * on, plain[i].BonusDamage + on), (At(f, i).CritPct, At(f, i).SpeedPct, At(f, i).BonusDamage));
+            }
+            Assert.AreEqual(130, Battle.Preview(f, Items.Lookup).MaxHp);
+        }
+
+        [Test]
+        public void ExtraTilesOpenOneCellEachAndLeaveRoomToGrow()
+        {
+            foreach (var (slots, widths) in new[] { (0, new[] { 4, 4, 4 }), (1, new[] { 4, 4, 5 }), (3, new[] { 5, 5, 5 }) })
+            {
+                var setup = Run.DefaultSetup();
+                setup.ExtraCells = slots;
+                var run = Run.New(1, setup);
+                run.xp = 100;
+                run.talents.AddRange(new[] { run.talentsOffered[3], "blade_damage", "weapon_damage", run.talentsOffered[12], run.talentsOffered[21] });
+                for (int i = 0; i < 3; i++)
+                {
+                    int before = run.board.grid.OpenCells, xp = run.xp;
+                    run = Run.LearnTalent(run, "grid_tile_" + (i + 1));
+                    Assert.AreEqual((before + 1, widths[i], xp - 2), (run.board.grid.OpenCells, run.board.grid.width, run.xp), $"{slots} slots, tile {i + 1}");
+                    Assert.IsTrue(GridMath.IsValid(run.board.grid, Items.Lookup));
+                }
+                var grown = Board.Grow(Board.Grow(run.board, false), false);
+                Assert.AreEqual(run.board.grid.OpenCells + 6, grown.grid.OpenCells, "both columns still fit");
+            }
+            var full = new BoardState { grid = new ItemGrid(Board.MaxGridWidth, 3), bench = new ItemGrid(4, 3) };
+            Assert.AreSame(full, Board.OpenTile(full));
+        }
+
+        [Test]
+        public void CritDamageAddsToTheMultiplier()
+        {
+            int Crit(params string[] talents) => H.Damage(H.Fight(With(H.Fighter("A", 1000, ("hunters_bow", 0, 0)), talents), H.Dummy()), 1).First(e => e.Crit).Amount;
+            Assert.AreEqual(10, Crit());
+            Assert.AreEqual(11, Crit("crit_damage_1", "crit_damage_2"), "5 x 2.2");
+            Assert.AreEqual(15, Crit("deadeye"));
+            Assert.AreEqual(16, Crit("deadeye", "crit_damage_1", "crit_damage_2"), "5 x 3.2");
+        }
+
+        [Test]
+        public void StunningCritsFreezeAnEnemyItem()
+        {
+            var foe = H.Fighter("B", 1000, ("legion_gladius", 0, 0));
+            var r = H.Fight(With(H.Fighter("A", 1000, ("hunters_bow", 0, 0)), "stunning_crits"), foe);
+            var crits = H.Damage(r, 1).Where(e => e.Crit).Select(e => e.T).ToList();
+            Assert.IsNotEmpty(crits);
+            CollectionAssert.AreEqual(crits, r.Events.Where(e => e.Type == SimEventType.ItemStatus && e.Status == ItemStatus.Freeze && e.Side == 1 && e.Ms == 1000).Select(e => e.T));
+        }
+
+        [Test]
+        public void DoubleStrikeSometimesFiresAWeaponAgainAtOnce()
+        {
+            int shots = 0, doubles = 0;
+            for (uint seed = 1; seed <= 40; seed++)
+            {
+                var me = With(H.Fighter("A", 100000, ("legion_gladius", 0, 0), ("pilgrims_buckler", 1, 0)), "double_strike");
+                var r = Battle.Simulate(me, H.Fighter("B", 100000, ("centurion_helm", 0, 0)), new BattleOptions { Seed = seed, GetDef = Items.Lookup });
+                var times = H.FireTimes(r, 0, "legion_gladius");
+                for (int i = 0; i < times.Count; i++)
+                {
+                    bool second = i > 0 && times[i] - times[i - 1] == SimConstants.TickMs;
+                    if (second) doubles++; else shots++;
+                    Assert.IsFalse(second && i > 1 && times[i - 1] - times[i - 2] == SimConstants.TickMs, "never three in a row");
+                }
+                var shield = H.FireTimes(r, 0, "pilgrims_buckler");
+                for (int i = 1; i < shield.Count; i++) Assert.Greater(shield[i] - shield[i - 1], SimConstants.TickMs, "weapons only");
+            }
+            Assert.That(doubles / (double)shots, Is.InRange(0.06, 0.14), $"{doubles} of {shots}");
+        }
+
+        [Test]
+        public void LifestealHealsForHpDamageAndAddsUpSmallHits()
+        {
+            var me = With(H.Fighter("A", 1000, ("legion_gladius", 0, 0)), "lifesteal");
+            me.Hp = 500;
+            var heals = H.Fight(me, H.Dummy()).Events.Where(e => e.Type == SimEventType.Heal && e.Side == 0).ToList();
+            CollectionAssert.AreEqual(new[] { (12000, 1), (20000, 1) }, heals.Take(2).Select(e => (e.T, e.Amount)), "8 damage every 4s is 0.4 HP a hit");
+        }
+
+        [Test]
+        public void FreeHealingAndSecondWindWorkBetweenFights()
+        {
+            var setup = Run.DefaultSetup();
+            setup.BaseMaxHp = 5000;
+            RunState Won(params string[] talents)
+            {
+                var run = Run.New(3, setup);
+                run.talents.AddRange(talents);
+                run.hp = 2000;
+                return Run.ResolveFight(run, run.map[0].choices[0], Items.Lookup, Items.All, false).Run;
+            }
+            Assert.AreEqual(500, Won("second_wind").hp - Won().hp, "10% of 5000 more");
+            var shop = Run.New(3);
+            Assert.Greater(Run.HealServiceCost(shop), 0);
+            shop.talents.Add("free_healing");
+            Assert.AreEqual(0, Run.HealServiceCost(shop));
         }
 
         [Test]

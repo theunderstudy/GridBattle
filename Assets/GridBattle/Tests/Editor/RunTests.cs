@@ -43,20 +43,27 @@ namespace GridBattle.Tests
         }
 
         [Test]
-        public void MerchantsSitInLimboGreedAndOnTheFrozenLake()
+        public void NoEnemyAppearsTwiceInARun()
+        {
+            for (uint seed = 1; seed <= 60; seed++)
+                CollectionAssert.AllItemsAreUnique(Run.New(seed).map.SelectMany(s => s.choices).Where(c => c.HasEnemy).Select(c => c.enemyId), $"seed {seed}");
+        }
+
+        [Test]
+        public void MerchantsAreSpreadThroughTheDescentAndTheLastIsBeforeLucifer()
         {
             var labels = Run.Act1Steps.Where(t => t.Types.Contains(NodeType.Shop)).Select(t => t.Label).ToList();
-            CollectionAssert.AreEqual(new[] { "Limbo · The Noble Castle", "Circle IV · Greed", "The Frozen Lake" }, labels);
+            CollectionAssert.AreEqual(new[] { "Limbo · The Noble Castle", "Circle IV · Greed", "Circle VI · The Open Tombs", "Circle VII · The Cliff's Edge", "Circle VIII · The Broken Bridge", "The Frozen Lake" }, labels);
             Assert.IsTrue(Run.Act1Steps[StepOf(NodeType.Rest)].Types.Contains(NodeType.Shop), "Greed offers a rest beside its merchant");
-            Assert.AreEqual(Run.StepsPerAct - 2, StepOf(NodeType.Shop, 2), "the last merchant is the step before Lucifer");
+            Assert.AreEqual(Run.StepsPerAct - 2, StepOf(NodeType.Shop, 5), "the last merchant is the step before Lucifer");
             Assert.AreEqual(0, Run.CircleOf(1, 0));
             Assert.AreEqual(9, Run.CircleOf(1, Run.StepsPerAct - 1));
         }
 
         [Test]
-        public void TheDarkWoodOpensWithTwoOfTheThreeBeasts()
+        public void TheDarkWoodOpensWithTwoOfItsSixEnemies()
         {
-            var beasts = new[] { "leopard", "lion", "she_wolf" };
+            var beasts = new[] { "leopard", "lion", "she_wolf", "wild_boar", "poacher", "lost_pilgrim" };
             var seen = new HashSet<string>();
             for (uint seed = 1; seed <= 30; seed++)
             {
@@ -65,7 +72,7 @@ namespace GridBattle.Tests
                 foreach (var c in first.choices) { CollectionAssert.Contains(beasts, c.enemyId); seen.Add(c.enemyId); }
                 Assert.AreNotEqual(first.choices[0].enemyId, first.choices[1].enemyId);
             }
-            Assert.AreEqual(3, seen.Count, "every beast turns up");
+            Assert.AreEqual(6, seen.Count, "every one turns up");
         }
 
         [Test]
@@ -105,12 +112,12 @@ namespace GridBattle.Tests
             var run = Run.New(3);
             int At(int step, EnemyTier t) { run.act = 1; run.step = step; return Run.EnemyHp(run, t); }
             Assert.AreEqual(20, At(0, EnemyTier.Normal));
-            Assert.AreEqual(27, At(1, EnemyTier.Normal), "+7 per row early");
-            Assert.AreEqual(55, At(5, EnemyTier.Normal), "Lust: 20 + 35");
-            Assert.AreEqual(77, At(7, EnemyTier.Normal), "Greed: 20 + 42 + 15");
-            Assert.AreEqual(139, At(9, EnemyTier.Elite), "the Furies at Heresy: (20 + 42 + 45) × 1.3, rounded");
-            Assert.AreEqual(16, Run.StepsPerAct);
-            Assert.AreEqual(296, At(Run.StepsPerAct - 1, EnemyTier.Boss), "Lucifer: (20 + 42 + 135) × 1.5, rounded");
+            Assert.AreEqual(28, At(1, EnemyTier.Normal), "+7 per row early, ×1.15");
+            Assert.AreEqual(60, At(5, EnemyTier.Normal), "20 + 35 × 1.15");
+            Assert.AreEqual(86, At(7, EnemyTier.Normal), "Lust: 20 + 57 × 1.15");
+            Assert.AreEqual(291, At(15, EnemyTier.Elite), "the Furies at Heresy: (20 + 177 × 1.15) × 1.3, rounded");
+            Assert.AreEqual(32, Run.StepsPerAct);
+            Assert.AreEqual(750, At(Run.StepsPerAct - 1, EnemyTier.Boss), "Lucifer: (20 + 417 × 1.15) × 1.5, rounded");
         }
 
         [Test]
@@ -218,8 +225,8 @@ namespace GridBattle.Tests
         public void BeatingHeresyGrowsTheGrid()
         {
             var run = Winnable(out _);
-            run.step = StepOf(NodeType.Elite);
-            Assert.AreEqual("Circle VI · Heresy", Run.StepLabel(run));
+            run.step = StepOf(NodeType.Elite, 1);
+            Assert.AreEqual("Circle VI · The Gate of Dis", Run.StepLabel(run));
             var node = Run.CurrentStep(run).choices[1];
             Assert.AreEqual(NodeType.Fight, node.type, "the normal fight grows the grid just as the elite does");
             var r = Run.ResolveFight(run, node, Items.Lookup, Items.All, false);
@@ -303,8 +310,8 @@ namespace GridBattle.Tests
         public void LaterFightsArePreviewedAtTheGridWidthYoullHaveThen()
         {
             var run = Run.New(5);
-            int heresy = StepOf(NodeType.Elite), abyss = StepOf(NodeType.Elite, 1);
-            Assert.AreEqual(3, Run.AsOf(run, 1, heresy).board.grid.width, "Heresy: not grown yet");
+            int heresy = StepOf(NodeType.Elite, 1), abyss = StepOf(NodeType.Elite, 2);
+            Assert.AreEqual(3, Run.AsOf(run, 1, heresy).board.grid.width, "the gate of Dis: not grown yet");
             Assert.AreEqual(4, Run.AsOf(run, 1, heresy + 1).board.grid.width, "Violence: after the gate of Dis");
             Assert.AreEqual(4, Run.AsOf(run, 1, abyss).board.grid.width);
             Assert.AreEqual(5, Run.AsOf(run, 1, abyss + 1).board.grid.width, "Fraud: after Geryon");

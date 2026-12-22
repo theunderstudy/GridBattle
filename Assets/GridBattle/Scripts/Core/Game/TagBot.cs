@@ -217,7 +217,7 @@ namespace GridBattle
         {
             if (!run.HasShop) return run;
             int max = Run.MaxHp(run, getDef);
-            if (run.hp < max * HealBelow)
+            if (run.hp < max * HealBelow || (run.hp < max && Run.HealServiceCost(run) == 0))
             {
                 var heal = Run.BuyHeal(run, getDef);
                 if (heal.Ok) { run = heal.Run; step.Healed = true; }

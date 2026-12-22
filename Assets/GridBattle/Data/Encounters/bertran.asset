@@ -1,0 +1,47 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 53e06cef765576e46bb11f58648aaa62, type: 3}
+  m_Name: bertran
+  m_EditorClassIdentifier: GridBattle.Content::GridBattle.Content.EnemyAsset
+  id: bertran
+  displayName: Bertran de Born
+  tier: 0
+  acts: 01000000
+  circle: 8
+  theme: Blades of discord
+  pool:
+  - {fileID: 11400000, guid: c972d9b680be694408e90ca766ffaed5, type: 2}
+  - {fileID: 11400000, guid: 183b20edaf0e8f4468dc17dc9720d4bf, type: 2}
+  - {fileID: 11400000, guid: 96e990549cdaa7d42bd883da678eda4d, type: 2}
+  - {fileID: 11400000, guid: 3e0fd68c1a14fa34d85fe7907a4e4922, type: 2}
+  loadouts:
+  - width: 5
+    items:
+    - item: {fileID: 11400000, guid: c972d9b680be694408e90ca766ffaed5, type: 2}
+      x: 0
+      y: 0
+    - item: {fileID: 11400000, guid: 183b20edaf0e8f4468dc17dc9720d4bf, type: 2}
+      x: 1
+      y: 0
+    - item: {fileID: 11400000, guid: c972d9b680be694408e90ca766ffaed5, type: 2}
+      x: 2
+      y: 0
+    - item: {fileID: 11400000, guid: 96e990549cdaa7d42bd883da678eda4d, type: 2}
+      x: 3
+      y: 0
+    - item: {fileID: 11400000, guid: 3e0fd68c1a14fa34d85fe7907a4e4922, type: 2}
+      x: 4
+      y: 0
+  extraLoot: []
+  body: 0
+  hp: 0
+  members: []

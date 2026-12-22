@@ -42,8 +42,8 @@ namespace GridBattle
 
     public static class Run
     {
-        /// <summary>Run save format; 10 since the talent tree replaced tag synergies (2026-12-22), so older saves are dropped.</summary>
-        public const int Version = 10;
+        /// <summary>Run save format; 12 since the talent tree grew to 28 slots (2026-12-22), so older saves are dropped.</summary>
+        public const int Version = 12;
         /// <summary>Act 1, the Inferno, is the whole game for now; later acts are where the power keeps scaling.</summary>
         public const int Acts = 1;
         /// <summary>Was 100 until 2026-12-22: runs now start with two items instead of three.</summary>
@@ -57,27 +57,47 @@ namespace GridBattle
             new StepTemplate { Circle = circle, Label = label, Types = types, Grow = grow, Bias = bias };
         private static readonly NodeType[] F = { NodeType.Fight }, FF = { NodeType.Fight, NodeType.Fight };
 
+        private static readonly NodeType[] FightShopRest = { NodeType.Fight, NodeType.Shop, NodeType.Rest }, EliteOrFight = { NodeType.Elite, NodeType.Fight };
+        private static readonly NodeType[] Merchant = { NodeType.Shop };
+
         /// <summary>
-        /// The descent: the dark wood, then the nine circles. Merchants sit in Limbo, Greed and on the frozen lake
-        /// before Lucifer; the grid grows after Heresy (the gate of Dis) and after Geryon carries you into the abyss.
+        /// The descent: the dark wood, then the nine circles, in 32 rows (16 until 2026-12-22). A merchant or a choice
+        /// of one comes every four to six rows, the last right before Lucifer; the grid grows on leaving Heresy (the
+        /// gate of Dis) and after Geryon carries you into the abyss.
         /// </summary>
         public static readonly StepTemplate[] Act1Steps =
         {
             Step(0, "The Dark Wood", FF),
             Step(0, "The Dark Wood · The Three Beasts", FF),
+            Step(0, "The Dark Wood · The Barred Hill", FF),
             Step(1, "Acheron & Limbo", FF),
             Step(1, "Limbo · The Shades", F),
-            Step(1, "Limbo · The Noble Castle", new[] { NodeType.Shop }, false, Tag.Physical, Tag.Defensive),
+            Step(1, "Limbo · The Noble Castle", Merchant, false, Tag.Physical, Tag.Defensive),
+            Step(1, "Limbo · The Edge of the Storm", FF),
             Step(2, "Circle II · Lust", F),
+            Step(2, "Circle II · The Black Wind", FF),
             Step(3, "Circle III · Gluttony", F),
-            Step(4, "Circle IV · Greed", new[] { NodeType.Fight, NodeType.Shop, NodeType.Rest }, false, Tag.Blunt, Tag.Defensive),
+            Step(3, "Circle III · The Foul Rain", F),
+            Step(4, "Circle IV · Greed", FightShopRest, false, Tag.Blunt, Tag.Defensive),
+            Step(4, "Circle IV · The Great Weights", F),
             Step(5, "Circle V · Wrath", F),
-            Step(6, "Circle VI · Heresy", new[] { NodeType.Elite, NodeType.Fight }, true),
+            Step(5, "Circle V · The Styx", F),
+            Step(6, "Circle VI · Heresy", EliteOrFight),
+            Step(6, "Circle VI · The Open Tombs", FightShopRest, false, Tag.Fire, Tag.Physical),
+            Step(6, "Circle VI · The Gate of Dis", EliteOrFight, true),
             Step(7, "Circle VII · Violence", FF),
+            Step(7, "Circle VII · The Wood of Thorns", FF),
+            Step(7, "Circle VII · The Burning Sand", FF),
+            Step(7, "Circle VII · The Cliff's Edge", Merchant, false, Tag.Piercing, Tag.Ranged),
             Step(7, "Circle VII · The Abyss", new[] { NodeType.Elite }, true),
             Step(8, "Circle VIII · Fraud", FF),
-            Step(9, "Circle IX · Treachery", new[] { NodeType.Elite, NodeType.Fight }),
-            Step(9, "The Frozen Lake", new[] { NodeType.Shop }, false, Tag.Ice, Tag.Defensive),
+            Step(8, "Circle VIII · The Evil Ditches", FF),
+            Step(8, "Circle VIII · The Broken Bridge", Merchant, false, Tag.Nature, Tag.Fire),
+            Step(8, "Circle VIII · The Well of Giants", FF),
+            Step(9, "Circle IX · Treachery", EliteOrFight),
+            Step(9, "Circle IX · Antenora", F),
+            Step(9, "Circle IX · Ptolomea", EliteOrFight),
+            Step(9, "The Frozen Lake", Merchant, false, Tag.Ice, Tag.Defensive),
             Step(9, "Judecca", new[] { NodeType.Boss }),
         };
 
@@ -102,12 +122,15 @@ namespace GridBattle
         private const int EnemyHpBase = 20;
         /// <summary>Enemy HP gained per map step after the early rows (was 5 everywhere until 2026-12-22).</summary>
         public const int EnemyHpPerStep = 15;
-        /// <summary>The first rows (the Dark Wood to Lust) grow enemy HP gently, so the opening fights stay fair.</summary>
+        /// <summary>The first rows (the Dark Wood and Limbo) grow enemy HP gently, so the opening fights stay fair.</summary>
         public const int EarlyHpRows = 6, EnemyHpPerEarlyStep = 7;
 
-        /// <summary>Unscaled enemy HP at a step: 20, +7 per row through the early rows, +15 per row after.</summary>
-        public static int BaseEnemyHpAt(int progress) =>
-            EnemyHpBase + EnemyHpPerEarlyStep * Math.Min(progress, EarlyHpRows) + EnemyHpPerStep * Math.Max(0, progress - EarlyHpRows);
+        /// <summary>All of that growth is multiplied by this: how steeply the act gets harder (100 until 2026-12-22).</summary>
+        public const int EnemyHpGrowthPct = 115;
+
+        /// <summary>Enemy HP at a step before its tier: 20, +7 per row through the early rows and +15 per row after, times the growth %.</summary>
+        public static int BaseEnemyHpAt(int progress) => EnemyHpBase + JsMath.Round(EnemyHpGrowthPct / 100.0 *
+            (EnemyHpPerEarlyStep * Math.Min(progress, EarlyHpRows) + EnemyHpPerStep * Math.Max(0, progress - EarlyHpRows)));
         /// <summary>Map enemies deal this much more damage (+20% since 2026-12-22).</summary>
         public const int EnemyDamagePct = 20;
         private const double FillBase = 0.4, FillPerAct = 0.12, FillPerStep = 0.03, FillEliteBonus = 0.1;
@@ -147,11 +170,14 @@ namespace GridBattle
                         if (type != NodeType.Rest && type != NodeType.Shop)
                         {
                             var tier = type == NodeType.Fight ? EnemyTier.Normal : type == NodeType.Elite ? EnemyTier.Elite : EnemyTier.Boss;
-                            // Prefer enemies not yet met this act, then ones not in the previous row; never repeat within a row.
+                            // Prefer enemies not yet met this act, then ones from the circle above, then ones not in the
+                            // previous row; never repeat within a row. Several circles have a single encounter.
                             var all = ByTier(tier, template.Circle);
                             if (all.Count == 0) throw new InvalidOperationException($"No {tier} enemy for circle {template.Circle}");
+                            var near = act > 1 || template.Circle == 0 ? all : all.Concat(ByTier(tier, template.Circle - 1)).ToList();
                             var options = all.Where(e => !used.Contains(e.Id) && !usedInAct.Contains(e.Id)).ToList();
-                            if (options.Count == 0) options = all.Where(e => !used.Contains(e.Id) && !usedLastStep.Contains(e.Id)).ToList();
+                            if (options.Count == 0) options = near.Where(e => !used.Contains(e.Id) && !usedInAct.Contains(e.Id)).ToList();
+                            if (options.Count == 0) options = near.Where(e => !used.Contains(e.Id) && !usedLastStep.Contains(e.Id)).ToList();
                             if (options.Count == 0) options = all.Where(e => !used.Contains(e.Id)).ToList();
                             var enemy = rng.Pick(options.Count > 0 ? options : all);
                             used.Add(enemy.Id);
@@ -245,6 +271,7 @@ namespace GridBattle
         public static bool Connected(int from, int fromCount, int to, int toCount)
         {
             if (fromCount <= 0 || toCount <= 0) return false;
+            if (fromCount == 2 && toCount == 2) return true; // always free to change lanes
             double Pos(int i, int n) => (i + 0.5) / n;
             double a = Pos(from, fromCount), b = Pos(to, toCount);
             if (Math.Abs(a - b) <= 0.34) return true; // also links diagonal neighbours between two rows of 3
@@ -342,7 +369,7 @@ namespace GridBattle
         /// dark wood through Heresy are 3 wide, Violence 4, Fraud and Treachery 5. Later acts use the full width.
         /// </summary>
         public static int EnemyWidth(int act, int circle) =>
-            act > 1 ? Board.MaxGridWidth : circle <= 6 ? 3 : circle == 7 ? 4 : 5;
+            act > 1 ? 6 : circle <= 6 ? 3 : circle == 7 ? 4 : 5;
         public static int EnemyWidth(RunState run) => EnemyWidth(run.act, CircleOf(run));
 
         /// <summary>
@@ -475,7 +502,7 @@ namespace GridBattle
             }
 
             int max = result.Final[0].MaxHp;
-            double heal = run.mods.postWinHeal;
+            double heal = run.mods.postWinHeal + Talents.ForBattle(run.talents).PostWinHealPct / 100.0;
             next.hp = Math.Min(max, Math.Max(1, result.Final[0].Hp) + JsMath.Round(max * heal));
             next.gold += reward;
 
@@ -587,14 +614,16 @@ namespace GridBattle
         /// <summary>Whether there's any talent to learn right now.</summary>
         public static bool AnyTalentAffordable(RunState run) => run.talentsOffered.Any(id => CanLearn(run, id) == Talents.Failure.None);
 
-        /// <summary>Learn a talent for its slot's XP. More HP also gives that HP now. Unchanged if it can't be learned.</summary>
+        /// <summary>Learn a talent for its slot's XP. More HP also gives that HP now, and Extra Tile widens the grid. Unchanged if it can't be learned.</summary>
         public static RunState LearnTalent(RunState run, string talentId)
         {
             if (CanLearn(run, talentId) != Talents.Failure.None) return run;
             var next = run.Clone();
             next.xp -= Talents.SlotOf(talentId).Cost;
             next.talents.Add(talentId);
-            next.hp += Talents.ForBattle(new[] { talentId }).MaxHp;
+            var m = Talents.ForBattle(new[] { talentId });
+            next.hp += m.MaxHp;
+            for (int i = 0; i < m.GridTiles; i++) next.board = Board.OpenTile(next.board);
             return next;
         }
 
@@ -622,7 +651,8 @@ namespace GridBattle
         // Shop
         // ---------------------------------------------------------------------------
 
-        public static int HealServiceCost(RunState run) => HealServiceBase + HealServicePerAct * (run.act - 1);
+        /// <summary>Gold for the merchant's heal; nothing with Free Healing.</summary>
+        public static int HealServiceCost(RunState run) => Talents.ForBattle(run.talents).FreeMerchantHeal ? 0 : HealServiceBase + HealServicePerAct * (run.act - 1);
 
         /// <summary>A merchant's stock is fixed for the visit (no rerolls): the circle's specials, then biased general stock.</summary>
         private static ShopState StockShop(RunState run, string nodeId, IEnumerable<ItemDef> pool, DefLookup getDef)

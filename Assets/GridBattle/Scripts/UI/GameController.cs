@@ -363,7 +363,7 @@ namespace GridBattle.UI
             float cell = Mathf.Min(76, (h * 0.36f - 52) / Board.GridHeight, (w - PcRightWidth - 96) / (Board.MaxGridWidth + benchW));
             cell = Mathf.Max(30, Mathf.Floor(cell));
             // Battle: the player's grid fills the left ~40% of the screen, beside the 3D stage.
-            float battleCell = Mathf.Max(36, Mathf.Floor(Mathf.Min(96, (w * 0.4f - 64) / Board.MaxGridWidth, h * 0.5f / Board.GridHeight)));
+            float battleCell = Mathf.Max(36, Mathf.Floor(Mathf.Min(96, (w * 0.4f - 64) / Math.Max(6, _run?.board.grid.width ?? 0), h * 0.5f / Board.GridHeight)));
             // Previews use the same tile treatment as the board, so they need a similar cell size.
             float mini = Mathf.Max(48, Mathf.Floor(Mathf.Min(56, cell * 0.85f)));
             bool changed = Math.Abs(cell - _cell) > 0.5f || Math.Abs(battleCell - _battleCell) > 0.5f;
@@ -710,6 +710,7 @@ namespace GridBattle.UI
             _talentsOpen = false;
             ShowScreen(ScreenId.Battle);
             int widthBefore = _run.board.grid.width - (r.Grew ? 1 : 0);
+            UpdateLayout(); // the grid may have widened since the last resize
             _battle.Play(r.Result, new[] { r.Player, r.Enemy }, _battleCell, () =>
             {
                 _inBattle = false;

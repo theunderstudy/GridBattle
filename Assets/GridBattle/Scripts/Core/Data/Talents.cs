@@ -1,4 +1,4 @@
-// The run's skill tree (design note 27): 13 slots, bought with XP earned from fights and lost when the run ends.
+// The run's skill tree (design note 27): 28 slots, bought with XP earned from fights and lost when the run ends.
 // The six middle slots each have three possible talents; one is picked at random when the run starts.
 using System;
 using System.Collections.Generic;
@@ -6,7 +6,7 @@ using System.Linq;
 
 namespace GridBattle
 {
-    /// <summary>Only for colour and layout; what opens what is set by <see cref="TalentSlotDef.Opens"/>.</summary>
+    /// <summary>Only for colour and layout; what opens what is set by <see cref="TalentSlotDef.Links"/>.</summary>
     public enum TalentBranch { Root, Bows, Blades, Shields }
 
     public sealed class TalentDef
@@ -26,8 +26,12 @@ namespace GridBattle
         /// <summary>XP to learn it.</summary>
         public int Cost;
         public string[] Options;
-        /// <summary>Slots this one's arrows point to. The vertical links between branches point both ways.</summary>
-        public string[] Opens;
+        /// <summary>Slots further along (or down) that this one is linked to. Links work both ways.</summary>
+        public string[] Links;
+        /// <summary>One of the small steps between the main talents (general bonuses, drawn smaller).</summary>
+        public bool Minor;
+        /// <summary>The type it's coloured as: its branch, or Root for the general bonuses, which all share one colour.</summary>
+        public TalentBranch Look => Minor ? TalentBranch.Root : Branch;
     }
 
     /// <summary>Every owned talent for one battle, resolved to numbers. "Weapon" = an item that damages the enemy.</summary>
@@ -48,6 +52,17 @@ namespace GridBattle
         public int BlockGain, Thorns, DamagePerDefensive, ShieldCleanse;
         public bool HalfElementalToBlock, HalfPhysicalToBlock;
         public int ShieldSlowMs, ShieldWallPct;
+        // The small steps: every weapon, whatever its type
+        public int WeaponCritPct, WeaponSpeedPct, WeaponDamage;
+        /// <summary>Added to the crit multiplier: 10 turns 2x into 2.1x.</summary>
+        public int CritDamagePct;
+        public int DoubleStrikePct, CritStunMs, LifestealPct;
+        // Between fights
+        /// <summary>Cells opened in the grid when learned (nothing happens in battle).</summary>
+        public int GridTiles;
+        public bool FreeMerchantHeal;
+        /// <summary>% of Max HP healed after a won fight, on top of the usual heal.</summary>
+        public int PostWinHealPct;
     }
 
     public static class Talents
@@ -84,42 +99,111 @@ namespace GridBattle
             T("tempered_shield", "Tempered Shield", "Physical damage to your Block is halved."),
             T("concussive_guard", "Concussive Guard", "When a Shield item triggers, slow all enemy items for 0.5s."),
             T("shield_wall", "Shield Wall", "Defensive items next to another Defensive item give +50% Block."),
+
+            T("crit_chance", "Crit Chance", "Weapons get +5% crit chance."),
+            T("attack_speed_1", "Attack Speed", "Weapons charge 5% faster."),
+            T("attack_speed_2", "Attack Speed", "Weapons charge 5% faster."),
+            T("double_strike", "Double Strike", "Weapons have a 10% chance to fire twice."),
+            T("weapon_damage", "Weapon Damage", "Weapons deal +1 damage."),
+            T("crit_damage_1", "Crit Damage", "Weapons get +10% crit damage."),
+            T("crit_damage_2", "Crit Damage", "Weapons get +10% crit damage."),
+            T("stunning_crits", "Stunning Crits", "Weapon crits stun an enemy item for 1s."),
+            T("more_hp_2", "More HP", "+15 Max HP."),
+            T("grid_tile_1", "Extra Tile", "Adds 1 tile to your grid."),
+            T("grid_tile_2", "Extra Tile", "Adds 1 tile to your grid."),
+            T("grid_tile_3", "Extra Tile", "Adds 1 tile to your grid."),
+            T("free_healing", "Free Healing", "The merchant's heal is free."),
+            T("second_wind", "Second Wind", "Heal 10% more Max HP after each fight."),
+            T("lifesteal", "Lifesteal", "Weapons heal 5% of the HP damage they deal."),
         };
 
-        private static TalentSlotDef S(string id, TalentBranch b, int column, int cost, string[] options, params string[] opens) =>
-            new TalentSlotDef { Id = id, Branch = b, Column = column, Cost = cost, Options = options, Opens = opens };
+        /// <summary>XP for a talent, rising the further out it is: three columns each at 1, 2 and 3, then 4 for the last.</summary>
+        public static int CostAt(int column) => 1 + column / 3;
+
+        private static TalentSlotDef S(string id, TalentBranch b, int column, string[] options, params string[] links) =>
+            new TalentSlotDef { Id = id, Branch = b, Column = column, Cost = CostAt(column), Options = options, Links = links };
+        private static TalentSlotDef Minor(string id, TalentBranch b, int column, string talent, params string[] links)
+        {
+            var s = S(id, b, column, O(talent), links);
+            s.Minor = true;
+            return s;
+        }
         private static string[] O(params string[] ids) => ids;
 
         public const string Root = "root";
 
-        /// <summary>The tree, as drawn: More HP opens three branches; the two random columns also link up and down.</summary>
+        /// <summary>
+        /// The tree, as drawn: More HP leads to three branches of nine. Columns 3 and 7 are rolled per run and also link
+        /// up and down to the branches beside them.
+        /// </summary>
         public static readonly TalentSlotDef[] Slots =
         {
-            S(Root, TalentBranch.Root, 0, 1, O("more_hp"), "bows_1", "blades_1", "shields_1"),
+            S(Root, TalentBranch.Root, 0, O("more_hp"), "bows_1", "blades_1", "shields_1"),
 
-            S("bows_1", TalentBranch.Bows, 1, 1, O("quickdraw"), "bows_2"),
-            S("bows_2", TalentBranch.Bows, 2, 2, O("eagle_eye", "heavy_draw", "steady_aim"), "bows_3", "blades_2"),
-            S("bows_3", TalentBranch.Bows, 3, 2, O("pinning_shot", "volley", "covering_fire"), "bows_4", "blades_3"),
-            S("bows_4", TalentBranch.Bows, 4, 3, O("deadeye")),
+            S("bows_1", TalentBranch.Bows, 1, O("quickdraw"), "bows_2"),
+            Minor("bows_2", TalentBranch.Bows, 2, "crit_chance", "bows_3"),
+            S("bows_3", TalentBranch.Bows, 3, O("eagle_eye", "heavy_draw", "steady_aim"), "bows_4", "blades_3"),
+            Minor("bows_4", TalentBranch.Bows, 4, "grid_tile_1", "bows_5"),
+            Minor("bows_5", TalentBranch.Bows, 5, "attack_speed_1", "bows_6"),
+            Minor("bows_6", TalentBranch.Bows, 6, "attack_speed_2", "bows_7"),
+            S("bows_7", TalentBranch.Bows, 7, O("pinning_shot", "volley", "covering_fire"), "bows_8", "blades_7"),
+            S("bows_8", TalentBranch.Bows, 8, O("deadeye"), "bows_9"),
+            Minor("bows_9", TalentBranch.Bows, 9, "double_strike"),
 
-            S("blades_1", TalentBranch.Blades, 1, 1, O("blade_damage"), "blades_2"),
-            S("blades_2", TalentBranch.Blades, 2, 2, O("keen_edge", "shield_drill", "armour_drill"), "blades_3", "bows_2", "shields_2"),
-            S("blades_3", TalentBranch.Blades, 3, 2, O("martial_law", "parry", "shield_breaker"), "blades_4", "bows_3", "shields_3"),
-            S("blades_4", TalentBranch.Blades, 4, 3, O("dancing_blades")),
+            S("blades_1", TalentBranch.Blades, 1, O("blade_damage"), "blades_2"),
+            Minor("blades_2", TalentBranch.Blades, 2, "weapon_damage", "blades_3"),
+            S("blades_3", TalentBranch.Blades, 3, O("keen_edge", "shield_drill", "armour_drill"), "blades_4", "shields_3"),
+            Minor("blades_4", TalentBranch.Blades, 4, "grid_tile_2", "blades_5"),
+            Minor("blades_5", TalentBranch.Blades, 5, "crit_damage_1", "blades_6"),
+            Minor("blades_6", TalentBranch.Blades, 6, "crit_damage_2", "blades_7"),
+            S("blades_7", TalentBranch.Blades, 7, O("martial_law", "parry", "shield_breaker"), "blades_8", "shields_7"),
+            S("blades_8", TalentBranch.Blades, 8, O("dancing_blades"), "blades_9"),
+            Minor("blades_9", TalentBranch.Blades, 9, "stunning_crits"),
 
-            S("shields_1", TalentBranch.Shields, 1, 1, O("shield_gain"), "shields_2"),
-            S("shields_2", TalentBranch.Shields, 2, 2, O("thorns", "bristling_guard", "cleansing_guard"), "shields_3", "blades_2"),
-            S("shields_3", TalentBranch.Shields, 3, 2, O("warded_shield", "tempered_shield", "concussive_guard"), "shields_4", "blades_3"),
-            S("shields_4", TalentBranch.Shields, 4, 3, O("shield_wall")),
+            S("shields_1", TalentBranch.Shields, 1, O("shield_gain"), "shields_2"),
+            Minor("shields_2", TalentBranch.Shields, 2, "more_hp_2", "shields_3"),
+            S("shields_3", TalentBranch.Shields, 3, O("thorns", "bristling_guard", "cleansing_guard"), "shields_4"),
+            Minor("shields_4", TalentBranch.Shields, 4, "grid_tile_3", "shields_5"),
+            Minor("shields_5", TalentBranch.Shields, 5, "free_healing", "shields_6"),
+            Minor("shields_6", TalentBranch.Shields, 6, "second_wind", "shields_7"),
+            S("shields_7", TalentBranch.Shields, 7, O("warded_shield", "tempered_shield", "concussive_guard"), "shields_8"),
+            S("shields_8", TalentBranch.Shields, 8, O("shield_wall"), "shields_9"),
+            Minor("shields_9", TalentBranch.Shields, 9, "lifesteal"),
         };
 
         public static TalentDef Get(string id) => All.FirstOrDefault(t => t.Id == id);
         public static TalentSlotDef Slot(string id) => Slots.FirstOrDefault(s => s.Id == id);
         public static TalentSlotDef SlotOf(string talentId) => Slots.FirstOrDefault(s => s.Options.Contains(talentId));
 
-        /// <summary>The talent each slot holds for a run, in slot order. Fixed by the run's seed.</summary>
-        public static List<string> Roll(uint seed) =>
-            Slots.Select(s => s.Options.Length == 1 ? s.Options[0] : new Rng(Seeds.Derive(seed, "talent", s.Id)).Pick(s.Options.ToList())).ToList();
+        /// <summary>
+        /// Talents that work against each other, so a run never offers both. Add a pair here to keep two rolled talents
+        /// apart. Every roll must leave each slot an option, and a slot's only option can't be opposed (TalentTests checks both).
+        /// </summary>
+        public static readonly (string a, string b)[] Opposed =
+        {
+            ("steady_aim", "volley"), // exactly one Ranged weapon, against several side by side
+        };
+
+        public static bool AreOpposed(string x, string y) => Opposed.Any(p => (p.a == x && p.b == y) || (p.a == y && p.b == x));
+
+        /// <summary>
+        /// The talent each slot holds for a run, in slot order. Fixed by the run's seed. A pick opposed to one already
+        /// made is drawn again from the slot's other options.
+        /// </summary>
+        public static List<string> Roll(uint seed)
+        {
+            var picked = new List<string>();
+            foreach (var slot in Slots)
+            {
+                if (slot.Options.Length == 1) { picked.Add(slot.Options[0]); continue; }
+                var rng = new Rng(Seeds.Derive(seed, "talent", slot.Id));
+                var pick = rng.Pick(slot.Options.ToList());
+                if (picked.Any(p => AreOpposed(p, pick)))
+                    pick = rng.Pick(slot.Options.Where(o => !picked.Any(p => AreOpposed(p, o))).ToList());
+                picked.Add(pick);
+            }
+            return picked;
+        }
 
         public enum Failure { None, Unknown, Owned, Locked, Xp }
 
@@ -127,12 +211,13 @@ namespace GridBattle
         private static HashSet<string> OwnedSlots(IEnumerable<string> owned) =>
             new HashSet<string>(owned.Select(id => SlotOf(id)?.Id).Where(id => id != null));
 
-        /// <summary>A slot is open when it's the root or an owned talent's arrow points to it.</summary>
+        /// <summary>A slot is open when it's the root or linked, in either direction, to an owned talent.</summary>
         public static bool IsOpen(string slotId, IEnumerable<string> owned)
         {
             if (slotId == Root) return true;
             var have = OwnedSlots(owned);
-            return Slots.Any(s => have.Contains(s.Id) && s.Opens.Contains(slotId));
+            var slot = Slot(slotId);
+            return slot != null && (slot.Links.Any(have.Contains) || Slots.Any(s => have.Contains(s.Id) && s.Links.Contains(slotId)));
         }
 
         public static Failure CanLearn(string talentId, ICollection<string> offered, ICollection<string> owned, int xp)
@@ -150,7 +235,8 @@ namespace GridBattle
             foreach (var id in owned ?? Enumerable.Empty<string>())
                 switch (id)
                 {
-                    case "more_hp": m.MaxHp = 15; break;
+                    case "more_hp": m.MaxHp += 15; break;
+                    case "more_hp_2": m.MaxHp += 15; break;
                     case "quickdraw": m.RangedSpeedPct = 20; break;
                     case "eagle_eye": m.RangedCritPct = 20; break;
                     case "heavy_draw": m.RangedDamage = 3; break;
@@ -175,6 +261,16 @@ namespace GridBattle
                     case "tempered_shield": m.HalfPhysicalToBlock = true; break;
                     case "concussive_guard": m.ShieldSlowMs = 500; break;
                     case "shield_wall": m.ShieldWallPct = 50; break;
+                    case "crit_chance": m.WeaponCritPct = 5; break;
+                    case "attack_speed_1": case "attack_speed_2": m.WeaponSpeedPct += 5; break;
+                    case "double_strike": m.DoubleStrikePct = 10; break;
+                    case "weapon_damage": m.WeaponDamage = 1; break;
+                    case "crit_damage_1": case "crit_damage_2": m.CritDamagePct += 10; break;
+                    case "stunning_crits": m.CritStunMs = 1000; break;
+                    case "grid_tile_1": case "grid_tile_2": case "grid_tile_3": m.GridTiles += 1; break;
+                    case "free_healing": m.FreeMerchantHeal = true; break;
+                    case "second_wind": m.PostWinHealPct = 10; break;
+                    case "lifesteal": m.LifestealPct = 5; break;
                 }
             return m;
         }
@@ -207,6 +303,9 @@ namespace GridBattle
                 case "shield_breaker": return Need(defs.Any(d => d.DealsDamage && TagRules.IsPhysicalHit(d)), "Needs a Physical weapon.");
                 case "shield_gain": case "bristling_guard": return Need(defs.Any(d => d.HasTag(Tag.Defensive)), "Needs a Defensive item.");
                 case "shield_wall": return Need(defs.Count(d => d.HasTag(Tag.Defensive)) > 1, "Needs two Defensive items next to each other.");
+                case "crit_chance": case "attack_speed_1": case "attack_speed_2": case "weapon_damage": case "double_strike": case "lifesteal":
+                case "crit_damage_1": case "crit_damage_2": case "stunning_crits":
+                    return Need(defs.Any(d => d.DealsDamage), "Needs a weapon.");
                 default: return (true, null);
             }
         }
